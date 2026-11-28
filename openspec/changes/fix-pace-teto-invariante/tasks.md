@@ -3,41 +3,53 @@
 Repo: `apps/menthoros-backend`. Validação de cada bloco: `./mvnw clean test`. Antes do PR:
 `./mvnw clean verify`. Sequência: 0 (descobrir), depois 1 (corrigir). A grade vem antes de qualquer
 fix, para catalogar todos os desacordos e não só os que foram lidos no código. Nenhum código muda de
-classe nesta change: isso é escopo de `deepen-pace-validator-teto-invariante`.
+classe nesta change.
 
 ## 0. Grade do invariante "normalizado não viola PACE_TETO"
 
 - [ ] 0.1 Criar `NormalizacaoDeTreinoInvarianteTetoTest` (novo, `@ParameterizedTest` + `@MethodSource`,
       sem dependência nova). Ele testa pela interface `NormalizacaoDeTreino#normalizar`, com
       colaboradores reais, no molde de `NormalizacaoDeTreinoInvarianteTotalTest`. Grade:
-      - tipo: REGENERATIVO, FACIL, CONTINUO, LONGO, FARTLEK, TEMPO_RUN, INTERVALADO, TIRO, SUBIDA, PROVA;
+      - tipo: REGENERATIVO, FACIL, CONTINUO, LONGO, FARTLEK, TEMPO_RUN, INTERVALADO, TIRO e SUBIDA.
+        PROVA fica fora, porque a PROVA real não passa por `normalizar`; o CA4 tem teste próprio;
+      - tipo escrito em minúscula e com espaço, para um tipo (D6);
       - atleta: com zonas de pace (limiar) e sem zonas (`zonasPace == null`);
       - teto e piso: derivados de `PaceHistoricoFormatter.calcularTetoPorTipo`/`calcularPisoPorTipo`
         sobre histórico sintético, com teto para todo tipo. Sem teto ou sem ritmo não há o que acusar, e
         o invariante vale trivialmente, por isso essas dimensões ficam fora;
       - ritmo do cabeçalho e de cada etapa: mais rápido que o teto, igual, mais lento;
-      - formato: faixa ("5:00-5:30/km") e ritmo único ("5:00/km");
+      - formato: faixa canônica ("5:00-5:30/km"), faixa leniente ("5:00 - 5:30/km", "5:00-5:30") e
+        ritmo único ("5:00/km");
       - amplitude: estreita, e larga o bastante para teto e piso não caberem juntos (D1);
       - teto mais lento que a zona inteira, e teto dentro da zona.
       Invariante, para todo cenário aceito (sem `LLMException`): `PlanQualityChecker.check(plano,
       [PACE_TETO com o mesmo teto])` não contém violação `PACE_TETO`.
-      O teste imprime o denominador, os rejeitados e os aceitos por tipo. **Um tipo com zero aceitos é
-      falha.** Texto livre não entra na grade (o CA8 tem teste próprio, na task 1.6).
-      verify: roda em `develop` e lista os cenários que violam, com nome legível.
+      Cada violação encontrada em `develop` entra numa lista `EXCECOES_CONHECIDAS` no próprio teste, com
+      nome legível, e o teste espera a violação nesses cenários. Assim a grade é commitada verde. Cada
+      fix da 1.x remove as suas entradas.
+      O teste imprime o denominador, os rejeitados e os aceitos por tipo. Os nomes dos cenários
+      rejeitados em `develop` ficam congelados numa constante `REJEITADOS_EM_DEVELOP`, e o teste falha se
+      o conjunto de rejeitados ficar diferente dela. Um cenário aceito antes não pode passar a ser
+      rejeitado, nem trocar de lugar com outro. **Um tipo com zero aceitos é falha.** Texto
+      livre não entra na grade (o CA8 tem teste próprio, na task 1.6).
+      verify: `./mvnw test -Dtest=NormalizacaoDeTreinoInvarianteTetoTest` verde em `develop`, com a lista
+      de exceções preenchida.
 - [ ] 0.2 Registrar em "Achados da grade":
       - os desacordos confirmados (A1);
       - se os dois chamadores de `calcularTetoPorTipo` recebem o mesmo histórico (A2);
-      - o valor de partida de `violacoes_plano{key=PACE_TETO}` e o alvo numérico da métrica;
+      - o valor de partida de `violacoes_plano{key=PACE_TETO}` e a confirmação ou o ajuste da meta
+        provisória;
       - a frequência de texto livre (A6);
       - se o baseline de aceitação é medido sobre o plano depois da normalização.
-      Um desacordo que não é da regra de teto vira exceção catalogada com follow-up e não é corrigido
-      aqui.
-      verify: seção preenchida; alvo da métrica anotado no `proposal.md`.
+      Um desacordo que não é da regra de teto, ou que vem dos fatores Z2/Z1, vira exceção catalogada com
+      follow-up e não é corrigido aqui.
+      verify: seção preenchida; meta anotada no `proposal.md`.
 
 ## 1. Fechar os desacordos
 
 Escrever um teste antes de cada fix. Quando o CA fala em normalizar, o teste de comportamento entra
-por `NormalizacaoDeTreino#normalizar`. As bordas ficam em `PaceValidatorTest`.
+por `NormalizacaoDeTreino#normalizar`. As bordas ficam em `PaceValidatorTest`. Cada fix tira as suas
+entradas de `EXCECOES_CONHECIDAS`.
 
 - [ ] 1.0 Rebase sobre `origin/develop`.
       verify: `./mvnw clean test` verde depois do rebase.
@@ -46,29 +58,34 @@ por `NormalizacaoDeTreino#normalizar`. As bordas ficam em `PaceValidatorTest`.
       (`NormalizacaoDeTreino.java:667`) e na saída cedo de `validarZonaEtapa`
       (`PaceValidator.java:149`): sem zonas, a etapa só é deslocada para o teto. Mesmo tratamento para
       zonas incompletas e para tipo de etapa fora da tabela: o teto é aplicado, a correção por zona não.
-      verify: `./mvnw test -Dtest='PaceValidatorTest,NormalizacaoDeTreinoTest'`
-- [ ] 1.2 PROVA isenta do teto no corretor (CA3, D4): o teto não desloca o cabeçalho nem as etapas de
-      PROVA. Piso e `sanear` continuam agindo, com um caso de teste para cada.
-      verify: `./mvnw test -Dtest='PaceValidatorTest,NormalizacaoDeTreinoTest'`
-- [ ] 1.3 PROVA isenta no verificador (CA4): caso novo em `PlanQualityCheckerTest`;
+      verify: `./mvnw test -Dtest='PaceValidatorTest,NormalizacaoDeTreinoTest,NormalizacaoDeTreinoInvarianteTetoTest'`
+- [ ] 1.2 Tipo do treino canônico (CA12, D6): `corrigirPaceTetoPiso` e `corrigirPaceZona` leem o tipo
+      com `trim().toUpperCase()`. Casos "facil" e " FACIL ".
+      verify: `./mvnw test -Dtest='NormalizacaoDeTreinoTest,NormalizacaoDeTreinoInvarianteTetoTest'`
+- [ ] 1.3 PROVA isenta no verificador (CA4, D4): caso novo em `PlanQualityCheckerTest`;
       `verificarPaceTeto` pula PROVA.
       verify: `./mvnw test -Dtest=PlanQualityCheckerTest`
 - [ ] 1.4 Teto vence o piso (CA5, D1): em `PaceValidator.validar`, depois do piso, limitar a borda
       rápida ao teto. Casos:
       - 5:00–7:00 com teto 4:54 e piso 6:15;
-      - teto igual ao piso (a faixa vira ponto);
+      - teto igual ao piso (a faixa vira ponto, escrito "m:ss-m:ss/km");
+      - teto mais lento que o piso (o teto vence e o piso é ignorado);
       - só teto;
       - só piso (comportamento atual preservado).
-      verify: `./mvnw test -Dtest=PaceValidatorTest`
-- [ ] 1.5 Ritmo único (CA6, CA7, D2, D3): o corretor desloca o ritmo único mais rápido que o teto para
-      o teto, mantendo o formato de ritmo único. `sanear` descarta ritmo único fora de 2:30–12:00/km.
-      Casos de borda: 2:30 e 12:00 exatos ficam; 2:29 e 12:01 saem.
-      Implementação: `PaceValidator.parsear` aceita ritmo único como faixa degenerada (min = max), e
-      `formatar` devolve ritmo único quando min == max. Não há parser novo, e o caso "teto igual ao
-      piso" da 1.4 sai no mesmo formato. Ritmo único recebe só o teto: `validarZonaEtapa` não aplica a
-      correção por zona a ele (D2). Caso de teste: ritmo único fora da zona e mais lento que o teto sai
-      intacto.
-      verify: `./mvnw test -Dtest='PaceValidatorTest,NormalizacaoDeTreinoTest'`
+      verify: `./mvnw test -Dtest='PaceValidatorTest,NormalizacaoDeTreinoInvarianteTetoTest'`
+- [ ] 1.5 Faixa leniente e ritmo único no caminho do teto (CA6, CA7, CA10, CA11, D2, D3, D5).
+      - Em `validar` e `validarZonaEtapa`, quando `parsear` não reconhece o ritmo, tentar antes a
+        gramática de `FAIXA_LENIENTE`. Se reconhecer, seguir como faixa e escrever canônico só se o
+        ritmo mudar.
+      - Se não reconhecer, tentar ritmo único (`m:ss` com ou sem `/km`). Se for mais rápido que o teto,
+        sai o teto como ritmo único. Senão, o ritmo sai intacto. Ritmo único nunca recebe piso nem
+        correção por zona.
+      - `parsear` e `calcularPaceMedia` não mudam (a distância derivada não muda).
+      - `sanear` descarta ritmo único fora de 2:30–12:00/km. Casos de borda: 2:30 e 12:00 exatos ficam;
+        2:29 e 12:01 saem.
+      - CA10: ritmo único "8:00/km" com piso 6:15 sai intacto. Ritmo único fora da zona e mais lento
+        que o teto sai intacto. A distância derivada do treino é igual à de `develop`.
+      verify: `./mvnw test -Dtest='PaceValidatorTest,NormalizacaoDeTreinoTest,NormalizacaoDeTreinoInvarianteTetoTest,NormalizacaoDeTreinoInvarianteTotalTest'`
 - [ ] 1.6 Texto livre (CA8): teste que afirma que o texto fica inalterado e que a violação `PACE_TETO`
       é emitida.
       verify: `./mvnw test -Dtest='NormalizacaoDeTreinoTest,PlanQualityCheckerTest'`
@@ -77,10 +94,12 @@ por `NormalizacaoDeTreino#normalizar`. As bordas ficam em `PaceValidatorTest`.
       `PaceValidatorTest` (`:133`, `:259`); não entra teste novo.
       verify: `./mvnw test -Dtest=PaceValidatorTest`
 - [ ] 1.8 Demais desacordos de teto catalogados na 0.2: um teste por desacordo, antes do fix.
-      verify: grade 0.1 verde, sem exceção de teto em aberto.
+      verify: `EXCECOES_CONHECIDAS` contém só as exceções declaradas (Z2/Z1 e regras que não são de teto,
+      cada uma com follow-up).
 - [ ] 1.9 Gate final.
-      verify: `./mvnw clean verify`; CA1–CA9 conferidos um a um; o PR lista todo teste cuja expectativa
-      mudou e a decisão (D1–D4) que o justifica (CA9).
+      verify: `./mvnw clean verify`; conjunto de rejeitados igual a `REJEITADOS_EM_DEVELOP`;
+      CA1, CA2 e CA4–CA12 conferidos um a um; o PR lista todo teste cuja expectativa mudou e a decisão
+      (D1–D6) que o justifica (CA9).
 
 ## Achados da grade
 
