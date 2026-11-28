@@ -51,21 +51,21 @@ Escrever um teste antes de cada fix. Quando o CA fala em normalizar, o teste de 
 por `NormalizacaoDeTreino#normalizar`. As bordas ficam em `PaceValidatorTest`. Cada fix tira as suas
 entradas de `EXCECOES_CONHECIDAS`.
 
-- [ ] 1.0 Rebase sobre `origin/develop`.
+- [x] 1.0 Rebase sobre `origin/develop`.
       verify: `./mvnw clean test` verde depois do rebase.
-- [ ] 1.1 Teto sem zonas de pace (CA2): teste via `normalizar` com `zonasPace == null` e etapa
+- [x] 1.1 Teto sem zonas de pace (CA2): teste via `normalizar` com `zonasPace == null` e etapa
       PRINCIPAL mais rápida que o teto. Fix no guard de `corrigirPaceZona`
       (`NormalizacaoDeTreino.java:667`) e na saída cedo de `validarZonaEtapa`
       (`PaceValidator.java:149`): sem zonas, a etapa só é deslocada para o teto. Mesmo tratamento para
       zonas incompletas e para tipo de etapa fora da tabela: o teto é aplicado, a correção por zona não.
       verify: `./mvnw test -Dtest='PaceValidatorTest,NormalizacaoDeTreinoTest,NormalizacaoDeTreinoInvarianteTetoTest'`
-- [ ] 1.2 Tipo do treino canônico (CA12, D6): `corrigirPaceTetoPiso` e `corrigirPaceZona` leem o tipo
+- [x] 1.2 Tipo do treino canônico (CA12, D6): `corrigirPaceTetoPiso` e `corrigirPaceZona` leem o tipo
       com `trim().toUpperCase()`. Casos "facil" e " FACIL ".
       verify: `./mvnw test -Dtest='NormalizacaoDeTreinoTest,NormalizacaoDeTreinoInvarianteTetoTest'`
-- [ ] 1.3 PROVA isenta no verificador (CA4, D4): caso novo em `PlanQualityCheckerTest`;
+- [x] 1.3 PROVA isenta no verificador (CA4, D4): caso novo em `PlanQualityCheckerTest`;
       `verificarPaceTeto` pula PROVA.
       verify: `./mvnw test -Dtest=PlanQualityCheckerTest`
-- [ ] 1.4 Teto vence o piso (CA5, D1): em `PaceValidator.validar`, depois do piso, limitar a borda
+- [x] 1.4 Teto vence o piso (CA5, D1): em `PaceValidator.validar`, depois do piso, limitar a borda
       rápida ao teto. Casos:
       - 5:00–7:00 com teto 4:54 e piso 6:15;
       - teto igual ao piso (a faixa vira ponto, escrito "m:ss-m:ss/km");
@@ -73,7 +73,7 @@ entradas de `EXCECOES_CONHECIDAS`.
       - só teto;
       - só piso (comportamento atual preservado).
       verify: `./mvnw test -Dtest='PaceValidatorTest,NormalizacaoDeTreinoInvarianteTetoTest'`
-- [ ] 1.5 Faixa leniente e ritmo único no caminho do teto (CA6, CA7, CA10, CA11, D2, D3, D5).
+- [x] 1.5 Faixa leniente e ritmo único no caminho do teto (CA6, CA7, CA10, CA11, D2, D3, D5).
       - Em `validar` e `validarZonaEtapa`, quando `parsear` não reconhece o ritmo, tentar antes a
         gramática de `FAIXA_LENIENTE`. Se reconhecer, seguir como faixa e escrever canônico só se o
         ritmo mudar.
@@ -86,20 +86,30 @@ entradas de `EXCECOES_CONHECIDAS`.
       - CA10: ritmo único "8:00/km" com piso 6:15 sai intacto. Ritmo único fora da zona e mais lento
         que o teto sai intacto. A distância derivada do treino é igual à de `develop`.
       verify: `./mvnw test -Dtest='PaceValidatorTest,NormalizacaoDeTreinoTest,NormalizacaoDeTreinoInvarianteTetoTest,NormalizacaoDeTreinoInvarianteTotalTest'`
-- [ ] 1.6 Texto livre (CA8): teste que afirma que o texto fica inalterado e que a violação `PACE_TETO`
+- [x] 1.6 Texto livre (CA8): teste que afirma que o texto fica inalterado e que a violação `PACE_TETO`
       é emitida.
       verify: `./mvnw test -Dtest='NormalizacaoDeTreinoTest,PlanQualityCheckerTest'`
-- [ ] 1.7 Arredondamento "segundo de cima" (`PaceValidator.java:66` e `:169`): vira um helper privado,
+- [x] 1.7 Arredondamento "segundo de cima" (`PaceValidator.java:66` e `:169`): vira um helper privado,
       porque a 1.4 e a 1.5 já mexem nessas linhas. Teto fracionário já tem cobertura em
       `PaceValidatorTest` (`:133`, `:259`); não entra teste novo.
       verify: `./mvnw test -Dtest=PaceValidatorTest`
-- [ ] 1.8 Demais desacordos de teto catalogados na 0.2: um teste por desacordo, antes do fix.
+- [x] 1.8 Demais desacordos de teto catalogados na 0.2: um teste por desacordo, antes do fix.
       verify: `EXCECOES_CONHECIDAS` contém só as exceções declaradas (Z2/Z1 e regras que não são de teto,
       cada uma com follow-up).
-- [ ] 1.9 Gate final.
+- [x] 1.9 Gate final.
       verify: `./mvnw clean verify`; conjunto de rejeitados igual a `REJEITADOS_EM_DEVELOP`;
       CA1, CA2 e CA4–CA12 conferidos um a um; o PR lista todo teste cuja expectativa mudou e a decisão
       (D1–D6) que o justifica (CA9).
+
+## Resultado da seção 1 (2026-11-28)
+
+- `a39ee18`: as quatro exceções fecharam e a grade roda com 1.680 cenários, 0 pulados, 0 rejeitados.
+  `EXCECOES_CONHECIDAS` foi removida da grade.
+- 1.0 sem rebase: `origin/develop` não andou desde `9ba2f61`.
+- 1.8 sem trabalho extra: a grade não achou desacordo além dos quatro.
+- CA9: **nenhum teste existente mudou de expectativa**. A `InvarianteTotal` continua com 489 pulados,
+  o mesmo número de `develop`, então os totais de distância e duração não mudaram (CA10).
+- `./mvnw clean verify`: 15.518 testes unitários e 367 de integração, 0 falhas.
 
 ## Achados da grade
 
