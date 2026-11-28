@@ -7,7 +7,7 @@ classe nesta change.
 
 ## 0. Grade do invariante "normalizado não viola PACE_TETO"
 
-- [ ] 0.1 Criar `NormalizacaoDeTreinoInvarianteTetoTest` (novo, `@ParameterizedTest` + `@MethodSource`,
+- [x] 0.1 Criar `NormalizacaoDeTreinoInvarianteTetoTest` (novo, `@ParameterizedTest` + `@MethodSource`,
       sem dependência nova). Ele testa pela interface `NormalizacaoDeTreino#normalizar`, com
       colaboradores reais, no molde de `NormalizacaoDeTreinoInvarianteTotalTest`. Grade:
       - tipo: REGENERATIVO, FACIL, CONTINUO, LONGO, FARTLEK, TEMPO_RUN, INTERVALADO, TIRO e SUBIDA.
@@ -103,4 +103,33 @@ entradas de `EXCECOES_CONHECIDAS`.
 
 ## Achados da grade
 
-(preencher na task 0.2)
+Medidos em `develop` (`9ba2f61`), em 2026-11-28, com `NormalizacaoDeTreinoInvarianteTetoTest`.
+
+- **Denominador:** 1.680 cenários. Composição: 10 tipos (9 + FACIL em minúscula) × com/sem zonas × 4
+  históricos × 3 posições × 7 combinações de formato e amplitude.
+- **Rejeitados:** 0. A grade trata rejeição como falha, igual à `InvarianteTotal`. Uma constante
+  `REJEITADOS_EM_DEVELOP` ficaria vazia, por isso não existe. A primeira versão da grade escrevia os
+  intensivos com `repeticoes=6`, e a receita rejeitava os 672; a entrada foi corrigida para etapas
+  expandidas.
+- **Violações:** 578, todas explicadas por quatro causas, que viraram `EXCECOES_CONHECIDAS`. Nenhuma
+  violação ficou sem causa:
+
+  | Exceção | Cenários | Desacordo | Fecha em |
+  |---|---|---|---|
+  | `SEM_ZONAS` | 280 | 1 confirmado: a etapa não é corrigida contra o teto | 1.1 |
+  | `TIPO_NAO_CANONICO` | 28 | 5 confirmado: " facil " escapa da correção do cabeçalho | 1.2 |
+  | `PISO_DESFAZ_TETO` | 126 | 3 confirmado: com teto 4:54, "4:24-6:54" vira "3:51-6:21" | 1.4 |
+  | `FORMATO` | 144 | 4 confirmado: faixa leniente, faixa sem `/km` e ritmo único | 1.5 |
+
+  A contagem é da primeira exceção que casa, na ordem da lista.
+- **Desacordo 2 (PROVA)** fica fora da grade, porque a PROVA real não passa por `normalizar`. Ele é
+  coberto pelo teste do checker na 1.3.
+- **Z2/Z1:** aquecimento, desaquecimento e recuperação saem da normalização sem ritmo. O fator Z2 só
+  deriva a distância, não escreve ritmo, então não há o que o teto acuse e não existe exceção Z2/Z1.
+- **A2 confirmada:** o prompt (`PlanoTreinoPromptBuilder.java:262` → `:380`) e a normalização
+  (`PlanoLlmValidator.java:283-284`) chamam o mesmo `TreinoHistoricoProvider.prepararContexto`, com a
+  mesma consulta de 4 semanas (`TreinoHistoricoProvider.java:56-58`). Só divergem se um treino entrar
+  entre as duas chamadas.
+- **Pendente, depende de dado de produção:** o valor de partida de `violacoes_plano{key=PACE_TETO}`, a
+  frequência de texto livre (A6) e onde o baseline de aceitação é medido. Até lá vale a meta
+  provisória de -50%.
