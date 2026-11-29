@@ -44,6 +44,10 @@ classe nesta change.
       Um desacordo que não é da regra de teto, ou que vem dos fatores Z2/Z1, vira exceção catalogada com
       follow-up e não é corrigido aqui.
       verify: seção preenchida; meta anotada no `proposal.md`.
+      **Adiada no arquivamento (2026-11-29):** desacordos (A1) registrados em "Achados da grade". Os
+      itens de produção (baseline de `PACE_TETO`, frequência de texto livre, ponto de medida) ficaram
+      sem dados. O PR #273 foi mergeado com a meta provisória de -50% por plano, a medir em 2 semanas
+      ou 30 planos.
 
 ## 1. Fechar os desacordos
 
