@@ -2,7 +2,7 @@
 
 Prazo duro: `main` com a troca antes de **2027-01-14**. Todas as tasks são de ambiente (coach-fundador).
 
-- [ ] 1.1 Conferir na conta OpenAI se há modelo fine-tunado (CA1).
+- [x] 1.1 Conferir na conta OpenAI se há modelo fine-tunado (CA1). — Nenhum modelo fine-tunado na conta (confirmado pelo coach-fundador em 2026-11-30).
 - [ ] 1.2 Congelar o baseline com a consulta de aceite do proposal arquivado; registrar valores e data (CA2).
 - [x] 2.1 Smoke no `develop`: 1 plano por arquétipo, 1 `simple`, 1 `expert`, 1 análise de treino; conferir
       `tb_llm_call` (CA3).
