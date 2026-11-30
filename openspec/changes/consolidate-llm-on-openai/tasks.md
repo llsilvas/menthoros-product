@@ -37,5 +37,5 @@ Branch: `feat/consolidate-llm-on-openai`, em worktree.
       Andamento 2026-11-15: Open Question 1 resolvida; texto da política no front #225
       (`POLITICA_VERSAO` 2026-11-15). Falta publicar o front e, depois, subir `app.lgpd.policy-version`.
       Verify: registrado no proposal.
-- [ ] 4.2 `./mvnw clean verify`; PR → `develop`.
+- [x] 4.2 `./mvnw clean verify`; PR → `develop`. — menthoros-backend#237 mergeado em `develop` em 2026-11-16.
 - [ ] 4.3 Uma semana depois: repetir 1.1 e anotar o custo pós-troca (CA4).
