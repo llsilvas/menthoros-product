@@ -70,3 +70,22 @@ corrente. A criação ou edição MUST ser aceita mesmo assim, e a resposta SHAL
 #### Scenario: Prazo exatamente no mínimo
 - **WHEN** a data da prova é exatamente hoje mais o número mínimo de semanas
 - **THEN** `inicioPreparacao` é igual à data corrente e `preparacaoCurta = false`
+
+### Requirement: Tabela de semanas mínimas também alimenta a temporada
+
+O `SeasonPlanner` SHALL usar a mesma tabela de semanas mínimas por distância desta capability (via
+`RacePreparationRule`), inclusive as faixas de distância livre, para escolher o template de fases e decidir se
+a temporada nasce com `shortPreparation = true`. A tabela SHALL continuar sendo fonte única: prova e temporada
+SHALL NOT divergir no mínimo de semanas.
+
+A temporada conta a janela em semanas de calendário (segunda a domingo, da semana corrente à da prova,
+inclusive) e é curta quando esse total é menor que o mínimo. Preparação curta na temporada SHALL seguir a
+regra desta capability: alerta e nunca bloqueia; só a janela menor que 2 semanas recusa a geração.
+
+#### Scenario: Temporada com janela abaixo do mínimo
+- **WHEN** o treinador gera a temporada de uma maratona a 9 semanas
+- **THEN** a temporada nasce com `shortPreparation = true` e a geração não é bloqueada
+
+#### Scenario: Prova e temporada curtas
+- **WHEN** a prova de 21 km está a 6 semanas e tem `preparacaoCurta = true`
+- **THEN** a temporada gerada para ela também tem `shortPreparation = true`

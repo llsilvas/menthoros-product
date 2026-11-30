@@ -151,20 +151,20 @@
 
 ## 9. Acessibilidade e Qualidade Visual
 
-- [ ] 9.1 Verificar contraste 4.5:1 em todos os rótulos das três telas
-- [ ] 9.2 Verificar alvos de toque de 44 px e elementos interativos semânticos
+- [ ] 9.1 **Adiada (2026-11-30, arquivamento do épico):** Verificar contraste 4.5:1 em todos os rótulos das três telas — sem audit consolidado das três telas; cada fatia verificou a parte que lhe cabia
+- [ ] 9.2 **Adiada (2026-11-30, arquivamento do épico):** Verificar alvos de toque de 44 px e elementos interativos semânticos — idem 9.1
 - [x] 9.3 Adicionar alternativa textual ao mapa e à prévia da curva de volume — `add-season-plan-complete-proposal` (2026-11-19), resumo acessível do mapa
-- [ ] 9.4 Verificar que pares de cor diferem em luminosidade, não só em matiz
-- [ ] 9.5 Verificar rolagem horizontal contida nas tabelas largas e layout em largura de telefone
-- [ ] 9.6 Confirmar a disciplina do lime: reservado a prova, semana atual e bloco de IA
-- [ ] 9.7 Validar: rodar o audit de acessibilidade nas três telas e registrar o resultado na change
+- [ ] 9.4 **Adiada (2026-11-30, arquivamento do épico):** Verificar que pares de cor diferem em luminosidade, não só em matiz — idem 9.1
+- [ ] 9.5 **Adiada (2026-11-30, arquivamento do épico):** Verificar rolagem horizontal contida nas tabelas largas e layout em largura de telefone — idem 9.1
+- [ ] 9.6 **Adiada (2026-11-30, arquivamento do épico):** Confirmar a disciplina do lime: reservado a prova, semana atual e bloco de IA — idem 9.1
+- [ ] 9.7 **Adiada (2026-11-30, arquivamento do épico):** Validar: rodar o audit de acessibilidade nas três telas e registrar o resultado na change — audit de acessibilidade consolidado nas três telas não rodou
 
 
 ## 10. Fechamento (QA Full track: code-reviewer + security-reviewer + test-master)
 
 - [x] 10.1 Executar `./mvnw clean test` e garantir 0 falhas — rodado em cada fatia arquivada; o ticket 10 roda o seu
 - [x] 10.2 Executar `bun test:run` e `bun test:e2e` no front e garantir 0 falhas — rodado em cada fatia com front; e2e do coach em `add-season-plan-adjust-v2` e `add-season-plan-version-diff`
-- [ ] 10.3 Atualizar `docs/arquitetura/roadmap-features-produto.md` §Feature 6 apontando para esta change e para as divergências (entidade e geração como proposta)
+- [ ] 10.3 **Adiada (2026-11-30, arquivamento do épico):** Atualizar `docs/arquitetura/roadmap-features-produto.md` §Feature 6 apontando para esta change e para as divergências (entidade e geração como proposta) — roadmap §Feature 6 não atualizado
 - [x] 10.4 Registrar ADR para "macro como teto, não piso" e para a precedência segurança > macro > progressão — `add-season-plan-load-enforcement` (2026-11-25): `menthoros-product/adr/ADR-0014-temporada-como-teto-da-carga-semanal.md`
-- [ ] 10.5 Atualizar os manuais (`manual-treinador.md`, `guia-atleta.md`, hoje rascunhos em `menthoros-brain/99-Archive/manuais-rascunho-2026-10-04/`) com a temporada — se ainda estiverem arquivados, registrar o conteúdo para quando forem reativados
-- [ ] 10.6 Validar rollout: `macrociclo.enabled` e `planner-engine.shadow` por tenant no Design Partner, com `macrociclo.enforcement.enabled` e `macrociclo.replanejamento.enabled` desligadas — parcial: em dev `SEASON_PLAN_ENABLED=true` (informado em 2026-11-27); falta `planner-engine.shadow` e o tenant do Design Partner em produção
+- [ ] 10.5 **Adiada (2026-11-30, arquivamento do épico):** Atualizar os manuais (`manual-treinador.md`, `guia-atleta.md`, hoje rascunhos em `menthoros-brain/99-Archive/manuais-rascunho-2026-10-04/`) com a temporada — se ainda estiverem arquivados, registrar o conteúdo para quando forem reativados — manuais seguem arquivados como rascunho; conteúdo da temporada não registrado
+- [ ] 10.6 **Adiada (2026-11-30, arquivamento do épico):** Validar rollout: `macrociclo.enabled` e `planner-engine.shadow` por tenant no Design Partner, com `macrociclo.enforcement.enabled` e `macrociclo.replanejamento.enabled` desligadas — rollout no Design Partner em produção pendente; local com `SEASON_PLAN_ENABLED`, `PLANNER_ENGINE_SHADOW` e `PLANNER_ENGINE_ENABLED` ligadas desde 2026-11-27

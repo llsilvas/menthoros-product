@@ -61,6 +61,26 @@ anterior.
 - **WHEN** a flag está desligada
 - **THEN** a decisão é a mesma da regra anterior
 
+### Requirement: Temporada ativa define o alvo semanal
+Com `season-plan.enforcement.enabled = true`, temporada `ACTIVE` com `SeasonWeek` na semana de referência e
+`targetTss > 0`, o alvo semanal SHALL partir do `targetTss` da semana, e não de `ctlAtual * 7`
+(`add-season-plan-load-enforcement`, ADR-0014).
+
+A decisão de progressão reativa SHALL continuar sendo calculada, mas SHALL NOT elevar o alvo acima do
+`targetTss`; `REDUZIR` ainda pode cortá-lo. O step-back por progressão contínua SHALL NOT ser aplicado nesse
+caminho, porque as descargas já estão na temporada.
+
+Sem temporada ativa, sem semana coincidente, com `targetTss` nulo ou com a flag desligada, a progressão SHALL
+seguir exatamente as regras anteriores desta capability.
+
+#### Scenario: Progressão indicaria aumento acima da temporada
+- **WHEN** a progressão reativa indicaria +10% e a semana da temporada pede 400 TSS, com CTL 60
+- **THEN** o alvo resolvido é 400
+
+#### Scenario: Atleta sem temporada
+- **WHEN** o atleta não tem temporada `ACTIVE`
+- **THEN** o alvo semanal é calculado como antes, inclusive o step-back
+
 ## Non-Requirements (deferido, sem change aberta)
 
 A seção 3 (Pós-deploy) de `fix-progression-adherence-window` — aceitação sem edição de volume do

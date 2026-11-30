@@ -2,7 +2,17 @@
 
 Ordem de execução das changes ativas, organizada por sprint. **Prioridade: base de IA primeiro**, com features visíveis do treinador intercaladas para preservar time-to-value.
 
-**Última atualização:** 2026-11-27 (**`add-season-recalculate-from-week` arquivada** — posterior ao épico
+**Última atualização:** 2026-11-30 (**épico `add-season-plan-macrocycle` arquivado** — tickets 1 a 9 entregues e
+arquivados entre 11-16 e 11-25, mais `season-plan-start-volume` e `add-season-recalculate-from-week`. Inventário
+fechado: entregue, adiado (template por assessoria, endpoint `semana-atual`, realizado/previsto no mapa, volume e
+resumo da semana na visão do atleta, audit de acessibilidade consolidado, roadmap, manuais e rollout no Design
+Partner) ou apontado para o ticket 10. Specs promovidas a canônicas, ajustadas ao código: `season-plan-macrocycle`,
+`season-plan-ui` e `season-plan-weekly-integration` novas; um requisito novo em `plan-progression` e em
+`prova-preparacao-minima`. Os requisitos de replanejamento foram para o delta de `add-season-plan-replanning`, que
+segue como change própria (ticket 10, ready-for-human). Arquivado em
+`changes/archive/2026-11/2026-11-30-add-season-plan-macrocycle/`.)
+
+**Anterior:** 2026-11-27 (**`add-season-recalculate-from-week` arquivada** — posterior ao épico
 `add-season-plan-macrocycle`. Backend #271 e front #240 em `develop`. Editar uma semana da temporada passa a
 poder recalcular as seguintes por uma rampa ancorada até um pico informado (`followingPeakVolumeKm` em
 `updateWeek`), em vez do pico fixo em início × 1,30; o TSS da semana editada acompanha o volume. Adiada a 3.1
