@@ -191,6 +191,8 @@ Tudo no `menthoros-front`. Sem contrato de API, sem backend.
 - **Q1 — Sintoma.** Assumido: "problemas para abrir" quer dizer que a tela fica apertada e não dá
   para usar, e não erro nem tela em branco. **Bloqueante**: confirmar com quem reportou antes de
   implementar (task 0.1). Se for erro, a causa é outra e esta change não resolve.
+  **Confirmada (2026-11-30):** o técnico que reportou descreve tela apertada, com componentes
+  cortados, num notebook Samsung i5 de 1366×768. Não é erro.
 - **Q2 — Ações simuladas.** **Resolvida (2026-11-07):** o dono do produto decidiu tirá-las da tela, e
   `inbox-barra-unica-sem-rodape` as removeu.
 - **Q3 — KPIs globais abaixo de 600px.** Verificado: só "em atenção" é triagem. Se

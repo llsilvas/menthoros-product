@@ -9,8 +9,11 @@ foram entregues (`inbox-barra-unica-sem-rodape` deixou o `Alert` de erro "sem mu
 
 ## 0. Validação antes de implementar
 
-- [ ] 0.1 **Bloqueante.** Confirmar com quem reportou: o sintoma é tela apertada (Q1), não erro ou
+- [x] 0.1 **Bloqueante.** Confirmar com quem reportou: o sintoma é tela apertada (Q1), não erro ou
       tela em branco. Registrar SO, escala do sistema, navegador, zoom e barra de favoritos (A1).
+      Confirmado em 2026-11-30 pelo técnico que reportou: tela apertada, cortando componentes.
+      Notebook Samsung i5, 1366×768 — bate com o viewport-alvo 1366×625 depois da barra do
+      navegador. Não informados: SO, escala do sistema, navegador, zoom e barra de favoritos.
 - [x] 0.1b Confirmar Q2 com o dono do produto. Decidido em 2026-11-07: tirar da tela as ações
       simuladas (registrado em `inbox-barra-unica-sem-rodape`).
 - [ ] 0.1c Reexecutar o pre-mortem com Codex (não rodou na criação da change) e incorporar os achados
