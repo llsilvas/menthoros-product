@@ -1877,6 +1877,21 @@ A família `strava-*` — `strava-oauth` (20) · `strava-activity-sync` (12 rest
 
 ## Changes concluídas (fora de sprint)
 
+### `add-injury-clearance-coach` ✅ **ARQUIVADA** — desmarcar a lesão abre a volta aos treinos (2026-12-03)
+
+**Entregue:** `menthoros-backend` PR **#275** (squash `9640ec3` em `develop`, 2026-12-03). Arquivada
+em `changes/archive/2026-12/2026-12-03-add-injury-clearance-coach/`. S · Fast, só backend, sem
+migration.
+
+**O que faz:** na transição `temLesao true → false`, `updateAtleta` grava `dataUltimaLesao = hoje`
+(o `InjuryPolicyResolver` dá `RETURN_TO_TRAINING` por 30 dias), arquiva a descrição em
+`historicoLesoes` e a limpa. Atleta sem lesão nunca guarda descrição (PUT idempotente, legado sai de
+`INJURY_DESCRIPTION_UNSTRUCTURED`). `AtletaInputDto.temLesao` virou `@NotNull Boolean`: payload sem o
+campo dá 400, inclusive no POST.
+
+**Follow-ups:** 2.1 adiada (validação no homelab pós-deploy, com o caso real da lombalgia). A
+`add-injury-clearance-flow` reusa a regra (D3) e cobre onboarding (D8) e concorrência (D7).
+
 ### `add-activity-gps-trace` ✅ **ARQUIVADA** — trajeto GPS e modelo do relógio no treino realizado (2026-11-08)
 
 **Entregue:** `menthoros-backend` PR **#227** (squash `730fd13` em `develop`, 2026-11-08). Arquivada
