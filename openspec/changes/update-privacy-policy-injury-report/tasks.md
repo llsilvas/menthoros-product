@@ -34,9 +34,9 @@
       E2E 199/202 na suíte cheia, as 3 falhas passaram isoladas (2 sem relação: `smoke-tema`, `inbox`)
 
 ## 3. Backend — versão
-- [ ] 3.1 Default de `LGPD_POLICY_VERSION` no `application.yml` com a mesma data, e as asserções
+- [x] 3.1 Default de `LGPD_POLICY_VERSION` no `application.yml` com a mesma data, e as asserções
       da data antiga em `LgpdPolicyVersionDefaultTest` e `WaitlistControllerIT`. verify:
-      `./mvnw clean verify`
+      `./mvnw clean verify` — 04/12: `2026-12-04`, verify verde
 - [ ] 3.2 Sem variável no Railway (task 1.3): o bump é o deploy do backend. Mergear o PR do
       backend em `develop` só depois do front de `develop` no ar, e na promoção a `main` o front
       antes do backend (D3)
