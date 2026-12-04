@@ -39,8 +39,8 @@ explícito (seções 2.1, 4 e 5). Faltam quatro pontos:
 - **3.1, geração de planos:** a descrição da lesão escrita pelo atleta, no onboarding ou num relato
   posterior, vai ao modelo enquanto a lesão estiver ativa; o histórico de lesões encerradas vai em
   todas as gerações seguintes (`AlertasPromptFormatter.formatarRestricoesLesoes`). Também vai o
-  início (até 50 caracteres) da observação de um treino registrado à mão pelo atleta, quando é um
-  intervalado (`VariabilidadePromptFormatter`, conferido na task 1.1 em 04/12). Em seguida, a
+  início (até 50 caracteres) da observação de um treino realizado, quando é um intervalado ou
+  fartlek, qualquer que seja a origem do registro (`VariabilidadePromptFormatter`, conferido na task 1.1 em 04/12 e corrigido no /qa). Em seguida, a
   lista do que não é enviado (item 3 do `Why`): o comentário do "Como foi?" é o `feedbackAtleta`,
   não essa observação.
 - **10, tabela de retenção:** linha "Relatos e decisões sobre lesão": enquanto o atleta estiver
@@ -84,7 +84,7 @@ atleta em `menthoros-docs` (ele só aponta para a Política).
   como dados de saúde, e não diz mais "exclusivamente no check-in".
 - **CA2** — **Dado** a seção 3.1, **quando** o titular lê o item de geração de planos, **então**
   ele informa que a descrição escrita pelo atleta, o histórico de lesões encerradas e o início da
-  observação de treino manual intervalado vão à OpenAI, e que a observação do treinador, o comentário pós-treino e o sinal de dor recorrente não vão a
+  observação de treino intervalado ou fartlek vão à OpenAI, e que a observação do treinador, o comentário pós-treino e o sinal de dor recorrente não vão a
   nenhum modelo.
 - **CA3** — **Dado** a seção 10, **quando** o titular lê a tabela, **então** existe a linha de
   relatos e decisões sobre lesão, com anonimização na exclusão.
@@ -111,7 +111,7 @@ entra em produção com a Política que descreve o fluxo; nenhum relato de lesã
 - **Decidido (03/12, founder):** o consentimento explícito de dados de saúde da Política cobre o
   relato de lesão enviado à IA, desde que a Política informe o uso. Sem consentimento novo.
 - **Conferido (04/12, task 1.1):** o comentário do "Como foi?" não chega a prompt; a observação
-  do treinador ainda não existe. A observação do treino manual intervalado chega (até 50
+  do treinador ainda não existe. A observação do treino intervalado ou fartlek chega (até 50
   caracteres) e entrou no texto. O modo de enforcement em produção é o default `report-only`
   (nenhuma variável `LGPD_*` no Railway): o bump não gera 403.
 - **Premissa:** a anonimização de `tb_injury_event` na exclusão é feita por `add-injury-clearance-flow`
