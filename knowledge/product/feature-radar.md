@@ -3,18 +3,21 @@
 > Fila de candidatas a feature. **Não é roadmap**: o Radar oficial é `openspec/SPRINTS.md` e só o founder escreve nele.
 > Pontuação: `ROI = impacto (1–5) × confiança (0–100%) ÷ esforço (1–5)`. Confiança sempre rastreável a evidência; sem evidência, o item é hipótese e a confiança cai para 30%.
 > Baldes: Fazer agora / Fazer em seguida / Experimentar depois / Não fazer agora.
-> Criado em 2026-11-21 (primeira execução do cron). Última atualização: 2026-11-27.
+> Criado em 2026-11-21 (primeira execução do cron). Última atualização: 2026-12-04.
 
 ## Resumo (ordenado por ROI)
 
 | Candidata | Balde | ROI | Status | Criada | Último reforço |
 |---|---|:---:|:---:|:---:|:---:|
-| Minutos de revisão por atleta (abertura → decisão) | Fazer agora | 3,40 | nova | 2026-11-27 | 2026-11-27 |
-| Saúde da temporada por assessoria (rollup do macrociclo) | Experimentar depois | 1,30 | reforçada | 2026-11-21 | 2026-11-27 |
-| Atleta sem canal de ingestão na fila de atenção | Fazer agora | 1,20 | nova | 2026-11-21 | 2026-11-21 |
-| Relatório de aderência ao método do coach | Fazer em seguida | 1,05 | nova | 2026-11-27 | 2026-11-27 |
-| Registro do delta de edição por etapa (o que o coach mudou) | Fazer em seguida | 0,93 | nova | 2026-11-21 | 2026-11-21 |
-| Plano-modelo por coorte (replicar a semana aprovada) | Experimentar depois | 0,50 | nova | 2026-11-27 | 2026-11-27 |
+| Minutos de revisão por atleta (abertura → decisão) | Fazer agora | 3,40 | sem mudança | 2026-11-27 | 2026-11-27 |
+| Saúde da temporada por assessoria (rollup do macrociclo) | Experimentar depois | 1,30 | sem mudança | 2026-11-21 | 2026-11-27 |
+| Relatório de aderência ao método do coach | Fazer em seguida | 1,05 | corrigida | 2026-11-27 | 2026-11-27 |
+| Sugestão rejeitada não volta igual | Fazer em seguida | 0,98 | nova | 2026-12-04 | 2026-12-04 |
+| "Revisado pelo seu treinador" no treino do atleta | Fazer em seguida | 0,90 | nova | 2026-12-04 | 2026-12-04 |
+| Fidelidade por etapa (planejado × executado) | Fazer em seguida | 0,87 | nova | 2026-12-04 | 2026-12-04 |
+| Registro do delta de edição por etapa (o que o coach mudou) | Experimentar depois | 0,80 | corrigida | 2026-11-21 | 2026-11-21 |
+| Atleta sem canal de ingestão na fila de atenção | Não fazer agora | 0,53 | rebaixada | 2026-11-21 | 2026-11-21 |
+| Plano-modelo por coorte (replicar a semana aprovada) | Experimentar depois | 0,50 | sem mudança | 2026-11-27 | 2026-11-27 |
 
 ---
 
@@ -26,16 +29,17 @@
 
 **Evidência.**
 - `artifacts/cpo-weekly/2026-11-23.md` §8.1: proposta explícita, "a métrica foi ratificada em 20/11 mas segue não medida", ROI 5 × 80% ÷ 1 = 4,0; §5 registra "nenhuma change cobre a medição do próprio North Star".
-- Código (`/workspace/apps/menthoros-backend`, `develop`, verificado 2026-11-27): `entity/SugestaoCoach.java:63-93` tem `createdAt`, `reviewedAt`, `reviewedBy`, `rejectionReason`, `summaryOriginal`, `editadoPeloCoach`, `editedAt`, `versao` — nenhum campo de abertura. `CoachSugestaoController` já expõe `GET /api/v1/coach/sugestoes/{id}` (`:66`), que é o call natural de "abrir a sugestão": o ponto de captura existe, falta a coluna.
-- `knowledge/product/north-star.md:42-47` (proxy abertura → revisão já apontado no próprio documento, segundo a auditoria de 11-23).
+- Código (`/workspace/apps/menthoros-backend`, `develop`, verificado 2026-11-27 e novamente em 2026-12-04): `entity/SugestaoCoach.java` tem `createdAt`, `reviewedAt`, `reviewedBy`, `rejectionReason`, `summaryOriginal`, `editadoPeloCoach`, `editedAt`, `versao` — nenhum campo de abertura. `CoachSugestaoController` já expõe `GET /api/v1/coach/sugestoes/{id}`, que é o call natural de "abrir a sugestão": o ponto de captura existe, falta a coluna.
+- `knowledge/product/north-star.md:42-47` (proxy abertura → revisão apontado no próprio documento).
+- **Pedida ao founder em 3 execuções seguidas** (11-16 no CPO weekly, 11-27 e 12-04 neste radar) sem resposta, e reafirmada como pendência em `artifacts/cpo-weekly/2026-11-30.md` §5 e §7.3.
 
 **Eixo North Star.** Tempo do coach (critério 1) e qualidade das decisões (2). Compass: **Enabler** — mede o gate de todos os outros itens; sem ela, nenhuma candidata de "economiza tempo" pode ser provada.
 
 **Métrica do momento.** É a própria métrica do North Star (minutos por atleta por semana), com o par de controle: aderência do atleta igual ou melhor. Mecanismo: instrumentar o intervalo abertura → decisão permite comparar semanas e medir o efeito de cada entrega da fila.
 
-**ROI: 4 × 85% ÷ 1 = 3,40.**
+**ROI: 4 × 85% ÷ 1 = 3,40.** Sem mudança em 2026-12-04 (reverificação do código, não reforço).
 - Impacto 4: não muda a vida do coach diretamente, mas é a condição para provar e ordenar todo ganho de tempo; efeito forte e direto na métrica primária.
-- Confiança 85%: código verificado hoje (ausência do campo e presença do endpoint de detalhe) + documento do North Star + auditoria semanal convergindo na mesma lacuna.
+- Confiança 85%: código verificado (ausência do campo e presença do endpoint de detalhe) + documento do North Star + três auditorias semanais convergindo na mesma lacuna.
 - Esforço 1: uma coluna anulável, sem backfill, carimbada no `GET /{id}` que já existe; sem endpoint novo, sem tela nova.
 
 **Porta.** Two-way (coluna anulável; desligar não perde dado histórico de decisão).
@@ -54,18 +58,18 @@
 
 **Evidência.**
 - `artifacts/cpo-weekly/2026-11-16.md` §8.1: proposta original, impacto 4 × confiança 55% ÷ esforço 2 = 1,1, Core. §6.1: o épico estava em código sem linha de sprint.
-- **Reforço de 2026-11-27.** `openspec/SPRINTS.md:5-21`: `add-season-plan-start-volume` arquivada em 11-26 e `add-season-plan-load-enforcement` em 11-25 — com `season-plan.enforcement.enabled`, a temporada ACTIVE vira base e teto da carga semanal, com `LONGAO_DIVERGENTE_DA_TEMPORADA` a ±15% e "delta da aprovação em métrica"; 9 de 10 tickets do épico entregues (resta o replanejamento, que depende de 1 ciclo no piloto com a flag ligada).
-- Código (verificado hoje, `develop`): `V119__add_season_week_to_plano_semanal.sql` grava `season_week_id` e `target_deviation_pct` = (TSS planejado − `target_tss` da semana) / `target_tss` × 100 em `tb_plano_semanal`. O desvio por semana já está materializado; o rollup é leitura agregada, não cálculo novo.
-- `artifacts/cpo-weekly/2026-11-23.md` §5 e a revisão técnica de 11-23: 40 dos 69 commits da semana são `season-plan`/`plano`.
-- **Ressalva honesta:** o reforço é de **viabilidade** (o dado existe e está por semana), não de demanda. Nenhum coach pediu o painel; a evidência de demanda segue sendo a auditoria CPO de 11-16.
+- Reforço de 2026-11-27. `openspec/SPRINTS.md:5-21`: `add-season-plan-start-volume` arquivada em 11-26 e `add-season-plan-load-enforcement` em 11-25 — com `season-plan.enforcement.enabled`, a temporada ACTIVE vira base e teto da carga semanal, com `LONGAO_DIVERGENTE_DA_TEMPORADA` a ±15% e "delta da aprovação em métrica".
+- **Fechamento do épico em 2026-11-30** (`SPRINTS.md:5-13`): tickets 1 a 9 entregues, specs promovidas a canônicas (`season-plan-macrocycle`, `season-plan-ui`, `season-plan-weekly-integration`). Resta o ticket 10 (`add-season-plan-replanning`, 0/9), que depende de 1 ciclo no piloto com a flag ligada. O inventário de adiados inclui "volume e resumo da semana na visão do atleta" e "realizado/previsto no mapa" — itens do lado do atleta, não deste rollup.
+- Código (verificado em 11-27, `develop`): `V119__add_season_week_to_plano_semanal.sql` grava `season_week_id` e `target_deviation_pct` em `tb_plano_semanal`. O desvio por semana já está materializado; o rollup é leitura agregada.
+- **Ressalva honesta:** o que mudou em 11-30 foi o estado do épico, não a demanda. Nenhum coach pediu o painel. Não conto como reforço: a data segue 2026-11-27.
 
 **Eixo North Star.** Escala sem perder personalização (critério 3) + risco e progresso visíveis (4). Compass: **Core**, direções 1 e 3.
 
 **Métrica do momento.** Retenção de coach (renovação da assessoria) e tempo do coach, pelo mecanismo de uma tela substituir N drilldowns antes da revisão semanal.
 
-**ROI: 4 × 65% ÷ 2 = 1,30** (era 1,10 em 2026-11-21).
+**ROI: 4 × 65% ÷ 2 = 1,30.** Sem mudança em 2026-12-04.
 - Impacto 4: move escala e risco visível para o decisor econômico (o dono), efeito plausível na retenção do contrato.
-- Confiança 65% (era 55%): a viabilidade subiu muito — o desvio por semana está gravado em `tb_plano_semanal` desde a V119, verificado hoje. A demanda continua sem sinal de coach, por isso não passa de 65%.
+- Confiança 65%: viabilidade alta (o desvio por semana está gravado desde a V119); demanda continua sem sinal de coach, por isso não passa de 65%.
 - Esforço 2: leitura agregada sobre `tb_plano_semanal` (`target_deviation_pct`, `season_week_id`) + `tb_season_week`; nenhum modelo novo.
 
 **Porta.** Two-way (leitura agregada).
@@ -78,131 +82,218 @@
 
 ---
 
-### 3. Atleta sem canal de ingestão na fila de atenção
-
-**Problema.** O treinador não sabe quais atletas estão cegos no sistema. Atleta com canal `MANUAL` (ou Garmin não conectado) não tem atividade ingerida, logo não tem métrica diária, logo não entra no loop de progresso. E a fila de atenção, em vez de dizer "este atleta não tem canal", entrega `INATIVIDADE` e `ADERENCIA`: o coach lê "sumiu" quando o problema é de canal. Ele gasta decisão em cima de um dado que não existe, e o atleta certo não recebe a ligação.
-
-**Evidência.**
-- `artifacts/cpo-weekly/2026-11-09.md` §8.1 (fora da caixa): "Atleta sem canal de ingestão como sinal na fila de atenção", ROI 1,2 estimado. Recomendação viva desde 11-09.
-- `knowledge/product/strategic-compass.md:76` (guardrail de dados): o onboarding deve empurrar watch direto → intervals.icu "and flag stub-only athletes to the coach". A regra existe, o sinal não.
-- Código (`/workspace/apps/menthoros-backend`, `develop`), reverificado em 2026-11-27: `enums/MotivoAtencao.java:16-21` traz FADIGA, SEM_PLANO, ADERENCIA, INATIVIDADE (entre outros) e nenhum motivo cobre ausência de canal; `enums/CanalIntegracao.java` já persiste `MANUAL`/`INTERVALS_ICU`/`GARMIN` no onboarding, então o dado de entrada existe.
-- Contexto (não é reforço): `openspec/SPRINTS.md:2723` mostra `add-retention-radar-lite` no Radar com 1/28 tasks, que adiciona o 7º motivo `RISCO_RETENCAO` à mesma fila — o padrão "motivo novo em `SinalAtencao`" já está aprovado e em execução, embora seja outro motivo.
-
-**Eixo North Star.** Risco e progresso visíveis (critério 4). Compass: **Core**, direção 1 (exception-first coaching).
-
-**Métrica do momento.** Ativação na semana 1 (quantos canais o coach conecta na primeira sessão) e retenção de atleta, pelo mecanismo de o atleta sem canal nunca entrar no PMC nem no loop de progresso.
-
-**ROI: 4 × 60% ÷ 2 = 1,20.** Sem mudança em 2026-11-27 (nenhuma fonte desta coleta trouxe sinal novo).
-- Impacto 4: corrige um sinal que hoje mente na fila e move o eixo de risco visível; não é 5 porque não ataca o delta nem a decisão em si.
-- Confiança 60%: guardrail escrito no compass + achado repetido do CPO weekly, sem ainda um coach pedindo na semana.
-- Esforço 2: reusa `SinalAtencao`/`CoachAttentionSignalEvaluator` e `CanalIntegracao`; é motivo novo na fila existente, front mínimo.
-
-**Porta.** Two-way (sinal novo, sem schema novo).
-
-**Menor teste (≤3 dias).** Rodar a query manual de atletas cujo último registro veio por canal manual ou por nenhum nas últimas 4 semanas e mandar a lista ao founder de uma assessoria fundadora. Medir se ele age na semana (conecta canal ou fala com o atleta).
-
-**Critério de morte.** Em 2 semanas, zero canal conectado e nenhuma mensagem enviada a partir da lista: a dor é nossa, não do coach. Não construir o motivo na fila.
-
-**Balde.** Fazer agora.
-
----
-
-### 4. Relatório de aderência ao método do coach
+### 3. Relatório de aderência ao método do coach
 
 **Problema.** O coach não tem como saber onde o motor não fala a língua dele. Ele edita, edita de novo, e a informação de que aquilo é padrão (e não caso isolado) morre na semana. O guardrail da bússola exige que "% aceito sem edição" nunca seja reportado sozinho, sempre pareado com desfecho — hoje ele não é reportado de forma alguma, nem pareado nem solto.
 
 **Evidência.**
 - `knowledge/product/strategic-compass.md:96-97`: "The coach decision log (accepted / edited / rejected + diff) is a non-negotiable Enabler" e "'% accepted without edit' is never reported alone — always paired with an outcome signal (adherence, injury, race result)".
-- Código (verificado hoje, `develop`): os campos para a leitura agregada existem — `status` (PENDING/APPROVED/REJECTED), `editadoPeloCoach`, `reviewedAt`, `summaryOriginal` e `summary` em `SugestaoCoach.java:44-93`; aderência e carga vêm de `tb_plano_semanal`/`tb_metricas_diarias`. Não há endpoint nem tela que agregue isso por coach.
-- `references` do compass, direção 2 (copiloto que aprende cada coach): a leitura é o insumo mínimo para qualquer aprendizado real.
+- **Correção de 2026-12-04:** a captura que faltava está fechada. `add-coach-suggestion-decision-audit` (arquivada 2026-10-09) entrega `reviewedBy` + `rejectionReason` com UPDATE atômico; `add-coach-suggestion-edit-delta` (arquivada 2026-10-22) entrega `summaryOriginal` (snapshot da primeira edição) + `editedAt`. `north-star.md:39-40` já registra "Decisão do coach: Capturado" e "Diff da edição do coach: Capturado". O que falta é **só a agregação e a tela**: nenhum endpoint agrega isso por coach.
+- Código (verificado hoje, `develop`): `SugestaoCoach.java` tem `status`, `editadoPeloCoach`, `reviewedAt`, `summaryOriginal`, `summary`; aderência e carga vêm de `tb_plano_semanal`/`tb_metricas_diarias`.
 
 **Eixo North Star.** Qualidade das decisões (critério 2). Compass: **Core**, direção 2.
 
-**Métrica do momento.** % de `WeekSuggestion` aceito sem edição (tendência de alta) pareado com aderência do atleta, por família de treino — mecanismo: o coach vê onde o motor erra para ele e corrige o método na origem, não treino a treino.
+**Métrica do momento.** % de `WeekSuggestion` aceito sem edição (tendência de alta) pareado com aderência do atleta, por família de treino. Mecanismo: o coach vê onde o motor erra para ele e corrige o método na origem, não treino a treino.
 
-**ROI: 3 × 70% ÷ 2 = 1,05.**
+**ROI: 3 × 70% ÷ 2 = 1,05.** Confiança mantida, evidência corrigida em 2026-12-04 (correção não é reforço; data segue 2026-11-27).
 - Impacto 3: melhora a qualidade de decisão do coach sobre o próprio motor, sem link causal direto com retenção.
-- Confiança 70%: guardrail escrito na bússola (fonte primária) + campos verificados hoje no código; falta evidência de coach.
+- Confiança 70%: guardrail escrito na bússola + captura confirmada por duas changes arquivadas + colunas verificadas hoje; falta evidência de coach.
 - Esforço 2: agregação sobre colunas existentes + uma tela de leitura; sem schema novo.
 
-**Relação com a candidata 5.** Não duplica: a 5 estrutura o **diff** de cada edição (schema novo, one-way); esta lê as **flags já gravadas** e entrega o agregado sem tocar o modelo. A 5 é a condição para a leitura fina; esta é o que dá para entregar hoje.
+**Relação com a candidata 7.** Não duplica: esta lê o agregado (por família, ao longo do tempo); a 7 impede que a sugestão rejeitada volte igual. A 7 é a intervenção, esta é a leitura.
 
 **Porta.** Two-way (leitura pura).
 
 **Menor teste (≤3 dias).** Exportar as sugestões de 4 semanas de uma assessoria fundadora e montar a tabela à mão: % aceito sem edição por família de treino, ao lado da aderência da mesma semana. Mostrar ao coach e ver se ele reconhece o padrão e nomeia uma causa.
 
-**Critério de morte.** O coach olha a tabela e não reconhece nenhum padrão ("edito caso a caso") em 2 de 3 leituras: o delta não é método, é ruído. Arquivar junto com a candidata 5.
+**Critério de morte.** O coach olha a tabela e não reconhece nenhum padrão ("edito caso a caso") em 2 de 3 leituras: o delta não é método, é ruído. Arquivar junto com a candidata 7.
 
 **Balde.** Fazer em seguida.
 
 ---
 
-### 5. Registro do delta de edição por etapa (o que o coach mudou)
+### 4. Sugestão rejeitada não volta igual
 
-**Problema.** O moat declarado é o delta: a diferença entre o que a IA sugeriu e o que o treinador decidiu. Hoje só sobra um resumo. `SugestaoCoach` guarda `summaryOriginal`, `editadoPeloCoach`, `editedAt` e `versao`, mas a edição em si (etapa, distância, pace, dia) sobrescreve a linha e não vira diff. Cada semana sem log é dado de método que não volta: não dá para dizer "este coach sempre corta o longão em 20%" nem "sempre troca tiro de 800 por 1000".
+**Problema.** O gerador de sugestões só deduplica contra o que está `PENDING`. Rejeitada, a mesma sugestão volta no ciclo seguinte, e o motivo da rejeição (que o coach digitou) nunca é lido. O coach aprende a varrer a fila por cima, e a fila é o mecanismo central da direção 1. Cada repetição cobra tempo dele sem cobrar nada do motor.
 
 **Evidência.**
-- `knowledge/product/strategic-compass.md:93-94`: "The coach decision log (suggestion accepted / edited / rejected + diff) is a non-negotiable Enabler: every week without it is lost moat data." Guardrail escrito, ainda não honrado no dado.
-- Código (`develop`), reverificado em 2026-11-27: `entity/SugestaoCoach.java:81-93` tem `summaryOriginal` e a flag de edição; busca por entidade/tabela de auditoria de edição em `src/main/java` não retorna nada. `PlanoSemanal.versao` e `TreinoPlanejado.versao` incrementam na mesma linha, então a versão anterior não é recuperável.
-- `artifacts/cpo-weekly/2026-11-23.md` §8.1 confirma o mesmo padrão no lado da leitura: das três decisões, só `reviewedAt` existe; abrir e editar não deixam rastro de tempo.
-- Referência de método: direção 2 do compass (copiloto que aprende cada coach).
+- Código (verificado hoje, `develop`): `jobs/SugestaoCoachGeneratorJob.java:121` chama `existsByAtletaIdAndTipoAndStatus(atletaId, tipo, StatusSugestao.PENDING)` e grava `expiresAt = agora + 7 dias`. Não há consulta a `REJECTED`.
+- `rejectionReason` é gravado (`services/impl/SugestaoCoachServiceImpl.java:133-136`), exposto ao front (`dto/output/SugestaoCoachOutputDto.java:49`) e não é lido por nenhum gerador ou filtro: grep por `rejectionReason` em `src/main/java` retorna só escrita, DTO e controller.
+- `knowledge/product/strategic-compass.md:93-96`: o log de decisão é Enabler não negociável, e "every week without it is lost moat data". O dado está lá desde 2026-10-09; o uso não.
 
-**Eixo North Star.** Melhorar a qualidade das decisões (critério 2). Compass: **Enabler**, destrava a direção 2 (copiloto que aprende o coach).
+**Eixo North Star.** Tempo do coach (1) e qualidade de decisão (2). Compass: **Core**, direção 2 (o copiloto que aprende o coach).
 
-**Métrica do momento.** Conversão em Basic no dia 60 e retenção de coach, pelo mecanismo de sugestão que acerta mais e exige menos edição (% aceito sem edição, sempre pareado com desfecho, nunca sozinho).
+**Métrica do momento.** Minutos de revisão por atleta por semana e % aceito sem edição, pelo mecanismo de a fila parar de repetir o que já foi decidido: menos itens para ler no mesmo tempo, e os itens que sobram são os que o coach ainda não julgou.
 
-**ROI: 4 × 70% ÷ 3 = 0,93.** Sem mudança em 2026-11-27 (reverificação, não reforço).
-- Impacto 4: é o ativo que sustenta a diferenciação de longo prazo e destrava o épico de aprendizado por coach.
-- Confiança 70%: guardrail do compass é fonte primária e o gap é verificável no código hoje; falta evidência de coach.
-- Esforço 3: feature nova sobre modelo de dados existente (append-only com JSONB antes/depois, sem mudar o contrato de leitura).
+**ROI: 3 × 65% ÷ 2 = 0,98** (nova).
+- Impacto 3: corta ruído na fila, que é onde o coach decide; não muda o desfecho do atleta diretamente.
+- Confiança 65%: código verificado hoje (dedupe só contra PENDING, motivo gravado e não lido) + guardrail do compass. A magnitude da repetição ainda não foi medida, e é isso que o teste resolve.
+- Esforço 2: regra de supressão no gerador existente, sobre colunas que já existem; sem schema novo.
+
+**Porta.** Two-way (regra de filtro; desligar volta ao comportamento atual sem perda de dado).
+
+**Menor teste (≤3 dias).** Query nas sugestões de 4 semanas de uma assessoria fundadora: quantas foram rejeitadas e voltaram (mesmo atleta, mesmo tipo) dentro de 14 dias, e o que o coach fez na segunda vez (aprovou, rejeitou de novo, ignorou). Simulação manual basta.
+
+**Critério de morte.** Menos de 10% das rejeitadas reaparecem em 14 dias, ou o coach aprova na segunda vez na maioria dos casos: a repetição não é o problema. Não construir.
+
+**Balde.** Fazer em seguida.
+
+---
+
+### 5. "Revisado pelo seu treinador" no treino do atleta
+
+**Problema.** O atleta recebe o plano como se fosse do app. O trabalho do coach que aprovou e ajustou aquela semana não aparece em lugar nenhum do lado dele. A bússola manda tornar o valor do coach visível e assinado (direção 4: "athletes stay because they see the coach's work paying off"), e o dado de quem aprovou já existe.
+
+**Evidência.**
+- `artifacts/cpo-weekly/2026-11-30.md` §8.2: proposta, ROI 3 × 60% ÷ 2 = 0,90, Core, direção 4, tamanho XS.
+- Código (verificado hoje, `develop`): `entity/PlanoSemanal.java:87-88` tem `origemAprovacao` com enum `OrigemAprovacao { COACH, AUTO_CONFIANCA_ALTA }` (`enums/OrigemAprovacao.java`), criado justamente para distinguir "revisão manual do coach" de "auto-approve de confiança". O campo existe e não chega ao atleta.
+- **Ressalva honesta:** `PlanoSemanal` **não** tem `revisadoPor` nem `revisadoEm`. O selo pode dizer "revisado pelo seu treinador" contra "gerado automaticamente", mas não pode dizer quando nem por quem, e o "N ajustes" citado no §8.2 não é calculável hoje (o delta está na sugestão, não no plano). O escopo honesto é o selo, não o contador.
+
+**Eixo North Star.** Risco e progresso visíveis (critério 4). Compass: **Core**, direção 4.
+
+**Métrica do momento.** Retenção de atleta, pelo mecanismo de o atleta atribuir a semana a uma pessoa e não ao aplicativo, e o coach ganhar um argumento de renovação.
+
+**ROI: 3 × 60% ÷ 2 = 0,90** (nova).
+- Impacto 3: melhora a percepção de valor de uma persona, sem link causal medido com retenção.
+- Confiança 60%: campo verificado no código + direção 4 escrita na bússola; nenhum atleta ou coach pediu, e nenhum dado mostra que o atleta hoje atribui o plano ao app.
+- Esforço 2: expor `origemAprovacao` no DTO do plano + selo no card do atleta, dois repos, sem schema.
+
+**Porta.** Two-way (campo de leitura; remover o selo não muda o dado).
+
+**Menor teste (≤3 dias).** Numa fundadora, o coach envia ao atleta a diferença entre "plano gerado" e "plano revisado pelo seu treinador" por mensagem, e a gente observa em 1 semana se o atleta reage e se o coach usa isso como argumento de renovação.
+
+**Critério de morte.** Em 2 semanas, nem o coach nem o atleta citam o selo espontaneamente: o valor não é percebido. Não construir o relatório de progresso que viria depois (ver "Proposta nova" abaixo).
+
+**Balde.** Fazer em seguida.
+
+---
+
+### 6. Fidelidade por etapa (planejado × executado)
+
+**Problema.** A aderência é medida por treino, não por prescrição. O atleta que faz o aquecimento e pula os tiros aparece como "feito". O coach decide a semana seguinte sobre um "feito" que esconde a parte que importava, e o motor aprende com o mesmo sinal falso. É a direção 3 da bússola (fidelidade planejado × executado) ainda não honrada no nível em que a decisão acontece.
+
+**Evidência.**
+- `artifacts/cpo-weekly/2026-11-30.md` §8.1: proposta, ROI 4 × 65% ÷ 3 = 0,87, Core, direção 3, tamanho S.
+- Código (verificado hoje, `develop`): `entity/EtapaRealizada.java:36-37` tem `@JoinColumn(name = "etapa_planejada_id")` para `EtapaTreino`, FK opcional já ligando realizado a planejado por etapa. `EtapaRealizadaResumo` (`skills/analysis/`) só alimenta o texto das skills de análise; nenhuma comparação etapa a etapa chega à aderência ou ao coach.
+- `knowledge/product/strategic-compass.md` §3, direção 3: "block-level comparison from fine-grained data. Better data → better suggestions → fewer edits."
+- Contexto, não reforço: `openspec/changes/add-activity-time-series` (2/14, bloqueada) é série temporal para o card Curva; `eval-progression-adherence-rollout` é janela de progressão. Nenhuma toca fidelidade por etapa.
+
+**Eixo North Star.** Qualidade das decisões (2) e risco e progresso visíveis (4). Compass: **Core**, direção 3.
+
+**Métrica do momento.** % aceito sem edição (o motor passa a aprender sobre o que foi executado, não sobre o que foi marcado como feito) e minutos de revisão por atleta, pelo mecanismo de o coach decidir a semana com a parte prescrita que realmente aconteceu.
+
+**ROI: 4 × 65% ÷ 3 = 0,87** (nova).
+- Impacto 4: alimenta direto a direção 3 e melhora o insumo do copiloto; não é 5 porque o efeito na retenção é indireto.
+- Confiança 65%: o modelo de dados existe e foi verificado hoje, e a direção está escrita na bússola; falta sinal de coach de que a divergência muda decisão.
+- Esforço 3: feature nova sobre modelo existente (casamento etapa planejada × realizada, tolerância por tipo, leitura no perfil e na fila).
+
+**Porta.** Two-way (leitura; nenhuma escrita nova).
+
+**Menor teste (≤3 dias).** Numa fundadora, comparar em 10 treinos intervalados "treino feito" contra "etapas prescritas executadas" numa planilha, e mostrar ao coach: ele muda a decisão da semana em pelo menos 1 dos 10?
+
+**Critério de morte.** Em 10 treinos, a divergência só aparece em casos que o coach já sabia por outro caminho: a leitura não muda decisão. Não construir.
+
+**Balde.** Fazer em seguida.
+
+---
+
+### 7. Registro do delta de edição por etapa (o que o coach mudou)
+
+**Problema.** O moat declarado é o delta: a diferença entre o que a IA sugeriu e o que o treinador decidiu. O delta de **texto** da sugestão já é capturado. O que não existe é o delta da **edição do plano**: qual etapa mudou, de quanto para quanto, em que dia. `TreinoPlanejado.versao` incrementa na mesma linha, então a versão anterior não é recuperável. Sem isso não dá para dizer "este coach sempre corta o longão em 20%" nem "sempre troca tiro de 800 por 1000".
+
+**Evidência.**
+- `knowledge/product/strategic-compass.md:93-94`: "The coach decision log (suggestion accepted / edited / rejected + diff) is a non-negotiable Enabler: every week without it is lost moat data."
+- **Correção de 2026-12-04:** a metade do texto está honrada. `add-coach-suggestion-edit-delta` (arquivada 2026-10-22) grava `summaryOriginal` + `editedAt`; `north-star.md:40` marca "Diff da edição do coach: Capturado". A ficha anterior dizia que "busca por entidade/tabela de auditoria de edição não retorna nada", o que era verdade só para a etapa e induzia a ler o guardrail inteiro como não cumprido.
+- Código (verificado hoje): `SugestaoCoach.java` tem `summaryOriginal`, `editadoPeloCoach`, `editedAt`, `versao`; nenhuma entidade ou tabela registra a edição de `TreinoPlanejado`/`EtapaTreino`.
+
+**Eixo North Star.** Qualidade das decisões (2). Compass: **Enabler**, destrava a direção 2.
+
+**Métrica do momento.** % aceito sem edição, sempre pareado com aderência, e retenção de coach pelo mecanismo de sugestão que acerta mais e exige menos edição.
+
+**ROI: 4 × 60% ÷ 3 = 0,80** (era 4 × 70% ÷ 3 = 0,93 em 2026-11-27). Recalculado por correção de premissa, não por reforço; data segue 2026-11-21.
+- Impacto 4: é o ativo que sustenta a diferenciação de longo prazo e destrava o aprendizado por coach.
+- Confiança 60% (era 70%): o gap é verificável, mas o valor **marginal** do delta por etapa sobre o delta de texto que já existe é hipótese. O teste abaixo resolve isso antes de qualquer schema.
+- Esforço 3: append-only com JSONB antes/depois no caminho de edição, sem mudar o contrato de leitura.
 
 **Porta.** One-way (schema novo; erro de modelagem custa migração).
 
-**Menor teste (≤3 dias).** Numa assessoria fundadora, exportar as `SugestaoCoach` editadas de uma semana e comparar `summaryOriginal` com `summary` à mão. Se a mesma classe de mudança aparecer em ≥30% das edições, o delta é método e vale estruturar o log.
+**Menor teste (≤3 dias).** Rodar agora, sobre o dado que já existe: exportar as sugestões editadas de 4 semanas de uma fundadora e comparar `summaryOriginal` com `summary`. Se a mudança de texto não disser **o que** mudou no plano ("reduzi o volume" sem dizer quanto), o delta por etapa se justifica. Se disser, o schema novo não paga.
 
-**Critério de morte.** Nenhuma classe de edição passa de 10% dos casos: o delta é ruído, não método. Arquivar.
+**Critério de morte.** Em ≥70% das edições, o texto já expressa a mudança de plano e o coach reconhece o padrão por ali: não construir o log por etapa.
 
-**Balde.** Fazer em seguida.
+**Balde.** Experimentar depois (esforço 3, e o teste roda sobre dado existente, sem código).
 
 ---
 
-### 6. Plano-modelo por coorte (replicar a semana aprovada)
+### 8. Atleta sem canal de ingestão na fila de atenção
 
-**Problema.** Numa assessoria de 10 a 50 atletas, vários compartilham objetivo e fase (12 atletas para a mesma meia de outubro). O coach revisa 12 planos semana a semana, um por um, e a maior parte das decisões é a mesma nos 12. O tempo dele por atleta não cai porque cada atleta é um ciclo de revisão independente — e é exatamente esse tempo que a bússola diz ser a vantagem competitiva.
+**Problema.** O treinador não sabe quais atletas estão cegos no sistema. Atleta com canal `MANUAL` (ou Garmin não conectado) não tem atividade ingerida, logo não tem métrica diária, logo não entra no loop de progresso. E a fila de atenção, em vez de dizer "este atleta não tem canal", entrega `INATIVIDADE` e `ADERENCIA`: o coach lê "sumiu" quando o problema é de canal.
 
 **Evidência.**
-- Transplante de mercado adjacente (fonte 4 do garimpo): no software de personal trainer, o mecanismo de escala é o **programa mestre** — "once a program exists as a Master Program template, every new client with a matching goal profile gets subscribed to it in a few clicks. If you train 30 clients across three goal profiles, you're maintaining three programs, not writing 30" (`https://trainerize.com/blog/personal-trainer-client-management-software`, leitura 2026-11-27). O mesmo texto trata "escalar além de 15 clientes" como o ponto em que cada cliente novo multiplica tarefa administrativa.
-- Interno: `openspec/SPRINTS.md` registra `coach-batch-plan-generation` (geração de N planos, mas cada um revisado individualmente) e o épico de temporada agora dá `target_tss` comparável por semana — a base para dizer "estes atletas estão na mesma semana de carga".
-- **Hipótese declarada:** nenhum coach do piloto pediu isso. A evidência é analogia de mercado + estrutura de dados, não sinal de cliente.
+- `artifacts/cpo-weekly/2026-11-09.md` §8.1 (fora da caixa), ROI 1,2 estimado.
+- `knowledge/product/strategic-compass.md:76` (guardrail de dados): o onboarding deve empurrar watch direto → intervals.icu "and flag stub-only athletes to the coach".
+- Código (`develop`): `enums/MotivoAtencao.java` traz FADIGA, SEM_PLANO, ADERENCIA, INATIVIDADE e nenhum motivo cobre ausência de canal; `enums/CanalIntegracao.java` já persiste `MANUAL`/`INTERVALS_ICU`/`GARMIN`.
+- **Contraevidência decisiva, encontrada em 2026-12-04:** `openspec/changes/add-attention-reason-sem-sincronizacao/proposal.md` (M · Full, aguardando `add-sync-health-signal`) cria `MotivoAtencao.SEM_SINCRONIZACAO` **apenas** para atleta com saúde `COM_ERRO`, e registra a decisão do founder: "`OK` e `SEM_INTEGRACAO` seguem como `INATIVIDADE` (decisão do founder: atleta só manual fica como hoje)". O mecanismo que esta candidata pede foi parcialmente construído no vizinho, e o caso dela foi explicitamente deixado fora por decisão vigente. A ficha de 11-27 citava essa change como "contexto, não reforço" sem ler o recorte.
+- A dor continua medida: `north-star.md:59-65` (leitura de 2026-11-10): 8 de 10 atletas sem nenhum treino realizado ingerido, e 3 de 5 sem retorno após o cadastro. O dado é de 24 dias atrás, re-citado em `artifacts/cpo-weekly/2026-11-30.md` §6.1.
 
-**Eixo North Star.** Escala sem perder personalização (critério 3) e tempo do coach (1). Compass: **Core**, direções 1 e 3.
+**Eixo North Star.** Risco e progresso visíveis (critério 4). Compass: **Core**, direção 1. O problema é Core; o **mecanismo** escolhido aqui é que está bloqueado.
 
-**Métrica do momento.** Minutos de revisão por atleta por semana, com aderência igual ou melhor — mecanismo: uma decisão revisada serve N atletas do mesmo perfil, e só as exceções (lesão, calibração, prova própria) voltam para revisão individual.
+**Métrica do momento.** Ativação na semana 1 (quantos canais o coach conecta na primeira sessão), pelo mecanismo de o atleta sem canal nunca entrar no PMC nem no loop de progresso.
 
-**ROI: 4 × 50% ÷ 4 = 0,50.**
-- Impacto 4: ataca direto a métrica do North Star em assessorias com coorte homogênea; não é 5 porque depende de a coorte realmente existir no piloto.
-- Confiança 50%: analogia de mercado adjacente sólida e documentada, sem nenhuma validação interna.
+**ROI: 3 × 35% ÷ 2 = 0,53** (era 4 × 60% ÷ 2 = 1,20 em 2026-11-27). Rebaixada em 2026-12-04.
+- Impacto 3 (era 4): o sinal ainda mente, mas o efeito na retenção via fila depende de reabrir uma decisão do founder, e isso não é deste item.
+- Confiança 35% (era 60%): há evidência explícita **contra** o mecanismo proposto. Confiança abaixo de 50% obriga a tratar como hipótese.
+- Esforço 2: reusa `SinalAtencao`/`CoachAttentionSignalEvaluator` e `CanalIntegracao`.
+
+**Porta.** Two-way.
+
+**Menor teste (≤3 dias).** Rodar a query manual de atletas cujo último registro veio por canal manual ou por nenhum nas últimas 4 semanas e mandar a lista ao fundador de uma assessoria fundadora. Medir se ele age na semana (conecta canal ou fala com o atleta). Custa horas de ops, não código, e serve às duas leituras possíveis.
+
+**Critério de morte.** A lista é enviada e o coach não age em 2 semanas, ou age mas o caminho que ele escolhe é o onboarding e não a fila: a candidata como está morre. O que sobra vive em `import-atletas-csv` e no onboarding, não em `MotivoAtencao`.
+
+**Balde.** Não fazer agora (decisão vigente do founder no item vizinho). Reabrir só com o teste acima mostrando o coach agindo **e** querendo o sinal dentro do produto.
+
+---
+
+### 9. Plano-modelo por coorte (replicar a semana aprovada)
+
+**Problema.** Numa assessoria de 10 a 50 atletas, vários compartilham objetivo e fase (12 atletas para a mesma meia de outubro). O coach revisa 12 planos semana a semana, um por um, e a maior parte das decisões é a mesma nos 12. O tempo dele por atleta não cai porque cada atleta é um ciclo de revisão independente.
+
+**Evidência.**
+- Transplante de mercado adjacente (fonte 4 do garimpo): no software de personal trainer, o mecanismo de escala é o **programa mestre** — "once a program exists as a Master Program template, every new client with a matching goal profile gets subscribed to it in a few clicks. If you train 30 clients across three goal profiles, you're maintaining three programs, not writing 30" (`https://trainerize.com/blog/personal-trainer-client-management-software`, leitura 2026-11-27).
+- Interno: `coach-batch-plan-generation` gera N planos, mas cada um é revisado individualmente; o épico de temporada (fechado em 11-30) dá `target_tss` comparável por semana, a base para dizer "estes atletas estão na mesma semana de carga".
+- **Hipótese declarada:** nenhum coach do piloto pediu isso.
+
+**Eixo North Star.** Escala sem perder personalização (3) e tempo do coach (1). Compass: **Core**, direções 1 e 3.
+
+**Métrica do momento.** Minutos de revisão por atleta por semana, com aderência igual ou melhor. Mecanismo: uma decisão revisada serve N atletas do mesmo perfil, e só as exceções voltam para revisão individual.
+
+**ROI: 4 × 50% ÷ 4 = 0,50.** Sem mudança em 2026-12-04.
+- Impacto 4: ataca direto a métrica do North Star em assessorias com coorte homogênea; não é 5 porque depende de a coorte existir no piloto.
+- Confiança 50%: analogia de mercado sólida e documentada, sem validação interna.
 - Esforço 4: novo modelo de dados (modelo → assinatura → desvio) e mudança no caminho de geração; com um engenheiro, trava semanas.
 
 **Porta.** One-way (modelo de dados novo e vínculo plano ↔ coorte).
 
-**Menor teste (≤3 dias).** Simulação manual com uma assessoria fundadora: o coach aponta 5 atletas com o mesmo objetivo e a mesma semana de carga; a gente entrega a ele uma única semana de treino revisada para os 5 copiarem à mão e mede quanto tempo ele economizou e quantas exceções ele teve de abrir individualmente. Se as exceções passarem de 2 em 5, a coorte é ficção.
+**Menor teste (≤3 dias).** Simulação manual com uma assessoria fundadora: o coach aponta 5 atletas com o mesmo objetivo e a mesma semana de carga; entregamos uma única semana revisada para os 5 copiarem à mão e medimos o tempo economizado e quantas exceções ele abriu individualmente.
 
-**Critério de morte.** Menos de 30% de tempo economizado na simulação, ou mais de 2 exceções por coorte de 5: o coach já trata cada atleta como único e o produto deve seguir o mesmo caminho.
+**Critério de morte.** Menos de 30% de tempo economizado, ou mais de 2 exceções por coorte de 5: a coorte é ficção.
 
-**Balde.** Experimentar depois (esforço 4 com um engenheiro; só entra depois do teste manual).
-
-**Proposta nova (rascunho do CPO, passa pelo Gate-3 como qualquer item).**
+**Balde.** Experimentar depois (esforço 4; só entra depois do teste manual).
 
 ---
 
 ## Ficaram de fora desta execução (não pontuadas como novas)
 
-- **Frequência real vs. prescrita** (ROI ~0,60): `60-Growth/Trends/2026-11-23.md` traz o dado mais forte da semana em dor de treinador — frequência semanal média caiu de 3,4 para 1,8 treinos (Por Dentro do Corre II, 1.179 entrevistados, coleta de nov/2025), e o próprio relatório diz que serve para "plano que não cabe na semana real do corredor". Verificado hoje: não existe cálculo de frequência observada em `src/main/java`, embora `TreinoRealizado` e `diasDisponiveis` já estejam no banco. Ficou atrás das três por confiança (amostra B2C, não assessoria) e por sobrepor o sinal de `ADERENCIA` da fila.
-- **Leitura de ativação da turma fundadora** (ROI ~1,05, `artifacts/cpo-weekly/2026-11-23.md` §8.2): é relatório operacional do founder, não peça de produto — não tem eixo North Star de coach/atleta. Registrada aqui para não voltar como se fosse candidata nova; o lugar dela é o backlog de ops.
-- **Chave de modelo por tenant** (ROI ~1,05): é Enabler de `migrate-openai-retired-models`, decisão dentro daquela change.
-- **Push ack do treino ao relógio** (ROI ~0,87): `artifacts/cpo-weekly/2026-11-09.md` §8.2; em produção há semanas sem sinal de coach.
-- **Risco de positive split na prova** (ROI ~0,80): sobrepõe `artifacts/race-evaluation-skill.openspec.yaml` (draft com splits, fade e desvio de pace desde 2026-05-21) e depende de splits por km.
+- **Proposta nova: relatório de progresso mensal assinado pelo coach** (transplante, direção 4, ROI 3 × 55% ÷ 3 = **0,55**, *Experimentar depois*). No mercado de health coaching o mecanismo de renovação é o relatório periódico que prova o valor do profissional ao cliente: "clients no longer settle for generic encouragement. They demand proof of transformation", e o relatório "serves as a powerful catalyst for both re-enrollment and organic referrals" (`https://dietmastersoftware.com/best-client-progress-tracking-software-for-health-coaches-in-2026/`, leitura 2026-12-04). Em corrida isso não existe: o mês do atleta são treinos soltos. **Por que não entrou como candidata:** é a continuação da candidata 5 (selo). Construir o relatório antes de saber se o selo é percebido empilha duas peças da mesma direção sem evidência. Menor teste: pegar um mês de um atleta de fundadora, montar o relatório à mão (PMC, aderência, 3 treinos-chave, uma frase do coach) e medir se o coach o envia sem ser lembrado. Critério de morte: o coach não envia em 2 meses ou o atleta não reage.
+- **Carga cega à modalidade** (~0,45): o Trends de 11-30 diz que "a leitura de carga hoje não separa modalidade" (`/knowledge/menthoros-vault/60-Growth/Trends/2026-11-30.md`, tema 2). Verificado: a ingestão **rejeita** atividade que não é corrida (filtro de modalidade sobre a listagem do `intervals-icu-activity-sync-scheduler`), então o PMC já é só corrida. O problema real é o inverso, a bike do atleta de entressafra não entra em carga nenhuma, e somar bike ao TSS de corrida corromperia a métrica. Off-compass (triatlo fora do horizonte).
+- **Modelo de lesão / autorrelato** (sem pontuação): Trends 11-30 tema 4 mostra que o melhor preditor da primeira lesão é o relato da semana anterior, não o log. Já especificado em `add-pain-attention-signal` (mergeado em 12-03, PR backend #276) e `add-regra-dor-lesao-prompt`.
+- **Frequência real vs. prescrita** (~0,60, de 11-27): segue fora pelo mesmo motivo, amostra B2C e sobreposição com `ADERENCIA`.
+- **Leitura de ativação da turma fundadora** (~1,05): relatório operacional do founder, sem eixo de coach ou atleta. Lugar dela é o backlog de ops.
+- **Chave de modelo por tenant** (~1,05): Enabler de `migrate-openai-retired-models`, decisão dentro daquela change.
+- **Push ack do treino ao relógio** (~0,87): em produção há semanas sem sinal de coach.
+- **Risco de positive split na prova** (~0,80): sobrepõe `artifacts/race-evaluation-skill.openspec.yaml` (draft com splits, fade e desvio de pace desde 2026-05-21).
+- **Volume e resumo da semana na visão do atleta**: adiado no inventário do épico de temporada (`SPRINTS.md:5-13`). Já rastreado, não é candidata nova.
 
 ## Arquivadas
 
