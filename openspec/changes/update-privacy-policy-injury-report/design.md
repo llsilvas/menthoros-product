@@ -26,9 +26,9 @@ descrevem a spec da flow, e a flow não vai a produção antes desta change.
 
 ### D3 — Ordem de publicação
 1. Front com texto e `POLITICA_VERSAO` novos, mergeado e publicado em `develop` e depois em `main`.
-2. Backend: default de `LGPD_POLICY_VERSION` no `application.yml` e a variável no Railway, por
-   ambiente, **logo** depois que o front do mesmo ambiente está no ar: nesse intervalo todo aceite
-   novo de trajeto toma 409 (proposal, Impact).
+2. Backend: default de `LGPD_POLICY_VERSION` no `application.yml`. Sem variável no Railway, o
+   deploy do backend é o bump: mergear (e promover) o backend **logo** depois que o front do mesmo
+   ambiente está no ar. Nesse intervalo todo aceite novo de trajeto toma 409 (proposal, Impact).
 3. Só então o deploy da `add-injury-clearance-flow` que habilita o relato do atleta. O gate vale
    nos dois sentidos: o PR `develop → main` que levar a flow só abre depois da task 4.2 desta
    change, e a frase de anonimização desta change descreve a task 2.2c da flow, que entra junto.

@@ -2,17 +2,24 @@
 
 > Front: branch `docs/update-privacy-policy-injury-report` em `apps/menthoros-front`, gate
 > `npm run lint && npm run build && npm run test:run`. Backend: mesma branch em
-> `apps/menthoros-backend`, gate `./mvnw clean test`. Ordem de publicação: design D3.
+> `apps/menthoros-backend`, gate `./mvnw clean verify`. Ordem de publicação: design D3.
 
 ## 1. Conferência (antes do texto)
-- [ ] 1.1 Conferir no código o que entra no prompt da geração de planos sobre lesão
+- [x] 1.1 Conferir no código o que entra no prompt da geração de planos sobre lesão
       (`AlertasPromptFormatter`) e o que não entra (comentário pós-treino, observação do treinador,
       evidências da fila). Registrar no `proposal.md` qualquer divergência das premissas
-- [ ] 1.2 Conferir com a spec de `add-injury-clearance-flow` os nomes dos sinais, a anonimização
-      (task 2.2c) e o que o atleta vê
-- [ ] 1.3 Ler o valor de `LGPD_CONSENT_ENFORCEMENT` em produção e registrar no `proposal.md` se,
+      — 04/12: texto de lesão só no prompt de geração (`AlertasPromptFormatter`,
+      `DisponibilidadePromptFormatter`); `feedbackAtleta` e evidências da fila fora (ArchUnit
+      `AthleteCommentNeverInPromptArchTest`); observação do treinador ainda não existe (é da flow).
+      Divergência: o início da observação do treino manual intervalado vai
+      (`VariabilidadePromptFormatter:108`) — entrou no texto da 3.1 e no CA2
+- [x] 1.2 Conferir com a spec de `add-injury-clearance-flow` os nomes dos sinais, a anonimização
+      (task 2.2c) e o que o atleta vê — 04/12: "sem dor" e "liberado pelo médico"; a 2.2c apaga
+      o texto; o atleta vê a decisão e a observação do treinador (que não vai à IA)
+- [x] 1.3 Ler o valor de `LGPD_CONSENT_ENFORCEMENT` em produção e registrar no `proposal.md` se,
       entre o bump e o aceite, as APIs do treinador respondem 403 (o diálogo aparece em qualquer
-      modo)
+      modo) — 04/12: nenhuma variável `LGPD_*` no Railway (develop e production); vale o default
+      `report-only`, então não há 403, e a versão vem do default do `application.yml`
 
 ## 2. Front — texto da Política
 - [ ] 2.1 Seções 2.1, 3.1 e 10 em `politicaPrivacidadeConteudo.ts` (proposal, "What Changes");
@@ -27,9 +34,9 @@
 - [ ] 3.1 Default de `LGPD_POLICY_VERSION` no `application.yml` com a mesma data, e as asserções
       da data antiga em `LgpdPolicyVersionDefaultTest` e `WaitlistControllerIT`. verify:
       `./mvnw clean verify`
-- [ ] 3.2 Variável `LGPD_POLICY_VERSION` no Railway, `develop` e depois `production`, cada uma
-      **depois** do front do mesmo ambiente no ar (D3). Mudança de ambiente: confirmar com o usuário
-      antes
+- [ ] 3.2 Sem variável no Railway (task 1.3): o bump é o deploy do backend. Mergear o PR do
+      backend em `develop` só depois do front de `develop` no ar, e na promoção a `main` o front
+      antes do backend (D3)
 
 ## 4. Validação
 - [ ] 4.1 Em `develop` (Railway): `/privacidade` mostra a data nova; aceite do treinador grava a

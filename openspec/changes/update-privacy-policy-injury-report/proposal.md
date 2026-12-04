@@ -38,8 +38,11 @@ explícito (seções 2.1, 4 e 5). Faltam quatro pontos:
   relato de lesão do aplicativo".
 - **3.1, geração de planos:** a descrição da lesão escrita pelo atleta, no onboarding ou num relato
   posterior, vai ao modelo enquanto a lesão estiver ativa; o histórico de lesões encerradas vai em
-  todas as gerações seguintes (`AlertasPromptFormatter.formatarRestricoesLesoes`). Em seguida, a
-  lista do que não é enviado (item 3 do `Why`).
+  todas as gerações seguintes (`AlertasPromptFormatter.formatarRestricoesLesoes`). Também vai o
+  início (até 50 caracteres) da observação de um treino registrado à mão pelo atleta, quando é um
+  intervalado (`VariabilidadePromptFormatter`, conferido na task 1.1 em 04/12). Em seguida, a
+  lista do que não é enviado (item 3 do `Why`): o comentário do "Como foi?" é o `feedbackAtleta`,
+  não essa observação.
 - **10, tabela de retenção:** linha "Relatos e decisões sobre lesão": enquanto o atleta estiver
   ativo; na exclusão do atleta, o texto é apagado e fica só o registro do evento (tipo, autor e
   data); justificativa: trilha da decisão de liberação.
@@ -47,8 +50,8 @@ explícito (seções 2.1, 4 e 5). Faltam quatro pontos:
   histórico no topo do arquivo, como nas versões anteriores.
 
 **Backend (`apps/menthoros-backend`):** `app.lgpd.policy-version` passa para a mesma data
-(`application.yml`, default de `LGPD_POLICY_VERSION`) e a variável no Railway, nos ambientes
-`develop` e `production`.
+(`application.yml`, default de `LGPD_POLICY_VERSION`). Nenhum ambiente do Railway define a
+variável (04/12), então o default é o valor vigente e o bump acontece no deploy do backend.
 
 **Ordem do bump** (procedimento de `add-coach-lgpd-consent`, descrito em `PrivacidadePage.tsx`):
 publicar a página primeiro, só então mudar a versão no backend. Na ordem inversa, todo aceite toma
@@ -80,8 +83,8 @@ atleta em `menthoros-docs` (ele só aponta para a Política).
   **então** ela lista o relato de dor ou lesão, os sinais de melhora e as decisões do treinador
   como dados de saúde, e não diz mais "exclusivamente no check-in".
 - **CA2** — **Dado** a seção 3.1, **quando** o titular lê o item de geração de planos, **então**
-  ele informa que a descrição escrita pelo atleta e o histórico de lesões encerradas vão à OpenAI,
-  e que a observação do treinador, o comentário pós-treino e o sinal de dor recorrente não vão a
+  ele informa que a descrição escrita pelo atleta, o histórico de lesões encerradas e o início da
+  observação de treino manual intervalado vão à OpenAI, e que a observação do treinador, o comentário pós-treino e o sinal de dor recorrente não vão a
   nenhum modelo.
 - **CA3** — **Dado** a seção 10, **quando** o titular lê a tabela, **então** existe a linha de
   relatos e decisões sobre lesão, com anonimização na exclusão.
@@ -107,9 +110,10 @@ entra em produção com a Política que descreve o fluxo; nenhum relato de lesã
 
 - **Decidido (03/12, founder):** o consentimento explícito de dados de saúde da Política cobre o
   relato de lesão enviado à IA, desde que a Política informe o uso. Sem consentimento novo.
-- **Premissa:** o texto da observação do treinador e o comentário pós-treino não chegam a prompt.
-  Conferir no código antes de publicar (task 1.1). Se algum chegar, corrigir o texto da Política,
-  não o código, nesta change.
+- **Conferido (04/12, task 1.1):** o comentário do "Como foi?" não chega a prompt; a observação
+  do treinador ainda não existe. A observação do treino manual intervalado chega (até 50
+  caracteres) e entrou no texto. O modo de enforcement em produção é o default `report-only`
+  (nenhuma variável `LGPD_*` no Railway): o bump não gera 403.
 - **Premissa:** a anonimização de `tb_injury_event` na exclusão é feita por `add-injury-clearance-flow`
   (task 2.2c). Se a flow mudar isso, esta frase muda junto.
 - **Lacuna conhecida, fora desta change (04/12, founder):** o app não coleta consentimento do
