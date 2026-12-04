@@ -100,13 +100,13 @@
 - Confiança 70%: guardrail escrito na bússola + captura confirmada por duas changes arquivadas + colunas verificadas hoje; falta evidência de coach.
 - Esforço 2: agregação sobre colunas existentes + uma tela de leitura; sem schema novo.
 
-**Relação com a candidata 7.** Não duplica: esta lê o agregado (por família, ao longo do tempo); a 7 impede que a sugestão rejeitada volte igual. A 7 é a intervenção, esta é a leitura.
+**Relação com a candidata 4.** Não duplica: esta lê o agregado (por família, ao longo do tempo); a 4 impede que a sugestão rejeitada volte igual. A 4 é a intervenção, esta é a leitura.
 
 **Porta.** Two-way (leitura pura).
 
 **Menor teste (≤3 dias).** Exportar as sugestões de 4 semanas de uma assessoria fundadora e montar a tabela à mão: % aceito sem edição por família de treino, ao lado da aderência da mesma semana. Mostrar ao coach e ver se ele reconhece o padrão e nomeia uma causa.
 
-**Critério de morte.** O coach olha a tabela e não reconhece nenhum padrão ("edito caso a caso") em 2 de 3 leituras: o delta não é método, é ruído. Arquivar junto com a candidata 7.
+**Critério de morte.** O coach olha a tabela e não reconhece nenhum padrão ("edito caso a caso") em 2 de 3 leituras: o delta não é método, é ruído. Arquivar junto com a candidata 4.
 
 **Balde.** Fazer em seguida.
 
