@@ -1,0 +1,38 @@
+# Tasks — update-privacy-policy-injury-report
+
+> Front: branch `docs/update-privacy-policy-injury-report` em `apps/menthoros-front`, gate
+> `npm run lint && npm run build && npm run test:run`. Backend: mesma branch em
+> `apps/menthoros-backend`, gate `./mvnw clean test`. Ordem de publicação: design D3.
+
+## 1. Conferência (antes do texto)
+- [ ] 1.1 Conferir no código o que entra no prompt da geração de planos sobre lesão
+      (`AlertasPromptFormatter`) e o que não entra (comentário pós-treino, observação do treinador,
+      evidências da fila). Registrar no `proposal.md` qualquer divergência das premissas
+- [ ] 1.2 Conferir com a spec de `add-injury-clearance-flow` os nomes dos sinais, a anonimização
+      (task 2.2c) e o que o atleta vê
+- [ ] 1.3 Ler o valor de `LGPD_CONSENT_ENFORCEMENT` em produção e registrar no `proposal.md` se,
+      entre o bump e o aceite, as APIs do treinador respondem 403 (o diálogo aparece em qualquer
+      modo)
+
+## 2. Front — texto da Política
+- [ ] 2.1 Seções 2.1, 3.1 e 10 em `politicaPrivacidadeConteudo.ts` (proposal, "What Changes");
+      `POLITICA_VERSAO`/`POLITICA_ATUALIZADA_EM` com a data de publicação; comentário de histórico
+      no topo do arquivo
+- [ ] 2.2 `PrivacidadePage.test.tsx`: data de vigência nova e os trechos do CA5. E2E de trajeto
+      (`consentimento-trajeto.spec.ts`, `share-workout-mapa.spec.ts`,
+      `share-workout-esteira.spec.ts`) afirmam a data literal no POST: trocar por `POLITICA_VERSAO`
+      importada, para o próximo bump não quebrar de novo. verify: gate do front + `npm run test:e2e`
+
+## 3. Backend — versão
+- [ ] 3.1 Default de `LGPD_POLICY_VERSION` no `application.yml` com a mesma data, e as asserções
+      da data antiga em `LgpdPolicyVersionDefaultTest` e `WaitlistControllerIT`. verify:
+      `./mvnw clean verify`
+- [ ] 3.2 Variável `LGPD_POLICY_VERSION` no Railway, `develop` e depois `production`, cada uma
+      **depois** do front do mesmo ambiente no ar (D3). Mudança de ambiente: confirmar com o usuário
+      antes
+
+## 4. Validação
+- [ ] 4.1 Em `develop` (Railway): `/privacidade` mostra a data nova; aceite do treinador grava a
+      versão nova; cliente com a versão antiga toma `409 CONSENT_VERSION_STALE` e se recupera
+      (CA4); trajeto aparece desligado e o reaceite grava a versão nova (CA6)
+- [ ] 4.2 Marcar a task 0.2 de `add-injury-clearance-flow` quando a Política estiver em `production`
