@@ -22,13 +22,16 @@
       `report-only`, então não há 403, e a versão vem do default do `application.yml`
 
 ## 2. Front — texto da Política
-- [ ] 2.1 Seções 2.1, 3.1 e 10 em `politicaPrivacidadeConteudo.ts` (proposal, "What Changes");
+- [x] 2.1 Seções 2.1, 3.1 e 10 em `politicaPrivacidadeConteudo.ts` (proposal, "What Changes");
       `POLITICA_VERSAO`/`POLITICA_ATUALIZADA_EM` com a data de publicação; comentário de histórico
       no topo do arquivo
-- [ ] 2.2 `PrivacidadePage.test.tsx`: data de vigência nova e os trechos do CA5. E2E de trajeto
+- [x] 2.2 `PrivacidadePage.test.tsx`: data de vigência nova e os trechos do CA5. E2E de trajeto
       (`consentimento-trajeto.spec.ts`, `share-workout-mapa.spec.ts`,
       `share-workout-esteira.spec.ts`) afirmam a data literal no POST: trocar por `POLITICA_VERSAO`
       importada, para o próximo bump não quebrar de novo. verify: gate do front + `npm run test:e2e`
+      — 04/12: versão `2026-12-04` (ajustar se o merge for em outra data). O E2E da página também
+      afirmava a data por extenso; trocado por `POLITICA_ATUALIZADA_EM`. Gate verde (3198 testes);
+      E2E 199/202 na suíte cheia, as 3 falhas passaram isoladas (2 sem relação: `smoke-tema`, `inbox`)
 
 ## 3. Backend — versão
 - [ ] 3.1 Default de `LGPD_POLICY_VERSION` no `application.yml` com a mesma data, e as asserções
