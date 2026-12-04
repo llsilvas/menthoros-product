@@ -37,9 +37,10 @@
 - [x] 3.1 Default de `LGPD_POLICY_VERSION` no `application.yml` com a mesma data, e as asserções
       da data antiga em `LgpdPolicyVersionDefaultTest` e `WaitlistControllerIT`. verify:
       `./mvnw clean verify` — 04/12: `2026-12-04`, verify verde
-- [ ] 3.2 Sem variável no Railway (task 1.3): o bump é o deploy do backend. Mergear o PR do
+- [x] 3.2 Sem variável no Railway (task 1.3): o bump é o deploy do backend. Mergear o PR do
       backend em `develop` só depois do front de `develop` no ar, e na promoção a `main` o front
-      antes do backend (D3)
+      antes do backend (D3) — 04/12: `develop` com front#243 (`0e57401`) e backend#278 (`d20504f`),
+      mergeados 17:41 UTC. Pendente a promoção a `main`, na mesma ordem
 
 ## 4. Validação
 - [ ] 4.1 Em `develop` (Railway): `/privacidade` mostra a data nova; aceite do treinador grava a
