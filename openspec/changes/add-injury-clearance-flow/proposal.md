@@ -1,4 +1,7 @@
-**Tamanho:** L · **Trilha:** Full
+**Tamanho:** M · **Trilha:** Full
+
+> Era L até a revisão ponytail de 03/12 (ver o fim). Pré-requisito: `add-injury-clearance-coach`.
+> Entra **depois** de `add-pain-attention-signal`.
 
 # add-injury-clearance-flow — atleta sinaliza a lesão, coach decide a liberação
 
@@ -43,14 +46,12 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
    `tipo ∈ {SEM_DOR, LIBERADO_MEDICO}`, sem texto (o design não tem campo; menos dado sensível).
    **Não** muda `temLesao`. Sem lesão ativa → `409`; com pedido pendente → `409` (revisão de
    produto: sem estado `SUPERSEDED`; o atleta espera a decisão do coach).
-3. **Telas do atleta (design: check-in e espera):** no check-in de prontidão, com lesão ativa, o
-   bloco "Lesão em acompanhamento · MODO SEGURO" com o volume da semana, a pergunta "Como está a dor
-   hoje?", os dois sinais e o botão vermelho. Com pedido pendente, a tela de espera (sinal → coach
-   revisa → coach libera) e "Nada muda no seu plano até o coach confirmar". Depois da decisão, o
-   atleta vê o resultado e a observação do coach. Sem lesão, só o botão vermelho. Texto neutro, sem
-   conselho clínico.
-   - **"Como está a dor hoje?" reusa `doresMusculares` (0–10) do check-in**, sem campo novo: Sem dor
-     = 0, Leve = 1–3, Moderada = 4–6, Forte = 7–10. Ver Open Questions.
+3. **Atleta, no check-in de prontidão:** com lesão ativa, o bloco "Lesão em acompanhamento" com os
+   dois sinais e o botão vermelho. A dor do dia é o `doresMusculares` (0–10) que o check-in já
+   pergunta, sem escala nova. Com pedido pendente, o bloco vira um texto de status: "Pedido enviado
+   ao treinador. Nada muda no seu plano até ele confirmar". Depois da decisão, o atleta vê o
+   resultado e a observação do coach. Sem lesão, só o botão vermelho. Texto neutro, sem conselho
+   clínico.
 
 **Coach (`TECNICO`/`ADMIN`, `@RequireTenant`):**
 
@@ -58,8 +59,8 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
    - `LESAO_REPORTADA` (peso 60, severidade `CRITICA`): lesão reportada pelo atleta ainda não vista
      pelo coach. Evidência: data e descrição.
    - `LIBERACAO_SOLICITADA` (peso 15, severidade `MEDIA`): pedido pendente. Evidência (a do design):
-     tipo e data do sinal, dias seguidos sem dor, treinos feitos sem dor desde a última dor, última
-     dor relatada (data e nível) e lesão registrada.
+     tipo e data do sinal, lesão registrada e desde quando, dias seguidos sem dor, treinos feitos
+     sem dor desde a última dor e última dor relatada (data e nível).
    - **Fonte da dor:** o `doresMusculares` do check-in e o `Sensacao.DOR` do feedback pós-treino, que
      já existem. "Com dor" = `doresMusculares ≥ 1` ou `DOR` no realizado.
 5. **Confirmar liberação** — `POST /api/v1/atletas/{id}/lesao/liberacao`: aplica a regra da
@@ -74,16 +75,15 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
    produto: sem ciência explícita, um item `CRITICA` só sairia da fila se o coach editasse o plano ou
    liberasse. O caso comum ("vi, a recuperação gerada está certa, não preciso mexer") ficaria preso
    no topo da fila.
-8. **Front do coach (design: inbox e decisão):**
-   - Inbox: rótulos "Liberação de lesão" e "Dor reportada" (`REASON_LABEL`, `MOTIVO_TEXTO`), o bloco
-     "Sinal de atenção" com a evidência do item 4, e "Revisar liberação" abrindo a tela de decisão.
-   - Tela "Liberação de lesão": sinal do atleta, "em modo seguro desde" (primeiro `REPORTED` do
-     episódio; lesão antiga sem evento mostra "—"), histórico de dor das últimas 4 semanas (por
-     semana: check-ins, com dor, maior dor) e o painel "Sua decisão".
-   - "Sua decisão": o que acontece se liberar, **só leitura** ("volta aos treinos por 30 dias, até
-     <data>"; "a lesão fica no histórico com a data de hoje como fim"), a observação opcional,
-     "Manter restrição" / "Liberar…" e o passo de confirmação ("a decisão fica registrada no seu
-     nome"). Link "Ajustar temporada" para o ajuste que já existe.
+8. **Front do coach, a partir do Inbox (sem tela nova):**
+   - Rótulos "Liberação de lesão" e "Dor reportada" (`REASON_LABEL`, `MOTIVO_TEXTO`). A evidência do
+     item 4 aparece no card como a dos outros motivos.
+   - "Ciente" no item `LESAO_REPORTADA`.
+   - "Revisar liberação" no item `LIBERACAO_SOLICITADA` abre um diálogo. Ele traz a evidência do
+     item, o efeito de liberar em texto fixo ("volta aos treinos por 30 dias, até <data>; a lesão
+     fica no histórico com a data de hoje como fim"), a observação opcional e os botões "Manter
+     restrição" e "Liberar". O diálogo é a confirmação. Link "Ajustar temporada" para o ajuste que
+     já existe.
    - Texto de ajuda no `AtletaDialog`: "Desmarcar libera o retorno: 30 dias em volta aos treinos."
 
 **Persistência:** tabela `tb_injury_event` (append-only) com os eventos `REPORTED`,
@@ -98,11 +98,12 @@ tabela é trilha e fonte da fila.
    rascunho (`OnboardingServiceImpl.java:225-228, 295-298`). O atleta consegue se liberar sozinho.
    Depois de `COMPLETO`, os campos de lesão do rascunho são ignorados na conclusão (o restante segue
    como hoje).
-10. **Desmarcar pelo `AtletaDialog` checa o estado visto.** O diálogo aberto antes de um reporte
-    mandaria o `false` antigo e liberaria uma lesão que o coach nunca avaliou (`Atleta` não tem
-    `@Version`). O `PUT` passa a aceitar `lesaoVistaEm` (timestamp do último evento de lesão que o
-    diálogo exibiu, vindo no `AtletaOutputDto`). Na transição `true → false`, um evento `REPORTED`
-    mais novo que `lesaoVistaEm` dá `409 LESAO_REPORTADA_DEPOIS` e nada é gravado.
+10. **Liberar exige ter visto o reporte.** O diálogo aberto antes de um reporte mandaria o `false`
+    antigo e liberaria uma lesão que o coach nunca avaliou (`Atleta` não tem `@Version`). Regra:
+    enquanto houver `LESAO_REPORTADA` em aberto (reporte do atleta sem ciência nem decisão do
+    coach), a transição `true → false` do `PUT` e o `POST /{id}/lesao/liberacao` respondem
+    `409 LESAO_REPORTADA_NAO_VISTA` e nada é gravado. O coach dá "Ciente" e libera. Sem campo novo
+    nos DTOs.
 
 Fora de escopo: reabrir a semana atual; reancorar a temporada; ler o texto do atleta com LLM; inferir
 região ou gravidade; notificação push; o sinal de dor recorrente do pós-treino
@@ -128,6 +129,10 @@ antes do front.
 - **Sem ação de ciência para "Dor reportada".** O design só desenha o detalhe da liberação. A spec
   mantém "Ciente" (item 7); o design precisa do botão no detalhe da dor reportada.
 - **Tela de lesão nova sem lesão ativa não está desenhada** (onde o atleta escreve a descrição).
+- **Cortados na revisão ponytail (03/12):** a tela "Liberação de lesão" virou diálogo no Inbox; o
+  histórico de dor por semana (4 semanas) saiu, e as evidências do item ficam; a escala de 4
+  níveis saiu, e vale o `doresMusculares` do check-in; a tela de espera em 3 passos virou texto de
+  status. O design v7 fica como referência visual e não será ajustado antes do front.
 
 ## Capabilities
 
@@ -146,20 +151,21 @@ antes do front.
 `CoachAttentionSignalEvaluator` (funções puras), entidade + repositório `InjuryEvent`, serviço
 `InjuryClearanceService` (reusa a regra de liberação da change anterior, extraída para um método
 compartilhado), controllers (endpoints `/me` no controller do atleta; `/{id}/lesao/*` no
-`AtletaController`), migration **V120 ou posterior** (V120 aparece reservada em outra change ativa;
-revalidar no PR), handler `409`.
+`AtletaController`), migration **V123 ou posterior** (última em `develop` em 03/12: `V122`;
+revalidar no PR), exceção `409` com `code` + handler (criada aqui; a fatia 2 da dor reusa).
 
 **Frontend:** home do atleta (card), `coachInboxHelpers.ts`, `types/Coach.ts`, perfil do coach,
-`AtletaDialog` (ajuda), `src/api` curado à mão (sem `generate:api`).
+`AtletaDialog` (ajuda e `409`), `src/api` curado à mão (sem `generate:api`).
 
 **Contrato:** endpoints novos; `primaryReason`/`motivo` ganham dois valores. `switch` exaustivo no
 front quebra o build se faltar rótulo — é o aviso desejado.
 
 **Dependências:**
 - **`add-injury-clearance-coach`** precisa estar mergeada: a confirmação reusa a regra dela.
-- **`add-pain-attention-signal`** (0/43 tasks) também adiciona motivo (`DOR_RECORRENTE`, peso 55) e
-  toca os mesmos quatro pontos (`MotivoAtencao`, `MOTIVOS_IGNORADOS`/`MOTIVO_TIPO` do job,
-  `REASON_LABEL`/`MOTIVO_TEXTO`). Quem mergear depois faz rebase. Lá, `temLesao` ficou fora de escopo
+- **`add-pain-attention-signal`** (S, pronta) **entra antes** (decisão de 03/12). Ela adiciona
+  `DOR_RECORRENTE` (peso 55) nos mesmos pontos (`MotivoAtencao`, `MOTIVOS_IGNORADOS`,
+  `REASON_LABEL`/`MOTIVO_TEXTO`); esta faz o rebase e reusa a query de realizados com
+  `sensacoes` que ela cria. Lá, `temLesao` ficou fora de escopo
   como "decisão do coach via cadastro"; esta change muda isso só para o lado seguro (reportar).
 - `add-attention-reason-sem-sincronizacao`, `add-aviso-mensalidade`, `add-retention-radar-lite`:
   mesmos pontos de rebase.
@@ -202,9 +208,10 @@ front quebra o build se faltar rótulo — é o aviso desejado.
 - **CA14** — **Dado** onboarding `COMPLETO` e lesão ativa, **quando** o atleta salva um rascunho com
   `temLesao = false` e conclui de novo, **então** `temLesao`, `descricaoLesao`, `dataUltimaLesao` e
   `historicoLesoes` não mudam.
-- **CA15** — **Dado** o coach com o `AtletaDialog` aberto e o atleta reportando lesão nova depois,
-  **quando** o coach salva com `temLesao = false` e o `lesaoVistaEm` antigo, **então** `409
-  LESAO_REPORTADA_DEPOIS` e a lesão continua ativa.
+- **CA15** — **Dado** um reporte do atleta sem ciência do coach (o `AtletaDialog` pode estar aberto
+  desde antes), **quando** o coach salva com `temLesao = false` ou chama `POST /{id}/lesao/liberacao`,
+  **então** `409 LESAO_REPORTADA_NAO_VISTA` e a lesão continua ativa. Depois da ciência, a mesma
+  chamada libera.
 - **CA16** — **Dado** o coach desmarcando a lesão pelo `AtletaDialog` sem pedido pendente, **quando**
   salva, **então** existe evento `CLEARED` com o `user_id` do coach.
 - **CA17** — **Dado** um pedido `PENDING` criado há 120 dias, **quando** a fila roda, **então**
@@ -228,19 +235,17 @@ só a mediana.
 - **Decidido (28/11):** reportar não reabre a semana atual; liberar não mexe na temporada. Com isso,
   depois de um reporte o coach age a partir do item `CRITICA` na fila (editar a semana, ou dar
   ciência).
-- **Aberto (decisão do founder):** reusar `doresMusculares` como "dor da lesão" no check-in. Prós: sem
-  campo, sem migration, o readiness já reage. Contra: mistura dor muscular com dor da lesão para o
-  atleta lesionado. Alternativa: campo novo `injuryPain` só no check-in com lesão ativa. A spec segue
-  com o reuso até decisão.
-- **Ordem com `add-pain-attention-signal`:** as duas tocam os mesmos quatro pontos. Proposta: esta
-  entra primeiro (a fatia 1 da outra ainda não começou) e a outra faz o rebase.
+- **Decidido (03/12):** a dor do dia é o `doresMusculares` do check-in, sem escala nem campo novo.
+  Limite: mistura dor muscular com dor da lesão. Campo `injuryPain` só se o piloto mostrar confusão.
+- **Decidido (03/12):** `add-pain-attention-signal` entra antes; esta faz o rebase.
 - **Premissa:** lesão reportada pelo atleta é sempre segura de aplicar sem o coach, porque só reduz
   carga. Abuso (reportar para treinar menos) é problema de relação, não de segurança.
-- **Bloqueante (LGPD):** o texto do atleta é dado de saúde (dado sensível). O texto do reporte vira
-  `descricaoLesao` e vai ao prompt da LLM, como a descrição de hoje. Arquivar no histórico estende
-  essa ida a todas as gerações futuras. Antes do `/implement`:
-  - confirmar que o consentimento de dados sensíveis do onboarding cobre texto livre de lesão
-    enviado ao provedor de LLM;
+- **LGPD (desbloqueado em 03/12):** o texto do atleta é dado de saúde (dado sensível). O texto do
+  reporte vira `descricaoLesao` e vai ao prompt da LLM, como a descrição de hoje. Arquivar no
+  histórico estende essa ida a todas as gerações futuras.
+  - **Decidido pelo founder (03/12):** o consentimento de dados sensíveis cobre o uso, desde que a
+    Política informe. Isso é feito por `update-privacy-policy-injury-report`, que precisa estar em
+    `production` antes do deploy que habilita o relato (task 0.2);
   - definir retenção: `deleteAtleta` é soft delete, então o `ON DELETE CASCADE` de
     `tb_injury_event` nunca dispara. Os textos de `tb_injury_event` são anonimizados no
     `deleteAtleta`, no mesmo padrão do ledger de LLM (`add-plan-generation-ledger`, D7).
@@ -248,3 +253,15 @@ só a mediana.
   desta change; anotado para a fila.
 - **Aberto:** o atleta deveria poder editar a descrição depois de reportar? Proposta: não; ele reporta
   de novo pelo coach ou pelo canal de mensagem.
+
+## Revisão ponytail (03/12)
+
+Cortes aprovados pelo usuário em 03/12 (L → M):
+
+- **Ordem invertida:** `add-pain-attention-signal` (S, pronta) entra antes. Esta segue bloqueada pela
+  LGPD (task 0.1), e a outra não deve esperar só para evitar um rebase em 4 pontos.
+- **D7 simplificada:** `lesaoVistaEm` (campo em dois DTOs, trava de linha, round-trip no front) virou
+  a regra "não libera com reporte sem ciência". Ela usa o estado que a fila já calcula.
+- **Telas:** sem tela própria de liberação (diálogo no Inbox), sem histórico semanal, sem escala de
+  dor nova, sem tela de espera em 3 passos. Isso tira o endpoint/campo de perfil da antiga task 3.4
+  e a task de ajuste do design.

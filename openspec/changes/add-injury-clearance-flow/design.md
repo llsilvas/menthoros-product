@@ -51,12 +51,12 @@ responde `409`. `text` guarda a descrição do `REPORTED` e a observação do co
   `CLEARANCE_DECLINED` posterior do coach, e `temLesao = true`.
 - `LIBERACAO_SOLICITADA`: existe pedido `PENDING`.
 
-**Evidência de dor (design):** sem tabela nova. Vem de duas fontes que já existem, nos últimos 28 dias:
+**Evidência de dor:** sem tabela nova. Vem de duas fontes que já existem, nos últimos 28 dias:
 o `doresMusculares` do `CheckinProntidao` (0 = sem dor; 1–3 leve; 4–6 moderada; 7–10 forte) e o
 `Sensacao.DOR` dos `TreinoRealizado`. Daí saem "dias seguidos sem dor", "treinos sem dor desde a
-última dor", "última dor relatada" e a tabela semanal (check-ins, com dor, maior dor), calculados
-numa função pura. A query de realizados com `DOR` é a mesma que `add-pain-attention-signal` cria; quem
-mergear depois reusa.
+última dor" e "última dor relatada", calculados numa função pura e entregues como evidência do item
+da fila (sem endpoint nem campo de perfil). Os realizados vêm da query com `sensacoes` criada por
+`add-pain-attention-signal`, que entra antes.
 
 **Episódio:** os sinais olham só os eventos depois do `CLEARED` mais recente do atleta. Assim, um
 `REPORTED` de uma lesão já encerrada não contamina a fila da lesão seguinte.
@@ -91,27 +91,21 @@ estado antigo.
 
 ### D6 — Erros
 
-- `409` com `code` (`LESAO_JA_ATIVA`, `SEM_LESAO_ATIVA`, `SEM_PEDIDO_PENDENTE`): reusar a exceção com
-  `code` se `add-pain-attention-signal` já tiver criado; senão criar aqui e o outro reusa.
+- `409` com `code` (`LESAO_JA_ATIVA`, `SEM_LESAO_ATIVA`, `SEM_PEDIDO_PENDENTE`,
+  `LESAO_REPORTADA_NAO_VISTA`): exceção com `code` + handler criados aqui (a fatia 1 da dor não
+  cria; a fatia 2, `add-pain-adjust-suggestion`, reusa).
 - `404` para atleta de outro tenant (lookup por `findByIdAndTenantId`).
 
-### D7 — Concorrência entre o diálogo do coach e o reporte do atleta
+### D7 — Liberar exige ter visto o reporte
 
-`Atleta` não tem `@Version`, e reler o atleta ao abrir o diálogo não basta: o reporte pode chegar
-com o diálogo aberto. Pôr `@Version` em `Atleta` afetaria todos os escritores da entidade, um
-escopo grande demais. A checagem é só onde o risco existe:
-
-- `AtletaOutputDto` ganha `lesaoVistaEm`: o `created_at` do último evento de lesão do atleta.
-- `AtletaInputDto` ganha `lesaoVistaEm` opcional; o `AtletaDialog` devolve o valor que recebeu.
-- Na transição `true → false`, o serviço trava a linha do atleta (`SELECT ... FOR UPDATE` no
-  `findByIdAndTenantId` desse caminho). Se houver `REPORTED` com `created_at > lesaoVistaEm`, ele
-  responde `409 LESAO_REPORTADA_DEPOIS`. O reporte do atleta também trava a linha, então os dois não
-  se cruzam.
-- Payload sem `lesaoVistaEm` (cliente antigo): a transição segue, como hoje. É o único caso não
-  coberto, e some quando o front novo sobe.
-
-`confirm`/`decline` do coach e `requestClearance` do atleta usam a mesma trava, e o índice parcial
-do pendente (D1) segura o resto.
+`Atleta` não tem `@Version`, e o reporte pode chegar com o `AtletaDialog` aberto. Em vez de rastrear
+o que o diálogo viu, a regra usa o estado que a fila já deriva (D2): com `LESAO_REPORTADA` em aberto
+(um `REPORTED` do atleta sem `ACKNOWLEDGED`, `CLEARED` ou `CLEARANCE_DECLINED` posterior no episódio),
+a transição `true → false` do `updateAtleta` e o `confirm` respondem `409 LESAO_REPORTADA_NAO_VISTA`.
+O coach dá ciência e libera. Sem campo novo em `AtletaInputDto`/`AtletaOutputDto` e sem trava de
+linha: a checagem roda na transação da escrita (`shortcut:` um reporte gravado no mesmo instante da
+liberação pode escapar; pôr trava de linha se aparecer no piloto). O índice parcial do pendente (D1)
+segura pedidos duplicados.
 
 ### D8 — Onboarding concluído não escreve lesão
 
@@ -123,13 +117,14 @@ Sem isso, o atleta se libera sozinho salvando outro rascunho (`OnboardingService
 
 ## Riscos e mitigações
 
-- **Dois escritores do mesmo estado:** D7.
+- **Dois escritores do mesmo estado:** D7 (liberar exige ciência do reporte).
 - **Autoliberação pelo onboarding:** D8.
 - **Pedido órfão**: lesão desmarcada por outro caminho deixa `PENDING` → D3 resolve no mesmo commit.
 - **Texto clínico do atleta no prompt e retenção**: o reporte vira `descricaoLesao`, que já vai ao
   prompt; o comentário do pedido não vai (CA13). `deleteAtleta` é soft delete, então o `CASCADE`
   nunca dispara: os textos de `tb_injury_event` são anonimizados no `deleteAtleta`, no padrão do
-  ledger. A cobertura do consentimento é bloqueante (proposal, Open Questions).
+  ledger. A cobertura do consentimento foi decidida em 03/12: a Política passa a informar o uso
+  (`update-privacy-policy-injury-report`, gate de deploy na task 0.2).
 - **Fila inflada**: `LESAO_REPORTADA` some com ciência; `LIBERACAO_SOLICITADA` some com decisão.
 
 ## Rollback
