@@ -9,9 +9,10 @@ Pré-requisito: `add-injury-clearance-coach` e `add-pain-attention-signal` merge
       lesão enviado ao provedor de LLM (decisão do founder). verify: decisão escrita no proposal;
       sem ela, não iniciar o bloco 2. **Decidido em 03/12:** cobre, desde que a Política informe o
       uso. Isso vira a change `update-privacy-policy-injury-report`.
-- [ ] 0.2 Gate de deploy, não de implementação: `update-privacy-policy-injury-report` publicada em
+- [x] 0.2 Gate de deploy, não de implementação: `update-privacy-policy-injury-report` publicada em
       `production` antes do deploy que habilita o relato do atleta (blocos 2 e 4). Implementar e
-      mergear em `develop` pode seguir antes.
+      mergear em `develop` pode seguir antes. — 05/12: Política `2026-12-04` em `production`
+      (front#244, backend#279)
 
 ## 1. Persistência e regra compartilhada (backend)
 

@@ -52,4 +52,7 @@
       `2026-12-04`/`CONCEDIDO` sem 409. Não exercitado: recuperação do 409 com `me` defasado (coberto
       por teste do `CoachLayout`) e o "desligado após o bump" com consentimento prévio (develop não
       tinha nenhum)
-- [ ] 4.2 Marcar a task 0.2 de `add-injury-clearance-flow` quando a Política estiver em `production`
+- [x] 4.2 Marcar a task 0.2 de `add-injury-clearance-flow` quando a Política estiver em `production`
+      — 05/12: em `production` com backend#279 (`3654329`, 03:15 UTC) e front#244 (`fcd0dcf`,
+      10:03 UTC); bundle de prod com `2026-12-04`. Ordem saiu invertida (backend 7 h antes do
+      front): na janela, aceite de trajeto tomaria 409; logs de prod sem `CONSENT_VERSION_STALE`
