@@ -1877,6 +1877,24 @@ A família `strava-*` — `strava-oauth` (20) · `strava-activity-sync` (12 rest
 
 ## Changes concluídas (fora de sprint)
 
+### `update-privacy-policy-injury-report` ✅ **ARQUIVADA** — Política informa o relato de lesão pelo atleta (2026-12-05)
+
+**Entregue:** `menthoros-front` PR **#243** (`0e57401`) e `menthoros-backend` PR **#278**
+(`d20504f`) em `develop` (2026-12-04); em `production` via front#244 e backend#279 (2026-12-05).
+Arquivada em `changes/archive/2026-12/2026-12-05-update-privacy-policy-injury-report/`. S · Full,
+dois repos, sem migration.
+
+**O que faz:** Política `2026-12-04`. Seção 2.1 trata o relato de dor/lesão, os sinais de melhora e
+a decisão do treinador como dado de saúde; 3.1 diz que a descrição do atleta, o histórico de lesões
+encerradas e o início da observação de treino intervalado/fartlek vão à OpenAI, e que a observação
+do treinador, o "Como foi?" e o sinal de dor não vão; 10 ganha a retenção de `tb_injury_event`. O
+deploy do backend é o bump (`LGPD_POLICY_VERSION` não existe no Railway): reabre o aceite dos
+treinadores e desliga o trajeto até novo aceite.
+
+**Follow-ups:** libera o gate 0.2 da `add-injury-clearance-flow`. Na promoção a `main` o backend
+entrou ~7 h antes do front (ordem D3 invertida); logs de prod sem `CONSENT_VERSION_STALE`. Lacuna
+aceita: o app não coleta consentimento de saúde/IA do atleta — change própria.
+
 ### `add-injury-clearance-coach` ✅ **ARQUIVADA** — desmarcar a lesão abre a volta aos treinos (2026-12-03)
 
 **Entregue:** `menthoros-backend` PR **#275** (squash `9640ec3` em `develop`, 2026-12-03). Arquivada
