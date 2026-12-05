@@ -43,7 +43,13 @@
       mergeados 17:41 UTC. Pendente a promoção a `main`, na mesma ordem
 
 ## 4. Validação
-- [ ] 4.1 Em `develop` (Railway): `/privacidade` mostra a data nova; aceite do treinador grava a
+- [x] 4.1 Em `develop` (Railway): `/privacidade` mostra a data nova; aceite do treinador grava a
       versão nova; cliente com a versão antiga toma `409 CONSENT_VERSION_STALE` e se recupera
-      (CA4); trajeto aparece desligado e o reaceite grava a versão nova (CA6)
+      (CA4); trajeto aparece desligado e o reaceite grava a versão nova (CA6) — 04/12:
+      `/privacidade` com "4 de dezembro de 2026" (só após recarregar sem cache: PWA servia o bundle
+      antigo, risco aceito no Impact); treinador reabriu o diálogo e gravou `2026-12-04` (antes
+      `2026-11-15`); atleta com a chave de trajeto desligada no perfil, aceite gravou
+      `2026-12-04`/`CONCEDIDO` sem 409. Não exercitado: recuperação do 409 com `me` defasado (coberto
+      por teste do `CoachLayout`) e o "desligado após o bump" com consentimento prévio (develop não
+      tinha nenhum)
 - [ ] 4.2 Marcar a task 0.2 de `add-injury-clearance-flow` quando a Política estiver em `production`
