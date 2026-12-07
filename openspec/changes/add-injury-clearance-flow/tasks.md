@@ -21,7 +21,8 @@ Pré-requisito: `add-injury-clearance-coach` e `add-pain-attention-signal` merge
 - [ ] 1.2 Entidade `InjuryEvent` + enums (`InjuryEventKind`, `InjuryAuthorRole`,
       `ClearanceSignal`, `ClearanceRequestStatus`) + repositório com queries tenant-scoped.
       verify: `@DataJpaTest` do índice `uk_injury_event_pending`.
-- [ ] 1.3 Extrair `InjuryClearanceRule.apply` de `updateAtleta` (D3) sem mudar comportamento.
+- [ ] 1.3 Extrair `InjuryClearanceRule.apply` de `updateAtleta` (D3) sem mudar comportamento: a
+      descrição anterior continua lida antes do `updateEntity`, e a data vem do `clock`.
       verify: testes da `add-injury-clearance-coach` verdes.
 
 ## 2. Serviço e endpoints
@@ -38,7 +39,10 @@ Pré-requisito: `add-injury-clearance-coach` e `add-pain-attention-signal` merge
       verify: teste unitário.
 - [ ] 2.3 Endpoints `/me/lesao`, `/me/lesao/sinal-liberacao` (`ATLETA`) e `/{id}/lesao/liberacao`,
       `/{id}/lesao/sinal-liberacao/recusa`, `/{id}/lesao/ciencia` (`TECNICO`/`ADMIN`,
-      `@RequireTenant`), DTOs record, `@Operation`/`@ApiResponses`, `409` com `code` (D6).
+      `@RequireTenant`), DTOs record, `@Operation`/`@ApiResponses`, `409` com `code` (D6: exceção e
+      handler novos, `code` no corpo). Os cinco num controller novo `InjuryClearanceController` em
+      `/api/v1/atletas`, com `@PreAuthorize` por método; o `/me` resolve o atleta pelo
+      `AuthenticatedAtletaResolver` (sem tocar `AtletaController` nem `AtletaProgressController`).
       verify: `@WebMvcTest` + `*IT` com `jwt()` para CA11 e CA12.
 
 ## 3. Fila de atenção
@@ -52,7 +56,9 @@ Pré-requisito: `add-injury-clearance-coach` e `add-pain-attention-signal` merge
       `AlertasPromptFormatter`/builder.
 - [ ] 3.4 Evidência de dor (design.md, D2): função pura sobre check-ins e realizados dos últimos 28
       dias, entregue como evidência do item `LIBERACAO_SOLICITADA` (sem endpoint nem campo de
-      perfil). CA6. verify: testes da função + `./mvnw clean verify`.
+      perfil). Realizados por `findWithSensacoesForPainWindow` com início em hoje − 27, só os com
+      sensações informadas; fora do flag do `DOR_RECORRENTE`. CA6. verify: testes da função +
+      `./mvnw clean verify`.
 
 ## 4. Frontend
 

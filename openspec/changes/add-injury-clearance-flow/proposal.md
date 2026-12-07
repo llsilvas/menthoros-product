@@ -150,8 +150,8 @@ antes do front.
 **Backend:** enum `MotivoAtencao` (+2), `CoachAttentionQueueServiceImpl.montarItem` (+2 sinais),
 `CoachAttentionSignalEvaluator` (funções puras), entidade + repositório `InjuryEvent`, serviço
 `InjuryClearanceService` (reusa a regra de liberação da change anterior, extraída para um método
-compartilhado), controllers (endpoints `/me` no controller do atleta; `/{id}/lesao/*` no
-`AtletaController`), migration **V123 ou posterior** (última em `develop` em 03/12: `V122`;
+compartilhado), controller novo `InjuryClearanceController` (`/me/lesao/*` e `/{id}/lesao/*`),
+migration **V123 ou posterior** (última em `develop` em 03/12: `V122`;
 revalidar no PR), exceção `409` com `code` + handler (criada aqui; a fatia 2 da dor reusa).
 
 **Frontend:** home do atleta (card), `coachInboxHelpers.ts`, `types/Coach.ts`, perfil do coach,
@@ -187,7 +187,8 @@ front quebra o build se faltar rótulo — é o aviso desejado.
   voltou"), **então** o pedido vira `CANCELLED`, `temLesao` e `descricaoLesao` não mudam, existe
   evento `REPORTED`, e a fila mostra `LESAO_REPORTADA`.
 - **CA6** — **Dado** lesão ativa, check-ins com `doresMusculares` 3 em 19/11 e 0 de 20/11 a 28/11, e 4
-  realizados sem `DOR` depois de 19/11, **quando** o atleta sinaliza `SEM_DOR` em 28/11, **então**
+  realizados com sensações informadas e sem `DOR` depois de 19/11 (realizado sem feedback não
+  conta), **quando** o atleta sinaliza `SEM_DOR` em 28/11, **então**
   `temLesao` segue `true`, existe pedido `PENDING`, e a fila mostra `LIBERACAO_SOLICITADA` com
   "9 dias seguidos sem dor", "4 treinos sem dor" e "última dor 19/11 · leve".
 - **CA7** — **Dado** pedido pendente, **quando** o atleta sinaliza `LIBERADO_MEDICO`, **então** `409`
@@ -207,7 +208,9 @@ front quebra o build se faltar rótulo — é o aviso desejado.
   texto não entra no prompt (só `descricaoLesao` e `historicoLesoes`, como hoje).
 - **CA14** — **Dado** onboarding `COMPLETO` e lesão ativa, **quando** o atleta salva um rascunho com
   `temLesao = false` e conclui de novo, **então** `temLesao`, `descricaoLesao`, `dataUltimaLesao` e
-  `historicoLesoes` não mudam.
+  `historicoLesoes` não mudam. (O teste salva o rascunho depois do reporte: o guard de
+  `concluirOnboarding` dá `409` quando `atleta.updatedAt` é posterior ao rascunho, e esse `409` não
+  pode ser o que faz o CA passar.)
 - **CA15** — **Dado** um reporte do atleta sem ciência do coach (o `AtletaDialog` pode estar aberto
   desde antes), **quando** o coach salva com `temLesao = false` ou chama `POST /{id}/lesao/liberacao`,
   **então** `409 LESAO_REPORTADA_NAO_VISTA` e a lesão continua ativa. Depois da ciência, a mesma

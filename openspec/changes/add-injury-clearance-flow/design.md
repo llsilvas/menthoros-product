@@ -56,7 +56,11 @@ o `doresMusculares` do `CheckinProntidao` (0 = sem dor; 1–3 leve; 4–6 modera
 `Sensacao.DOR` dos `TreinoRealizado`. Daí saem "dias seguidos sem dor", "treinos sem dor desde a
 última dor" e "última dor relatada", calculados numa função pura e entregues como evidência do item
 da fila (sem endpoint nem campo de perfil). Os realizados vêm da query com `sensacoes` criada por
-`add-pain-attention-signal`, que entra antes.
+`add-pain-attention-signal` (`findWithSensacoesForPainWindow`), chamada com início próprio de 28
+dias; o helper `realizadosComSensacoes` usa a janela de 7 do `DOR_RECORRENTE` e não é reusado como
+está. "Treino sem dor" = realizado **com sensações informadas** e sem `DOR`, o mesmo critério do
+sinal de dor: realizado sem feedback não conta nem como dor nem como sem dor. Os dois sinais novos
+**não** dependem do flag `app.coach.atencao.dor.enabled`, que segue só para `DOR_RECORRENTE`.
 
 **Episódio:** os sinais olham só os eventos depois do `CLEARED` mais recente do atleta. Assim, um
 `REPORTED` de uma lesão já encerrada não contamina a fila da lesão seguinte.
@@ -69,8 +73,10 @@ seguir; se houver batch, entrar no batch).
 
 ### D3 — Liberação compartilhada
 
-A regra de `add-injury-clearance-coach` sai de `updateAtleta` para um método package-private
-(`InjuryClearanceRule.apply(Atleta, LocalDate)`, sem Spring), chamado pelos dois caminhos:
+A regra de `add-injury-clearance-coach` sai de `updateAtleta` (hoje o `private aplicarRegraDaLesao(Atleta,
+boolean tinhaLesao, String descricaoAnterior)`, com o `clock` injetado) para uma regra sem Spring que
+recebe a data de hoje e a descrição anterior, lida antes do `updateEntity`
+(`InjuryClearanceRule.apply(Atleta, String descricaoAnterior, LocalDate hoje)`), chamada pelos dois caminhos:
 `updateAtleta` na transição e `InjuryClearanceService.confirm`. O `confirm` também grava `CLEARED` e
 resolve o pendente na mesma transação. Os dois caminhos gravam a mesma auditoria: desmarcar pelo
 `AtletaDialog` também grava `CLEARED` com o `user_id` do coach, com ou sem pedido, e resolve o
@@ -93,7 +99,10 @@ estado antigo.
 
 - `409` com `code` (`LESAO_JA_ATIVA`, `SEM_LESAO_ATIVA`, `SEM_PEDIDO_PENDENTE`,
   `LESAO_REPORTADA_NAO_VISTA`): exceção com `code` + handler criados aqui (a fatia 1 da dor não
-  cria; a fatia 2, `add-pain-adjust-suggestion`, reusa).
+  cria; a fatia 2, `add-pain-adjust-suggestion`, reusa). Hoje o `DomainConflictException`
+  (`GlobalExceptionHandler.handleDomainConflict`) devolve só `status`, `error` e `message`; o handler
+  novo acrescenta `code` ao corpo, e o front (`AtletaDialog`, check-in) decide pela `code`, nunca pela
+  `message`. O `DomainConflictException` existente não muda.
 - `404` para atleta de outro tenant (lookup por `findByIdAndTenantId`).
 
 ### D7 — Liberar exige ter visto o reporte
