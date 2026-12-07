@@ -25,5 +25,7 @@ rules:
     - "Inclua **Critérios de aceite** testáveis (Given/When/Then ou EARS) — cada critério verificável por um teste."
     - "Inclua a seção **Open Questions & Assumptions** com as premissas assumidas e o que ainda está em aberto."
     - "Declare a **Métrica de sucesso** mensurável, ligada à rotina do treinador (ex.: minutos por revisão, % de propostas aceitas)."
+    - "Logo após a linha de classificação, declare a rastreabilidade, um campo por linha: **Iniciativa:** <INI-xx, ...> (ou 'nenhuma — <justificativa>'), **Gaps:** <GAP-xxx, ...> (ou 'nenhum'); opcionais **Decisões:** e **Evidências:**; em change nascida de split, **Origem:** <change-pai>. Liste só os gaps que esta change cobre de fato — nunca copie a lista inteira da change-pai. Não invente ID: os válidos estão no G5 (menthoros-brain/10-Product/Audits/menthoros-as-is/g5). Declarar um gap não o encerra."
   tasks:
     - "Tasks granulares e numeradas (N.M), cada bloco com passo de validação explícito (backend: ./mvnw clean test; frontend: npm run lint && npm run build)."
+    - "Tudo que só pode ser executado depois do merge ou do deploy (smoke em ambiente, medição de métrica, conferência em produção) vai numa seção final com o título exato '## Validação pós-deploy'. Essa seção fica fora da fila de implementação e da pré-condição do PR; cada item nomeia critério, ambiente e componente. Não coloque ali trabalho de código."
