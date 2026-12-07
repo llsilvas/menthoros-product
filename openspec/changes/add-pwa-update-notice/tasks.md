@@ -1,13 +1,18 @@
 ## 1. Frontend (`apps/menthoros-front`, branch `feat/add-pwa-update-notice`)
 
-- [ ] 1.1 Teste primeiro: com `onNeedRefresh` disparado e rota autenticada, o aviso "Nova versão disponível" aparece; clicar "Atualizar" chama `updateSW(true)` uma vez (mock de `virtual:pwa-register`)
-- [ ] 1.2 Teste primeiro: em `#/auth/*` o aviso não aparece; ao navegar para rota autenticada, aparece
-- [ ] 1.3 Teste primeiro: "Agora não" fecha o aviso e ele não volta na mesma aba sem novo `onNeedRefresh`
-- [ ] 1.4 Implementar: `onNeedRefresh` + `onRegisteredSW` (intervalo de 60 min com `registration.update()`) no `registerSW` de `src/main.tsx`, só em `PROD`; estado "versão nova" exposto para a UI sem mudar `registerType: 'prompt'` nem a config do Workbox
-- [ ] 1.5 Componente do aviso (Snackbar MUI, tokens do tema) montado no shell, fora das rotas de auth; no mobile do atleta, acima da barra inferior sem cobri-la
-- [ ] 1.6 Teste: o intervalo chama `registration.update()` (fake timers) e é limpo se o registro falhar
-- [ ] 1.7 Validação: `npm run lint && npm run build && npm run test:run`; `npx playwright test tests/e2e/pwa/service-worker.spec.ts` verde
+- [ ] 1.1 Teste primeiro (`src/pwa/atualizacao.test.ts`): `onNeedRefresh` marca "versão nova"; `aplicarAtualizacao()` chama `updateSW(true)` uma vez; `onRegisteredSW` com `registration` agenda `registration.update()` a cada 60 min (fake timers) e, sem `registration`, não cria intervalo (mock de `virtual:pwa-register`)
+  - verify: `npx vitest run src/pwa` vermelho antes da 1.2, verde depois
+- [ ] 1.2 Implementar `src/pwa/atualizacao.ts` (store de módulo + `useSyncExternalStore`) e trocar o `registerSW({ immediate: true })` de `src/main.tsx` por ele, ainda só em `PROD`; sem mudar `registerType: 'prompt'` nem o Workbox
+  - verify: testes da 1.1 verdes
+- [ ] 1.3 Teste primeiro (`AvisoNovaVersao.test.tsx`, router real): com versão nova, o aviso "Nova versão disponível" aparece em rota autenticada e não aparece no login nem com a sessão em verificação; "Atualizar" chama `aplicarAtualizacao`; "Agora não" fecha e o aviso só volta com novo `onNeedRefresh`
+  - verify: vermelho antes da 1.4, verde depois
+- [ ] 1.4 Componente `AvisoNovaVersao` (Snackbar MUI no topo, centralizado, tokens do tema) montado no `ProtectedRoute` junto do `Outlet`
+  - verify: testes da 1.3 verdes; `ProtectedRoute` segue passando nos testes existentes
+- [ ] 1.5 Atualizar os comentários obsoletos de `src/main.tsx` ("Sem `onNeedRefresh` de propósito") e `vite.config.ts` ("próximo cold start")
+  - verify: leitura do diff
+- [ ] 1.6 Validação: `npm run lint && npm run build && npm run test:run`; `npx playwright test tests/e2e/pwa/service-worker.spec.ts` verde
+  - verify: saída dos quatro comandos
 
-## 2. Verificação pós-deploy
+## Validação pós-deploy
 
-- [ ] 2.1 Em `app-develop.menthoros.com`, com uma aba aberta antes do deploy de outra mudança de front, confirmar que o aviso aparece e que "Atualizar" carrega o bundle novo
+- [ ] 2.1 Em `app-develop.menthoros.com`, com uma aba autenticada aberta desde antes do deploy de uma mudança de front **posterior** a esta (a aba precisa já ter este código), confirmar que o aviso aparece, que "Atualizar" carrega o bundle novo e que a sessão continua ativa depois do reload
