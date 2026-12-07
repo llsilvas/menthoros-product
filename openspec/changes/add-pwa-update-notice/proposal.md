@@ -20,8 +20,13 @@ clica.
 ## What Changes
 
 - Registrar `onNeedRefresh` no `registerSW` e expor o estado "versão nova disponível" para a UI.
-- Aviso discreto (Snackbar MUI, sem bloquear a tela): "Nova versão disponível" com ação
-  **Atualizar**. O clique chama `updateSW(true)` (skipWaiting + reload).
+- Aviso discreto (Snackbar MUI, sem bloquear a tela): "Nova versão disponível. Atualizar recarrega
+  a página." com ação **Atualizar**. O clique chama `updateSW(true)` (skipWaiting).
+- **Só a aba que clicou recarrega.** O cliente do `vite-plugin-pwa` recarrega, por padrão, toda aba
+  em que o aviso disparou assim que o service worker novo assume o controle — inclusive a que
+  clicou "Agora não". O `registerSW` passa a receber `onNeedReload`: a aba que clicou recarrega; as
+  outras não recarregam e voltam a mostrar o aviso. Numa aba dessas, "Atualizar" recarrega direto
+  (não há mais service worker em espera para ativar).
 - O aviso é montado **dentro do `ProtectedRoute`**, depois do gate de sessão: só existe em rota
   autenticada. Não aparece no login (`#/auth/login`), no callback OIDC (que cai na raiz `/?code=…`,
   rota pública), nas páginas públicas, nem enquanto a sessão está sendo verificada. Sem checagem de
@@ -48,6 +53,12 @@ clica.
   o aviso "Nova versão disponível" com o botão "Atualizar".
 - Dado o aviso visível, quando o usuário clica em "Atualizar", então `updateSW(true)` é chamado uma
   vez e nenhum outro reload acontece sem clique.
+- O texto do aviso diz que atualizar recarrega a página.
+- Dadas duas abas autenticadas com o aviso, quando a aba A clica em "Atualizar", então a aba B
+  **não recarrega** (um valor digitado num campo de B continua lá) e B mostra o aviso — também
+  quando B tinha clicado "Agora não".
+- Dada a aba B nesse estado (service worker novo já no controle), quando o usuário clica em
+  "Atualizar" em B, então B recarrega e passa a rodar a versão nova.
 - Dado um service worker novo em espera, quando o usuário está em rota pública (`#/auth/login`,
   landing) ou a sessão ainda está sendo verificada, então o aviso não aparece; ao entrar numa rota
   autenticada, ele aparece.
@@ -71,8 +82,13 @@ fechar todas as abas (horas a dias); alvo, no máximo um clique depois da próxi
 
 ## Riscos e rollback
 
-- O reload do "Atualizar" descarta formulário não salvo. Mitigação: só acontece com clique, e
-  "Agora não" adia.
+- O reload do "Atualizar" descarta formulário não salvo. Mitigação: só acontece com clique na
+  própria aba, o texto do aviso avisa do reload, e "Agora não" adia.
+- **Aceito (decisão do fundador, 2026-12-07):** depois que outra aba atualiza, a aba que não
+  recarregou segue com o JS antigo sob o service worker novo. O precache antigo é limpo na
+  ativação, então um chunk lazy ainda não carregado pode falhar nessa aba até o usuário clicar
+  "Atualizar". Mitigação: o aviso reaparece nela na hora. A alternativa (recarregar todas as abas)
+  é o defeito que esta correção remove: perde dado não salvo sem clique.
 - Rollback: reverter o PR. Sem migração, sem contrato de API.
 
 ## Premissas e decisões
@@ -89,6 +105,11 @@ fechar todas as abas (horas a dias); alvo, no máximo um clique depois da próxi
   página autenticada e exige que ela não volte ao login. O reload do "Atualizar" é o mesmo caminho.
 - **Verificado:** o `ProtectedRoute` devolve o spinner enquanto `carregando` e redireciona sem
   sessão, antes do `Outlet`; o aviso ao lado do `Outlet` herda os dois gates.
-- **E2E do fluxo de atualização adiado:** exigiria dois builds servidos em sequência no `preview`
-  do Playwright. A lógica fica em Vitest; o fluxo real (aviso + reload + sessão) é a validação
-  pós-deploy. O E2E existente de service worker continua obrigatório e verde.
+- **Corrigido na revisão pré-PR (2026-12-07):** a premissa "reload só com clique" era falsa entre
+  abas — o Codex apontou e a revisão reproduziu (aba B recarregou sem clique e perdeu o valor do
+  formulário). Daí o `onNeedReload` e os dois critérios de duas abas.
+- **E2E do fluxo de atualização incluído** (antes dado como inviável): a revisão pré-PR mostrou que
+  uma atualização real do service worker roda no `preview` do Playwright em menos de dois minutos.
+  O E2E cobre o cenário de duas abas e não pode vazar o service worker novo para os outros specs,
+  que rodam em paralelo contra o mesmo `preview`. A validação pós-deploy continua necessária:
+  nginx e Keycloak reais não estão no E2E.
