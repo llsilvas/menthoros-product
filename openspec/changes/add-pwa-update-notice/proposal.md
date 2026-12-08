@@ -1,11 +1,14 @@
-**Tamanho:** S · **Trilha:** Fast (só front, sem contrato de API nem schema; o risco do PKCE é coberto por reload só com clique)
+**Tamanho:** M · **Trilha:** Full (reclassificada de S · Fast em 2026-12-07, decisão PWA-D13; ver "Reclassificação")
+**Iniciativa:** nenhuma — correção operacional nascida de um incidente de entrega (2026-11-05), sem iniciativa no G5
+**Gaps:** nenhum
+**Decisões:** PWA-D11, PWA-D12, PWA-D13, PWA-D14, PWA-D15, PWA-D16 (fundador, 2026-12-07)
+**Evidências:** `menthoros-brain/10-Product/Engineering Workflow/R10-Agentic Delivery Readiness/30-Execution Receipt - Piloto Operacional.md` e a pasta `30-evidencias-piloto-add-pwa-update-notice/`
 
 ## Why
 
-O front é um PWA (`vite-plugin-pwa`, `registerType: 'prompt'`, `registerSW({ immediate: true })` em
-`src/main.tsx`) sem `onNeedRefresh`. Depois de um deploy, o service worker novo fica **em espera** e
-o antigo continua servindo o bundle precacheado; a versão nova só ativa quando todas as abas do app
-são fechadas. Reload comum não resolve.
+O front é um PWA (`vite-plugin-pwa`, `registerType: 'prompt'`). Depois de um deploy, o service
+worker novo fica **em espera** e o antigo continua servindo o bundle precacheado; a versão nova só
+ativa quando todas as abas do app são fechadas. Reload comum não resolve.
 
 Aconteceu em 2026-11-05: o PR #194 (`coach-editar-treino-aprovado`) estava em `develop` e publicado,
 mas o treinador não via o lápis nem o chip "Aprovado" na aba Plano da Caixa de entrada. Foram
@@ -13,103 +16,149 @@ necessários diagnóstico no banco e no bundle publicado para concluir que era c
 worker. Treinador costuma deixar a aba aberta o dia todo, então toda entrega de front fica
 invisível até um cold start que ele não sabe que precisa fazer.
 
-O `prompt` foi escolhido de propósito (`vite.config.ts`): um reload automático no meio do fluxo
-PKCE perderia o `state`. Esta change mantém essa garantia: o reload só acontece quando a pessoa
-clica.
+O `prompt` foi escolhido de propósito: um reload automático no meio do fluxo PKCE perderia o
+`state`, e no meio de um formulário perderia o que foi digitado. Esta change mantém a garantia e a
+torna verdadeira também entre abas: **nenhuma aba recarrega sem um clique nela mesma.**
 
 ## What Changes
 
-- Registrar `onNeedRefresh` no `registerSW` e expor o estado "versão nova disponível" para a UI.
-- Aviso discreto (Snackbar MUI, sem bloquear a tela): "Nova versão disponível. Atualizar recarrega
-  a página." com ação **Atualizar**. O clique chama `updateSW(true)` (skipWaiting).
-- **Só a aba que clicou recarrega.** O cliente do `vite-plugin-pwa` recarrega, por padrão, toda aba
-  em que o aviso disparou assim que o service worker novo assume o controle — inclusive a que
-  clicou "Agora não". O `registerSW` passa a receber `onNeedReload`: a aba que clicou recarrega; as
-  outras não recarregam e voltam a mostrar o aviso. Numa aba dessas, "Atualizar" recarrega direto
-  (não há mais service worker em espera para ativar).
-- O aviso é montado **dentro do `ProtectedRoute`**, depois do gate de sessão: só existe em rota
-  autenticada. Não aparece no login (`#/auth/login`), no callback OIDC (que cai na raiz `/?code=…`,
-  rota pública), nas páginas públicas, nem enquanto a sessão está sendo verificada. Sem checagem de
-  hash.
-- "Agora não" fecha o aviso até um novo `onNeedRefresh` (na prática, até o próximo deploy ou
-  reload da aba); a versão nova continua ativando no próximo cold start, como hoje.
-- Checagem periódica de atualização (`registration.update()` a cada 60 min) para abas que ficam
-  abertas o dia todo, já que o navegador só reconsulta o `sw.js` em navegação.
+- **Aviso de versão nova** (Snackbar MUI no topo, não modal): "Nova versão disponível. Atualizar
+  recarrega a página.", com **Atualizar** e **Agora não**. Montado no `ProtectedRoute`, depois dos
+  gates de sessão: não existe em rota pública, no callback OIDC, nem enquanto a sessão é verificada.
+- **Observação do service worker pela API nativa**, no lugar do cliente do plugin
+  (`virtual:pwa-register`). O cliente do plugin recarrega toda aba que viu o aviso, não funciona na
+  aba de primeira visita e deixa de avisar depois do primeiro deploy (`design.md`, D1–D4).
+- **Só a aba que clicou recarrega**, e só depois que o service worker novo ativou. As outras abas
+  não recarregam e voltam a mostrar o aviso; nelas, "Atualizar" recarrega direto.
+- **"Agora não"** dispensa o aviso até a próxima mudança de estado: novo deploy, ativação por outra
+  aba, reload da aba, ou falha de uma atualização pedida.
+- **Falha de atualização:** se o service worker não ativar em 15 s, o aviso informa e permite tentar
+  de novo. Sem reload.
+- **Recuperação na tela de erro** (PWA-D12): a `ErrorPage` ganha "Recarregar a página", para a aba
+  que ficou com JS antigo e falhou ao carregar um chunk. Não depende do `ProtectedRoute` nem do
+  aviso.
+- **Checagem periódica** (`registration.update()` a cada 60 min) para abas abertas o dia todo.
+- **Identidade de build** em `<html data-build>` (`VITE_BUILD_ID`, padrão `local`), para o E2E e a
+  validação pós-deploy provarem qual versão cada aba carregou.
+- **E2E de atualização real** com duas builds distinguíveis na mesma origem.
 - Vale para treinador e atleta (mesmo app, mesmo service worker).
-- **Fora de escopo:** `autoUpdate`; reload forçado; changelog/"o que mudou"; mudar o precache,
-  `navigateFallbackDenylist` ou `runtimeCaching`; aviso em dev (o SW só registra em `PROD`).
+
+**Fora de escopo:** `autoUpdate` e `clientsClaim`; reload forçado ou automático, inclusive em falha
+de chunk; changelog/"o que mudou"; mudar o precache, `navigateFallbackDenylist` ou `runtimeCaching`;
+reformular o tratamento de erros; mover o aviso ou redesenhá-lo; aviso em dev (o service worker só
+registra em `PROD`); preencher `VITE_BUILD_ID` no CI/Railway; remover a dependência `workbox-window`.
 
 ## Capabilities
 
 ### New Capabilities
-<!-- Nenhuma spec canônica de PWA; comportamento coberto por testes e pelo E2E de service worker. -->
+- `pwa-app-update`: aviso de versão nova, atualização por aba e recuperação de aba incompatível
+  (`specs/pwa-app-update/spec.md`).
 
 ### Modified Capabilities
 <!-- Nenhuma. -->
 
 ## Critérios de aceite
 
-- Dado um service worker novo em espera, quando o usuário está numa rota autenticada, então aparece
-  o aviso "Nova versão disponível" com o botão "Atualizar".
-- Dado o aviso visível, quando o usuário clica em "Atualizar", então `updateSW(true)` é chamado uma
-  vez e nenhum outro reload acontece sem clique.
-- O texto do aviso diz que atualizar recarrega a página.
-- Dadas duas abas autenticadas com o aviso, quando a aba A clica em "Atualizar", então a aba B
-  **não recarrega** (um valor digitado num campo de B continua lá) e B mostra o aviso — também
-  quando B tinha clicado "Agora não".
-- Dada a aba B nesse estado (service worker novo já no controle), quando o usuário clica em
-  "Atualizar" em B, então B recarrega e passa a rodar a versão nova.
-- Dado um service worker novo em espera, quando o usuário está em rota pública (`#/auth/login`,
-  landing) ou a sessão ainda está sendo verificada, então o aviso não aparece; ao entrar numa rota
-  autenticada, ele aparece.
-- Dado o aviso visível, quando o usuário clica em "Agora não", então o aviso some e não volta na
-  mesma aba até um novo `onNeedRefresh`.
-- Dado o service worker registrado, quando passam 60 min (fake timers no teste), então
-  `registration.update()` é chamado uma vez; se o registro não devolver `registration`, nenhum
-  intervalo é criado.
-- Dado o clique em "Atualizar", quando a página recarrega, então a sessão é restaurada pelo mesmo
-  caminho de um F5 (token em memória, restauração silenciosa) — conferido na validação pós-deploy.
-- Dado o build de dev (`import.meta.env.PROD === false`), então nenhum service worker é registrado
-  e o aviso nunca aparece.
-- O E2E existente `tests/e2e/pwa/service-worker.spec.ts` segue verde (nada de `/api`, `/auth` ou
-  `env-config.js` passa pelo SW).
+Os requisitos e cenários normativos estão em `specs/pwa-app-update/spec.md`. Cada critério abaixo
+aponta o nível de teste que o verifica (`design.md`, "Distribuição dos cenários").
+
+1. Primeira instalação do service worker não mostra aviso. *(unitário, E2E)*
+2. Dada uma versão nova em espera e a aba em rota autenticada, o aviso aparece com o texto
+   "Nova versão disponível. Atualizar recarrega a página." — também na aba que nunca teve
+   controller. *(unitário, componente, E2E)*
+3. Em rota pública, no callback OIDC ou com a sessão em verificação, o aviso não é montado; ao
+   entrar em rota autenticada, aparece. *(componente)*
+4. "Atualizar" numa aba com versão em espera envia `SKIP_WAITING` uma vez e recarrega **essa** aba
+   uma única vez quando o service worker ativa; depois do reload a aba mostra a build nova e a
+   sessão continua ativa. *(unitário, E2E)*
+5. Dadas duas abas com o aviso, quando A clica "Atualizar": B não recarrega, mantém o valor digitado
+   num campo, continua na build antiga e volta a mostrar o aviso — inclusive se tinha clicado
+   "Agora não". *(unitário, E2E)*
+6. Na aba B desse estado, "Atualizar" recarrega direto e B passa à build nova. *(unitário, E2E)*
+7. "Agora não" esconde o aviso sem recarregar. Ele reaparece somente quando: outra versão entra em
+   espera; a versão dispensada é ativada por outra aba; a aba é recarregada com versão em espera; ou
+   uma atualização pedida nesta aba falha. *(unitário, componente)*
+8. Clique em "Atualizar" enquanto o service worker está ativando (pedido de outra aba) recarrega a
+   aba uma única vez ao ativar. *(unitário)*
+9. Eventos repetidos do mesmo worker não registram listener duplicado nem causam segundo reload.
+   *(unitário)*
+10. Se o service worker não ativar em 15 s após o clique, o aviso mostra "Não foi possível
+    atualizar. Tente de novo." com os dois botões; uma ativação posterior não recarrega a aba sem
+    novo clique. *(unitário, componente)*
+11. Uma aba no callback OIDC, enquanto outra aba atualiza, conclui o login sem recarregar.
+    *(E2E)*
+12. Na aba com JS antigo sob o service worker novo, a falha de um chunk lazy leva à `ErrorPage`, que
+    oferece "Recarregar a página"; o clique carrega a build nova e a rota abre. *(componente, E2E)*
+13. A `ErrorPage` de rota inexistente (404) não mostra "Recarregar a página". *(componente)*
+14. Com o service worker registrado, `registration.update()` é chamado a cada 60 min; sem
+    `registration`, nenhum intervalo é criado. *(unitário)*
+15. No build de dev (`PROD === false`) nenhum service worker é registrado e o aviso nunca aparece.
+    *(inspeção: a guarda `import.meta.env.PROD` de `src/main.tsx` não muda nesta change)*
+16. O aviso tem `role="status"`, não rouba o foco e seus dois botões são alcançáveis por teclado.
+    *(componente)*
+17. O E2E existente `tests/e2e/pwa/service-worker.spec.ts` e a suíte de auth seguem verdes.
 
 ## Métrica de sucesso
 
 Tempo entre o merge de um PR de front em `develop` e o treinador ver a mudança: hoje depende de ele
 fechar todas as abas (horas a dias); alvo, no máximo um clique depois da próxima checagem (até
-60 min). Verificação: no próximo deploy de front, a aba aberta mostra o aviso sem fechar o app.
+60 min). Verificação: no primeiro deploy de front posterior a esta change, a aba aberta mostra o
+aviso sem fechar o app (item 4.1 de `tasks.md`).
+
+Contra-métrica: zero reload sem clique na própria aba (critérios 5, 10 e 11).
 
 ## Riscos e rollback
 
-- O reload do "Atualizar" descarta formulário não salvo. Mitigação: só acontece com clique na
-  própria aba, o texto do aviso avisa do reload, e "Agora não" adia.
-- **Aceito (decisão do fundador, 2026-12-07):** depois que outra aba atualiza, a aba que não
-  recarregou segue com o JS antigo sob o service worker novo. O precache antigo é limpo na
-  ativação, então um chunk lazy ainda não carregado pode falhar nessa aba até o usuário clicar
-  "Atualizar". Mitigação: o aviso reaparece nela na hora. A alternativa (recarregar todas as abas)
-  é o defeito que esta correção remove: perde dado não salvo sem clique.
-- Rollback: reverter o PR. Sem migração, sem contrato de API.
+Detalhados em `design.md`. Resumo:
 
-## Premissas e decisões
+- "Atualizar" descarta formulário não salvo **da aba que clicou**. O texto do aviso diz isso e o
+  clique é a confirmação; "Agora não" adia.
+- Uma aba que não recarregou fica com JS antigo sob o service worker novo e pode falhar ao abrir um
+  chunk lazy. O aviso reaparece nela na hora e a tela de erro tem recuperação por clique. Não é
+  aceito como defeito sem saída (PWA-D14): as duas saídas existem e são testadas.
+- Safari/iOS e PWA instalado não são exercitados no E2E (só Chromium).
+- Rollback: reverter o PR. Sem migração, sem contrato de API, sem estado persistido.
 
-- **Corrigido no DoR (2026-12-07):** o callback OIDC **não** passa por `#/auth/` — o `redirect_uri`
-  é a raiz (`oidcConfig.ts`), rota pública. Por isso o aviso mora no `ProtectedRoute`, não num teste
-  de hash.
-- **Decidido:** Snackbar no **topo, centralizado**, nos dois shells. Um componente só; no atleta não
-  disputa com a barra inferior nem com o slot `AthleteShellBanner`.
-- **Verificado:** o `sw.js` fica na raiz e cai no `location /` do nginx, servido com
-  `Cache-Control: no-cache` (`docker/nginx.conf.template`); só `/assets/` é imutável. 60 min de
-  intervalo, uma requisição pequena por checagem.
-- **Verificado:** a sessão sobrevive a um reload — `tests/e2e/auth/login.spec.ts` já recarrega a
-  página autenticada e exige que ela não volte ao login. O reload do "Atualizar" é o mesmo caminho.
-- **Verificado:** o `ProtectedRoute` devolve o spinner enquanto `carregando` e redireciona sem
-  sessão, antes do `Outlet`; o aviso ao lado do `Outlet` herda os dois gates.
-- **Corrigido na revisão pré-PR (2026-12-07):** a premissa "reload só com clique" era falsa entre
-  abas — o Codex apontou e a revisão reproduziu (aba B recarregou sem clique e perdeu o valor do
-  formulário). Daí o `onNeedReload` e os dois critérios de duas abas.
-- **E2E do fluxo de atualização incluído** (antes dado como inviável): a revisão pré-PR mostrou que
-  uma atualização real do service worker roda no `preview` do Playwright em menos de dois minutos.
-  O E2E cobre o cenário de duas abas e não pode vazar o service worker novo para os outros specs,
-  que rodam em paralelo contra o mesmo `preview`. A validação pós-deploy continua necessária:
-  nginx e Keycloak reais não estão no E2E.
+## Reclassificação
+
+De **S · Fast** para **M · Full** (PWA-D13). O critério do `config.yaml` que se aplica é "incerteza
+de design": dois DoR e uma revisão pré-PR mostraram que o ciclo de vida do service worker entre
+abas não era entendido. O alcance também cresceu — máquina de estados própria no lugar do cliente
+do plugin, `ErrorPage`, configuração do Playwright, fixtures de auth e um harness de duas builds
+(cerca de uma dúzia de arquivos, um repositório).
+
+**Mantida como uma change só.** As três partes (aviso, atualização por aba, recuperação) não são
+entregáveis em separado sem reintroduzir um defeito recusado em PWA-D14: o aviso sem a regra por
+aba perde dados; a regra por aba sem a recuperação deixa a aba incompatível sem saída. O que foi
+separado: melhorias visuais do Snackbar (PWA-D16), registradas em `design.md`.
+
+## Open Questions & Assumptions
+
+**Histórico (preservado):**
+- DoR 1 (2026-12-07): NOT READY. A implementação seguiu mesmo assim — bypass registrado no piloto
+  R10 e em R10-ENG-017. Não é reclassificado como READY.
+- Revisão pré-PR: Codex reprovou spec e diff; reload sem clique entre abas reproduzido.
+- DoR 2 (spec `f96bca0f`): NOT READY nos dois revisores; quatro Major do Codex.
+- As tasks 1.1–1.6 e os commits `9f2aeb0` e `e158992` do front ficam como estão; a seção 2 de
+  `tasks.md` constrói sobre eles.
+
+**Premissas verificadas** (`design.md`, "Evidências"):
+- O callback OIDC cai na raiz (`/?code=…`), rota pública; por isso o aviso mora no `ProtectedRoute`.
+- O `sw.js` é servido com `Cache-Control: no-cache` (`docker/nginx.conf.template`); `/assets/` é
+  imutável e responde 404 para arquivo inexistente.
+- O `sw.js` gerado trata `SKIP_WAITING` e não usa `clientsClaim`.
+- A aba sem controller recebe `updatefound`/`statechange`, ativa o worker com `SKIP_WAITING` e
+  carrega a build nova após reload (sonda no Chromium).
+- A sessão sobrevive a reload (`tests/e2e/auth/login.spec.ts`).
+
+**Premissas não verificadas:**
+- Comportamento em Safari/iOS e no PWA instalado — só na validação pós-deploy.
+- Que o `page.route` do IdP intercepta com o service worker controlando em duas abas ao mesmo
+  tempo; alternativa prevista (`context.route`) na task 3.3.
+- O custo de tempo do segundo build no E2E — medido na task 3.1.
+
+**Em aberto para o fundador:**
+- Com um diálogo modal aberto, o aviso fica inalcançável por teclado até o diálogo fechar. Está
+  registrado como melhoria não impeditiva (PWA-D16); se for impeditivo, entra nesta change.
+- Responsável e prazo da validação pós-deploy (proposto em `tasks.md`: fundador, no primeiro deploy
+  de front em `develop` depois do merge).
