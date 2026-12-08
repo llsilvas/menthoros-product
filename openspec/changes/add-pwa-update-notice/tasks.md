@@ -115,8 +115,10 @@ Depende das seções 4 e 5.
 
 ## 7. Validação final
 
-- [ ] 7.1 `npm run lint && npm run build && npm run test:run && npx playwright test` no commit final, árvore limpa
+- [x] 7.1 `npm run lint && npm run build && npm run test:run && npx playwright test` no commit final, árvore limpa
   - verify: saída dos quatro comandos e `git status --short` vazio
+
+  - resultado (2026-12-08): no frontend `34a033d`, os quatro comandos saíram com código 0 na primeira tentativa: lint limpo, build ok, 321 arquivos e 3249 testes unitários, 207 E2E. `git status --short` vazio
 
 ## Validação pós-deploy
 
