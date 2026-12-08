@@ -100,12 +100,16 @@ Independente da seção 4.
 
 Depende das seções 4 e 5.
 
-- [ ] 6.1 Cenários restantes:
+- [x] 6.1 Cenários restantes:
   - callback OIDC: a resposta de token da aba B fica retida enquanto A atualiza; enquanto retida, B não mostra o aviso nem "Recarregar a página" e a URL de B não muda; liberada, B termina autenticada, com a marca em `window` preservada desde antes de A atualizar. A asserção de ausência dos dois controles é a guarda executável do critério 11a: quebra se a tela de erro ou o aviso passarem a montar na rota do callback
   - chunk e recuperação: aba B (`TECNICO`) em `/#/coach/athletes`, versão antiga; depois de A atualizar, B navega para a Caixa de entrada → o `CoachInboxPage-*.js` antigo responde 404 → tela de erro com "Recarregar a página" → clique → `data-build="B"` e a Caixa de entrada abre
   - verify: o spec inteiro passa, inclusive os dois cenários da 3.4, agora verdes
+
+  - resultado (2026-12-08): `atualizacao.spec.ts` com 5 cenários verdes (frontend `34a033d`). O harness ganhou um mock do dashboard: a Caixa de entrada lê `roster.items` e quebrava com o `[]` genérico depois do reload, por causa do mock e não do app
 - [ ] 6.2 Suíte inteira em paralelo sem vazamento: `npx playwright test` verde três vezes seguidas
   - verify: saída das três execuções
+
+  - resultado parcial (2026-12-08), task mantida aberta para decisão do fundador: oito execuções verdes seguidas (207 testes), mas no total de 18 execuções válidas 5 tiveram uma falha cada, por timeout de 10 s, sempre num spec anterior a esta change e diferente a cada vez. Controle sem o spec de atualização: 10 de 10 verdes. Numa falha com horário medido, o teste terminou 6 s antes de o spec de atualização começar; o mecanismo de uma eventual interferência não foi encontrado. Registro em `menthoros-brain/.../30-evidencias-piloto-add-pwa-update-notice/e2e-secao6-execucoes.txt`
 
 ## 7. Validação final
 
