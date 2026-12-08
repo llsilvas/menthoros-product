@@ -106,10 +106,12 @@ Depende das seções 4 e 5.
   - verify: o spec inteiro passa, inclusive os dois cenários da 3.4, agora verdes
 
   - resultado (2026-12-08): `atualizacao.spec.ts` com 5 cenários verdes (frontend `34a033d`). O harness ganhou um mock do dashboard: a Caixa de entrada lê `roster.items` e quebrava com o `[]` genérico depois do reload, por causa do mock e não do app
-- [ ] 6.2 Suíte inteira em paralelo sem vazamento: `npx playwright test` verde três vezes seguidas
+- [x] 6.2 Suíte inteira em paralelo sem vazamento: `npx playwright test` verde três vezes seguidas
   - verify: saída das três execuções
 
-  - resultado parcial (2026-12-08), task mantida aberta para decisão do fundador: oito execuções verdes seguidas (207 testes), mas no total de 18 execuções válidas 5 tiveram uma falha cada, por timeout de 10 s, sempre num spec anterior a esta change e diferente a cada vez. Controle sem o spec de atualização: 10 de 10 verdes. Numa falha com horário medido, o teste terminou 6 s antes de o spec de atualização começar; o mecanismo de uma eventual interferência não foi encontrado. Registro em `menthoros-brain/.../30-evidencias-piloto-add-pwa-update-notice/e2e-secao6-execucoes.txt`
+  - resultado parcial (2026-12-08, antes da investigação), task mantida aberta para decisão do fundador: oito execuções verdes seguidas (207 testes), mas no total de 18 execuções válidas 5 tiveram uma falha cada, por timeout de 10 s, sempre num spec anterior a esta change e diferente a cada vez. Controle sem o spec de atualização: 10 de 10 verdes. Numa falha com horário medido, o teste terminou 6 s antes de o spec de atualização começar; o mecanismo de uma eventual interferência não foi encontrado. Registro em `menthoros-brain/.../30-evidencias-piloto-add-pwa-update-notice/e2e-secao6-execucoes.txt`
+
+  - resultado (2026-12-08, depois da investigação pedida pelo fundador): oito execuções verdes seguidas da suíte inteira (207 testes), frontend `34a033d`. A instabilidade observada é anterior à change: no commit base de `develop` (`0e57401`), 2 de 11 execuções falharam com o mesmo padrão (timeout de 10 s num spec diferente a cada vez). Na branch: suíte inteira 19 verdes em 27; sem o spec de atualização, 20 em 22. Nenhuma falha ocorreu no spec de atualização, e as falhas da suíte inteira começam antes de ele rodar. Não ficou demonstrado que a change aumente a taxa. Fora do escopo desta change: estabilizar os specs antigos
 
 ## 7. Validação final
 
