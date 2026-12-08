@@ -21,7 +21,10 @@ Ordem de execução: a do arquivo. O E2E nasce vermelho na seção 3 e fica verd
 ## 2. Identidade de build
 
 - [ ] 2.1 `document.documentElement.dataset.build = import.meta.env.VITE_BUILD_ID ?? 'local'` como primeira linha executável de `src/main.tsx` (antes do desvio de deep link e do render), com o tipo em `vite-env.d.ts`
-  - verify: `npm run build` duas vezes sem `VITE_BUILD_ID` gera o mesmo `dist/sw.js` (comparar hash do arquivo); com `VITE_BUILD_ID=B` mudam o `sw.js`, o `index-*.js` e o `CoachInboxPage-*.js`
+  - verify, separando as três identidades (`design.md`, "Identidade de build"):
+    - **service worker:** `npm run build` duas vezes sem `VITE_BUILD_ID` gera `dist/sw.js` idêntico (mesmo hash de arquivo) — rebuild do mesmo código não vira versão nova; com `VITE_BUILD_ID=B`, o `sw.js` muda
+    - **declarada pelo bundle:** no build com `VITE_BUILD_ID=B`, o `index-*.js` contém o valor `B` atribuído a `dataset.build`, e os nomes de `index-*.js` e `CoachInboxPage-*.js` diferem dos do build sem a variável
+    - **efetivamente executada:** servir o build com `npm run preview` e ler `document.documentElement.dataset.build` no navegador: `local` sem a variável, `B` com ela. Só esta leitura comprova a versão carregada; a mudança do hash do `sw.js` não comprova
 
 ## 3. Harness e E2E vermelho (`tests/e2e/pwa/atualizacao.spec.ts`)
 
@@ -53,6 +56,7 @@ Mecanismo em `design.md`, "Harness do E2E". Vem antes da seção 4 para o E2E na
   - "Atualizar" com `pendente` em `redundant` e `registration.waiting` ainda apontando para ele mesmo, sem `installing`: não é sucessor — nenhum `postMessage`, nenhum `reload`, aviso some
   - "Atualizar" com `pendente` em `redundant` e sem sucessor: nenhum `reload`, aviso some
   - segundo clique durante `aplicando` é ignorado; `statechange` repetido não causa segundo `reload`; o mesmo worker anunciado duas vezes recebe um listener só
+  - regra única de reload (PWA-D24), em tabela: para cada combinação de {intenção válida, intenção vencida, sem intenção} × {`activated` de versão nova, sem ativação}, só "intenção válida + `activated`" chama `reload`, e uma vez só
   - worker mais novo chega durante `aplicando`: recebe `SKIP_WAITING`; o `reload` acontece no primeiro `activated` de um worker de versão nova dentro do prazo, seja o anterior (que já ativava) ou o sucessor; se o anterior vira `redundant` e o sucessor não ativa, falha em 15 s e um novo clique tenta de novo
   - anterior ativa depois de substituído como `pendente`, **sem** clique: nenhum `reload`, aviso visível
   - prazo, nas duas ordens: (a) timer dispara, depois chega `activated` → sem `reload`; (b) `activated` chega com o relógio além do prazo e o timer ainda não disparou → sem `reload`. Nos dois, novo clique recarrega
@@ -60,7 +64,7 @@ Mecanismo em `design.md`, "Harness do E2E". Vem antes da seção 4 para o E2E na
   - verify: `npx vitest run src/pwa/atualizacao.test.ts` vermelho antes da 4.2
 - [ ] 4.2 Reimplementar `src/pwa/atualizacao.ts` conforme `design.md` ("Ciclo de vida do service worker" e "Ciclo de vida da aba"): registro nativo, classificação em `installed`, reconciliação no registro, estado `pendente`/`visivel`/`aplicando`/`prazo`/`falhou`, função única `recarregar()` com guarda. Remover o import de `virtual:pwa-register`. `src/main.tsx` continua chamando `registrarServiceWorker()` só em `PROD`
   - verify: testes da 4.1 verdes; `rg "virtual:pwa-register" src` sem resultado
-- [ ] 4.3 Teste primeiro (`src/pwa/AvisoNovaVersao.test.tsx`): título "Nova versão disponível", mensagem "Salve o que estiver fazendo. A atualização recarregará esta página." e ações na ordem "Agora não", "Atualizar"; `role="status"`; durante `aplicando` os botões ficam desabilitados; em falha mostra "Não foi possível atualizar. Tente de novo." com os dois botões; continua não montado no login, na rota do callback OIDC (raiz com `?code=`) e com a sessão em verificação; dispensado, reaparece quando o store volta a marcar visível; os dois botões recebem foco por Tab e o aviso não toma o foco ao aparecer; com um `Dialog` do MUI aberto na mesma árvore, Tab não leva o foco para fora do diálogo, e fechado o diálogo os dois botões voltam a receber foco
+- [ ] 4.3 Teste primeiro (`src/pwa/AvisoNovaVersao.test.tsx`): título "Nova versão disponível", mensagem "Salve o que estiver fazendo. A atualização recarregará esta página." e ações na ordem "Agora não", "Atualizar"; `role="status"`; durante `aplicando` os botões ficam desabilitados; em falha mostra "Não foi possível atualizar. Tente de novo." com os dois botões; continua não montado no login, na rota do callback OIDC (raiz com `?code=`) e com a sessão em verificação — neste último caso o `ProtectedRoute` também não monta as rotas filhas, então nenhum controle de reload existe na tela (critério 11a); dispensado, reaparece quando o store volta a marcar visível; os dois botões recebem foco por Tab e o aviso não toma o foco ao aparecer; com um `Dialog` do MUI aberto na mesma árvore, Tab não leva o foco para fora do diálogo, e fechado o diálogo os dois botões voltam a receber foco
   - verify: vermelho antes da 4.4
 - [ ] 4.4 Ajustar `AvisoNovaVersao` aos estados e textos novos
   - verify: testes da 4.3 verdes; testes existentes do `ProtectedRoute` verdes

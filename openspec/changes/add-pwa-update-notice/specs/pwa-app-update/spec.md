@@ -13,10 +13,10 @@ foco e SHALL ter as duas ações alcançáveis por teclado.
 - **THEN** o aviso aparece com papel de status, sem tomar o foco e sem bloquear a tela
 - **AND** "Agora não" e "Atualizar" recebem foco por teclado
 
-#### Scenario: Aba carregada enquanto outra atualizava (exceção)
-- **WHEN** uma aba termina de carregar no mesmo instante em que outra aba ativa a versão nova
-- **THEN** o app MAY não mostrar o aviso nela até o próximo deploy ou reload
-- **AND** a recuperação pela tela de erro continua disponível
+#### Scenario: Ativação alheia durante o carregamento (exceção)
+- **WHEN** outra aba conclui a ativação da versão nova durante a janela de carregamento e inicialização da aplicação nesta aba, do início da carga do documento até o app registrar o service worker
+- **THEN** o app MAY não mostrar o aviso nesta aba até o próximo deploy ou reload
+- **AND** a aba não recarrega sozinha, a recuperação pela tela de erro continua disponível e não há ciclo de erro e reload
 
 #### Scenario: Diálogo modal aberto
 - **WHEN** há um diálogo modal aberto e o aviso está visível
@@ -38,8 +38,11 @@ foco e SHALL ter as duas ações alcançáveis por teclado.
 
 ### Requirement: Atualização por aba, somente com clique
 
-O app SHALL recarregar uma aba somente depois de um clique **nessa aba** — em "Atualizar" ou em
-"Recarregar a página" da tela de erro — e somente uma vez por clique. O app SHALL NOT recarregar uma
+O app SHALL recarregar uma aba para atualizar a versão somente quando coexistirem uma intenção
+explícita de atualização registrada nessa aba (um clique em "Atualizar" ainda dentro do prazo) e
+uma condição verificável de ativação da versão nova. Eventos repetidos ou concorrentes SHALL NOT
+causar um segundo reload. O único outro reload que o app faz é o do clique em "Recarregar a página"
+da tela de erro, também na própria aba e uma vez por clique. O app SHALL NOT recarregar uma
 aba por causa de ação em outra aba, de evento do service worker ou de falha de carregamento.
 
 #### Scenario: Atualizar com versão em espera
@@ -76,6 +79,11 @@ aba por causa de ação em outra aba, de evento do service worker ou de falha de
 #### Scenario: Eventos repetidos
 - **WHEN** o mesmo service worker é anunciado mais de uma vez ou emite eventos repetidos
 - **THEN** a aba não recarrega mais de uma vez nem recarrega sem clique
+
+#### Scenario: Troca do authorization code
+- **WHEN** a aba está processando o retorno do provedor de identidade e trocando o authorization code
+- **THEN** nem o aviso nem "Recarregar a página" estão na tela
+- **AND** o mecanismo de atualização não recarrega, não navega e não altera a URL
 
 #### Scenario: Login em andamento em outra aba
 - **WHEN** a aba B está concluindo o retorno do provedor de identidade e a aba A clica "Atualizar"
@@ -140,7 +148,7 @@ recuperação de dados não salvos. A tela de rota inexistente SHALL NOT oferece
 
 ### Requirement: Checagem periódica
 
-O app SHALL consultar o servidor por versão nova a cada 60 minutos enquanto a aba estiver aberta, e
+O app SHALL consultar o servidor por versão nova a cada 60 minutos, em intervalo fixo, enquanto a aba estiver aberta, e
 SHALL registrar o service worker somente no build de produção.
 
 #### Scenario: Aba aberta o dia todo
@@ -150,3 +158,12 @@ SHALL registrar o service worker somente no build de produção.
 #### Scenario: Build de desenvolvimento
 - **WHEN** o app roda em desenvolvimento
 - **THEN** nenhum service worker é registrado e o aviso nunca aparece
+
+### Requirement: Versão republicada após rollback
+
+Uma versão republicada depois de um rollback SHALL chegar aos clientes pelo mesmo mecanismo de
+qualquer versão nova: descoberta, aviso e atualização voluntária. O rollback SHALL NOT forçar reload.
+
+#### Scenario: Rollback publicado
+- **WHEN** a versão anterior é republicada depois de um rollback e a aba roda a versão revertida
+- **THEN** a aba mostra o aviso de versão nova e só recarrega com clique em "Atualizar"

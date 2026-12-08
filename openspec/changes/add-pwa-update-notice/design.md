@@ -40,14 +40,17 @@ Fonte única: o `registration` devolvido por `navigator.serviceWorker.register()
 - **Reconciliação no registro** (o que já tinha acontecido antes de o módulo observar):
   - `registration.waiting` presente com `registration.active` → versão nova em espera;
   - `registration.installing` presente → observar e classificar quando chegar a `installed`;
-  - **Limite conhecido — aba que carrega enquanto outra aba ativa:** se a ativação pedida por
-    outra aba termina antes de este módulo registrar (o `register()` roda depois dos imports de
-    `src/main.tsx`), a aba já encontra a versão nova como `active`, sem `waiting` nem `installing`,
-    e não tem como saber que o JS que carregou é o anterior — `navigator.serviceWorker.controller`
-    mostra o controlador **atual**, não quem entregou o documento. Não há reconciliação para esse
-    caso: a aba fica sem aviso até o próximo deploy ou reload. A janela é a da carga da página, e a
-    recuperação da seção 3 continua valendo. Comparar o controller guardado com `registration.active`
-    cobriria só uma fração dessa janela e foi descartado.
+  - **Limite conhecido — ativação alheia durante o carregamento e a inicialização (PWA-D19,
+    ampliado em PWA-D22):** a janela vai do início da carga do documento até este módulo registrar
+    o service worker (o `register()` roda depois dos imports de `src/main.tsx`, com um bundle
+    principal de cerca de 2,4 MB). Não tem duração fixa: depende de rede e dispositivo. Se a
+    ativação pedida por outra aba termina dentro dela, a aba encontra a versão nova já como
+    `active`, sem `waiting` nem `installing`, e não tem como saber que o JS que carregou é o
+    anterior — `navigator.serviceWorker.controller` mostra o controlador **atual**, não quem
+    entregou o documento. Não há reconciliação para esse caso: a aba fica sem aviso até o próximo
+    deploy ou reload. Nela continuam valendo as garantias: nenhum reload involuntário, recuperação
+    pela seção 3, nenhum ciclo de erro e reload. Comparar o controller guardado com
+    `registration.active` cobriria só uma fração da janela e foi descartado.
 - **Versão ativada** = um worker classificado como versão nova chega a `activated` — o `pendente`
   ou um anterior que já estava ativando quando foi substituído como `pendente`.
 - `redundant` no `pendente` = foi substituído por um worker mais novo, que terá a própria
@@ -55,7 +58,9 @@ Fonte única: o `registration` devolvido por `navigator.serviceWorker.register()
   (medido na sonda), então o handler **não** consulta `registration.waiting`; ele só marca que o
   `pendente` não serve mais (ver "Atualizar" abaixo).
 - `controllerchange` **não é usado** como gatilho: a aba sem controller não o recebe.
-- Checagem periódica: `registration.update()` a cada 60 min (como já está).
+- Checagem periódica: `registration.update()` a cada 60 min (como já está), sem jitter (PWA-D27):
+  o custo é uma requisição pequena por aba por hora, e variar o intervalo seria otimização sem
+  problema medido.
 
 ### 2. Ciclo de vida da aba (o que esta aba decide)
 
@@ -68,6 +73,18 @@ Estado por aba, em memória, no store de módulo que já existe (`useSyncExterna
 | `aplicando` | o usuário clicou "Atualizar" **nesta aba** e ainda não recarregou |
 | `prazo` | instante absoluto (`Date.now()` do clique + 15 s) até o qual o clique vale. `Date.now()` e não `performance.now()`, que pode não contar o tempo de suspensão do sistema |
 | `falhou` | o clique não resultou em ativação dentro do prazo |
+
+**Regra única de reload (PWA-D24).** A aba só recarrega quando coexistem:
+
+1. **intenção local explícita** — `aplicando` verdadeiro e `Date.now() <= prazo`, ou seja, um clique
+   em "Atualizar" **nesta aba** ainda válido; e
+2. **condição verificável de ativação** — um worker classificado como versão nova está em
+   `activated` (observado pelo `statechange`, ou lido em `pendente.state` no momento do clique).
+
+Sem as duas, não há reload. Com as duas, há exatamente um. Quando duas versões se cruzam (uma
+anterior ainda ativando, outra mais nova já em espera), vale a mesma regra para qualquer das duas:
+o primeiro `activated` de versão nova que encontrar a intenção válida recarrega; os seguintes
+encontram a guarda. As regras abaixo são aplicações dela, não regras adicionais.
 
 Todo reload passa por uma única função `recarregar()`, com a guarda `recarregando`: a segunda
 chamada não faz nada. Ela só é chamada nos pontos marcados **[reload]** abaixo, todos atrás de um
@@ -173,7 +190,7 @@ o risco mudou — a aba passou a ser incompatível.
 |---|---|
 | A semântica nativa diferir em Safari/iOS e no PWA instalado | Só Chromium é exercitado. Fica na validação pós-deploy, com iPhone |
 | Perda de formulário após falha de chunk na aba incompatível | **Residual, não eliminado.** A recuperação devolve o app, não os dados não salvos |
-| Aba que carrega durante a ativação fica sem aviso | Limitação aceita (PWA-D19); recuperação pela tela de erro |
+| Ativação alheia durante o carregamento e a inicialização deixa a aba sem aviso | Limitação aceita (PWA-D19, ampliada em PWA-D22), sem duração fixa; recuperação pela tela de erro |
 | Custo de tempo do segundo build no E2E | Não medido; medir na task 3.1, sem limite prévio |
 | Autenticação de duas abas sob service worker controlando | Não exercitada; é a primeira verificação do harness (task 3.3) |
 | `postMessage` de `SKIP_WAITING` não ativar (worker travado) | Prazo de 15 s e estado `falhou`, sem reload |
@@ -182,6 +199,33 @@ o risco mudou — a aba passou a ser incompatível.
 | Regressão no E2E de service worker existente | Ele continua obrigatório e verde; o registro segue `immediate` e só em `PROD` |
 
 Rollback: reverter o PR. Sem migração, sem contrato de API, sem estado persistido.
+
+**Rollback e republicação (PWA-D25).** Reverter o PR e publicar gera um `sw.js` diferente do que
+está ativo nos clientes. Para o navegador é uma versão nova como outra qualquer: é encontrada na
+checagem (navegação ou os 60 min), fica em espera, e só ativa por clique em "Atualizar" (clientes
+que já rodam esta change) ou no próximo cold start (clientes ainda no código anterior, e também os
+desta change que dispensarem o aviso). Não existe caminho de rollback que force reload.
+
+## Fluxo OIDC (PWA-D23)
+
+Critério: o mecanismo de atualização não interrompe o processamento do callback nem a troca do
+authorization code. A propriedade já é garantida pela arquitetura existente; esta change não
+adiciona código para isso, só não pode quebrá-la. Evidência no código (`e158992`):
+
+| Propriedade | Evidência |
+|---|---|
+| O retorno do provedor cai na raiz, sem hash | `redirect_uri` é `window.location.origin + '/'` (`oidcConfig.ts:21-27`; `oidcConfig.test.ts:61-62` exige que não contenha `#`) |
+| A raiz é rota pública, fora do `ProtectedRoute` | `App.tsx`: `path: '/'` → `LandingPage`, declarada antes e fora do ramo do `ProtectedRoute` |
+| A tela de recuperação não pertence à rota do callback | `errorElement: <ErrorPage />` existe só no ramo do `ProtectedRoute` (`App.tsx:99-100`); a rota `/` não tem `errorElement` e o coringa usa `ErrorPage` como `element` de 404, sem botão de reload |
+| Durante a troca do code, as rotas autenticadas não renderizam | `AuthProvider` começa com `carregando = true` (`AuthProvider.tsx:46-48`) e só o desliga no `finally` que segue a troca (`AuthProvider.tsx:165-168`); com `carregando`, o `ProtectedRoute` devolve o spinner antes do `Outlet` e do aviso (`ProtectedRoute.tsx:19-25`) |
+| O mecanismo não age sem clique | Regra única de reload; o módulo não navega nem toca na URL |
+
+Consequência: enquanto o code é trocado não há na tela nenhum controle que recarregue a página
+(nem o aviso, nem "Recarregar a página"), e nenhum evento do service worker recarrega. Isso não se
+apoia na equivalência com um F5: apoia-se em o controle não existir na tela nesse intervalo.
+
+Fora do alcance desta garantia: o reload manual do navegador (F5) durante o callback, que já existe
+hoje e não é alterado.
 
 ## Snackbar no topo (PWA-D16)
 
@@ -214,7 +258,17 @@ O app passa a expor a identidade da build em `<html data-build="…">`, lida de
 `import.meta.env.VITE_BUILD_ID` (padrão `local`), atribuída na primeira linha executável de
 `src/main.tsx`, antes de qualquer desvio de deep link ou render. Em produção, sem a variável
 preenchida no CI, todo deploy mostra `local`: o atributo serve ao E2E; a validação pós-deploy
-identifica a versão pelo hash do `index-*.js`. Com o valor fixo no padrão, duas builds do mesmo
+identifica a versão pelo hash do `index-*.js`.
+
+São três identidades diferentes, e nenhuma substitui a outra (PWA-D26):
+
+| Identidade | O que é | O que prova |
+|---|---|---|
+| Do service worker | bytes do `sw.js` (inclui o manifesto de precache) | que o navegador verá, ou não, uma versão nova. Não diz qual código a aba executa |
+| Declarada pelo bundle | o valor de `VITE_BUILD_ID` gravado no `index-*.js` | qual build aquele arquivo é. Não diz que ele foi carregado |
+| Efetivamente executada | `document.documentElement.dataset.build` lido **na aba, em execução** | qual versão a aba está rodando. É a única que os critérios de "carregou a versão nova" aceitam |
+
+A mudança do hash do `sw.js`, sozinha, não comprova a versão carregada. Com o valor fixo no padrão, duas builds do mesmo
 código continuam idênticas byte a byte — não surge aviso a cada rebuild. O E2E gera a segunda build
 com outro valor; como o valor entra no bundle principal, mudam o hash do `index-*.js`, o dos chunks
 lazy que o importam e o manifesto do `sw.js`. É uma atualização real, não uma troca de bytes do
@@ -272,7 +326,7 @@ reload), numa aba. As duas coisas juntas, com duas abas, são a primeira verific
 | Worker mais novo durante `aplicando`: recebe `SKIP_WAITING`; se nada ativar, falha e nova tentativa | x | | |
 | "Agora não" e cada regra de reaparecimento | x | x | x (parcial) |
 | Formulário não salvo preservado | | | x |
-| Callback OIDC em curso enquanto outra aba atualiza | | x (aviso não montado) | x |
+| Callback OIDC em curso enquanto outra aba atualiza; nenhum controle de reload na tela durante a troca do code | | x (aviso e rotas filhas não montados com a sessão em verificação) | x |
 | Falha de atualização (prazo) e ativação tardia | x | x | |
 | Falha de chunk lazy | | | x |
 | Recuperação pela `ErrorPage`, sem reload automático | | x | x |

@@ -1,7 +1,7 @@
 **Tamanho:** M · **Trilha:** Full (reclassificada de S · Fast em 2026-12-07, decisão PWA-D13; ver "Reclassificação")
 **Iniciativa:** nenhuma — correção operacional nascida de um incidente de entrega (2026-11-05), sem iniciativa no G5
 **Gaps:** nenhum
-**Decisões:** PWA-D11 a PWA-D21 (fundador, 2026-12-07)
+**Decisões:** PWA-D11 a PWA-D28 (fundador, 2026-12-07)
 **Evidências:** `menthoros-brain/10-Product/Engineering Workflow/R10-Agentic Delivery Readiness/30-Execution Receipt - Piloto Operacional.md` e a pasta `30-evidencias-piloto-add-pwa-update-notice/`
 
 ## Why
@@ -29,6 +29,10 @@ torna verdadeira também entre abas: **nenhuma aba recarrega sem um clique nela 
 - **Observação do service worker pela API nativa**, no lugar do cliente do plugin
   (`virtual:pwa-register`). O cliente do plugin recarrega toda aba que viu o aviso, não funciona na
   aba de primeira visita e deixa de avisar depois do primeiro deploy (`design.md`, D1–D4).
+- **Regra única de reload (PWA-D24):** uma aba só recarrega quando há, ao mesmo tempo, uma
+  intenção explícita de atualização registrada **nela** (um clique válido) e uma condição
+  verificável de ativação da versão nova. Eventos repetidos ou concorrentes não causam segundo
+  reload.
 - **Só a aba que clicou recarrega**, e só depois que o service worker novo ativou. As outras abas
   não recarregam e voltam a mostrar o aviso; nelas, "Atualizar" recarrega direto.
 - **"Agora não"** dispensa o aviso até a próxima mudança de estado: novo deploy, ativação por outra
@@ -72,15 +76,24 @@ aponta o nível de teste que o verifica (`design.md`, "Distribuição dos cenár
    controller. *(unitário, componente, E2E)*
 3. Em rota pública, no callback OIDC ou com a sessão em verificação, o aviso não é montado; ao
    entrar em rota autenticada, aparece. *(componente)*
+**Regra de reload (PWA-D24), de que os critérios 4 a 10c são casos:** a aba recarrega somente
+quando coexistem (i) uma intenção explícita de atualização registrada localmente — um clique em
+"Atualizar" nesta aba, ainda dentro do prazo — e (ii) uma condição verificável de ativação da versão
+nova — um worker classificado como versão nova em `activated`. Sem as duas, não há reload. Com as
+duas, há exatamente um.
+
 4. "Atualizar" numa aba com versão em espera envia `SKIP_WAITING` uma vez e recarrega **essa** aba
    uma única vez quando o service worker ativa; depois do reload a aba mostra a build nova e a
    sessão continua ativa. *(unitário, E2E)*
 5. Dadas duas abas com o aviso, quando A clica "Atualizar": B não recarrega, mantém o valor digitado
    num campo, continua na build antiga e volta a mostrar o aviso — inclusive se tinha clicado
    "Agora não". *(unitário, E2E)*
-5a. Exceção declarada: uma aba que carrega no mesmo instante em que outra aba ativa a versão nova
-   pode ficar sem aviso até o próximo deploy ou reload (limite conhecido, `design.md`). *(sem teste;
-   limitação aceita em PWA-D19)*
+5a. Exceção declarada: uma aba em que outra aba conclui a ativação da versão nova durante a janela
+   de carregamento e inicialização da aplicação — do início da carga do documento até o app
+   registrar o service worker, sem duração fixa — pode ficar sem aviso até o próximo deploy ou
+   reload (limite conhecido, `design.md`). Nela continuam valendo: nenhum reload involuntário, a
+   recuperação pela tela de erro e a ausência de ciclo de erro e reload. *(sem teste; limitação
+   aceita em PWA-D19, ampliada em PWA-D22)*
 6. Na aba B desse estado, "Atualizar" recarrega direto e B passa à build nova. *(unitário, E2E)*
 7. "Agora não" esconde o aviso sem recarregar. Ele reaparece somente quando: outra versão entra em
    espera; uma versão nova é ativada sem clique válido desta aba (por outra aba, ou depois de
@@ -103,6 +116,11 @@ aponta o nível de teste que o verifica (`design.md`, "Distribuição dos cenár
     esconde o aviso. *(unitário)*
 11. Uma aba no callback OIDC, enquanto outra aba atualiza, conclui o login sem recarregar.
     *(E2E)*
+11a. (PWA-D23) Enquanto o retorno do provedor de identidade é processado e o authorization code é
+    trocado, nenhum controle de reload do mecanismo está na tela: nem o aviso, nem "Recarregar a
+    página". O mecanismo não navega, não recarrega e não altera a URL nesse intervalo. *(componente:
+    `ProtectedRoute` com a sessão em verificação não monta o aviso nem as rotas filhas; E2E: critério
+    11; inspeção das rotas em `design.md`, "Fluxo OIDC")*
 12. Na aba com JS antigo sob o service worker novo, a falha de um chunk lazy leva à `ErrorPage`, que
     oferece "Recarregar a página" e diz que o que já foi salvo continua salvo; o clique carrega a
     build nova e a rota abre. *(componente, E2E)*
@@ -144,8 +162,9 @@ Detalhados em `design.md`. Resumo:
   chunk perde o formulário que estava aberto nela, sem ter clicado em nada. A recuperação devolve o
   app, **não** os dados não salvos. A tela diz que o que foi salvo continua salvo e oferece o
   reload. Persistência de formulários está fora desta change (PWA-D19).
-- **Limitação aceita (PWA-D19):** a aba que carrega durante a ativação da versão nova pode ficar
-  sem aviso até o próximo deploy ou reload.
+- **Limitação aceita (PWA-D19, ampliada em PWA-D22):** a aba em que a ativação da versão nova
+  acontece durante a janela de carregamento e inicialização da aplicação pode ficar sem aviso até o
+  próximo deploy ou reload. A janela não tem duração fixa.
 - O custo de tempo do segundo build no E2E não foi medido; será medido na execução (task 3.1), sem
   limite fixado de antemão.
 - A autenticação de duas abas sob service worker controlando ainda não foi exercitada pelo harness
@@ -157,7 +176,11 @@ Detalhados em `design.md`. Resumo:
   chunk lazy. O aviso reaparece nela na hora e a tela de erro tem recuperação por clique. Não é
   aceito como defeito sem saída (PWA-D14): as duas saídas existem e são testadas.
 - Safari/iOS e PWA instalado não são exercitados no E2E (só Chromium).
-- Rollback: reverter o PR. Sem migração, sem contrato de API, sem estado persistido.
+- Rollback: reverter o PR. Sem migração, sem contrato de API, sem estado persistido. A versão
+  republicada depois do rollback chega aos clientes pelo mesmo mecanismo (PWA-D25): é descoberta
+  como versão nova, anunciada pelo aviso e aplicada por clique. Quem já roda o código desta change
+  recebe o aviso; quem ainda roda código anterior recebe a versão revertida no próximo cold start,
+  como hoje. O rollback não força reload em ninguém.
 
 ## Reclassificação
 
@@ -191,9 +214,11 @@ separado: melhorias visuais do Snackbar (PWA-D16), registradas em `design.md`.
   carrega a build nova após reload (sonda no Chromium).
 - A sessão sobrevive a reload (`tests/e2e/auth/login.spec.ts`).
 
-**Limite conhecido:** uma aba que termina de carregar no instante em que outra aba ativa uma versão
-nova fica sem aviso até o próximo deploy ou reload (`design.md`, "Limite conhecido"). A recuperação
-pela tela de erro vale para ela. Aceito em PWA-D19.
+**Limite conhecido:** uma aba em que outra aba conclui a ativação da versão nova durante a janela de
+carregamento e inicialização da aplicação fica sem aviso até o próximo deploy ou reload (`design.md`,
+"Limite conhecido"). A janela não tem duração fixa: vai do início da carga do documento até o app
+registrar o service worker. A recuperação pela tela de erro vale para ela. Aceito em PWA-D19 e
+ampliado em PWA-D22.
 
 **Premissas não verificadas:**
 - Comportamento em Safari/iOS e no PWA instalado — só na validação pós-deploy.
@@ -218,3 +243,19 @@ pela tela de erro vale para ela. Aceito em PWA-D19.
   volta a ser acessível quando ele fecha, se ainda estiver pendente.
 - **PWA-D21 — ACCEPTED.** Sem telemetria da interação com o aviso e sem instrumentação nesta change.
   A validação é por testes automatizados e smoke manual; nenhuma métrica de adoção é inferida.
+- **PWA-D22 — ACCEPTED_WITH_LIMITATIONS.** O aceite de PWA-D19 vale para toda a janela de
+  carregamento e inicialização da aplicação, sem duração fixa, e não só para o instante da ativação.
+  Condições mantidas: sem reload involuntário, recuperação acessível, sem ciclo de erro e reload,
+  risco residual de perda de dados não salvos registrado.
+- **PWA-D23 — APPROVED.** Critério explícito para o fluxo OIDC (critério 11a). A propriedade já é
+  garantida pela arquitetura existente; a evidência está em `design.md`, "Fluxo OIDC". Nenhum código
+  novo para isso.
+- **PWA-D24 — APPROVED.** Regra normativa única de reload: intenção local explícita mais condição
+  verificável de ativação; sem reload duplicado.
+- **PWA-D25 — APPROVED.** Versão republicada após rollback segue o mesmo mecanismo de descoberta,
+  aviso e atualização voluntária.
+- **PWA-D26 — APPROVED.** A verificação da task 2.1 distingue identidade do service worker,
+  identidade declarada pelo bundle e versão efetivamente executada.
+- **PWA-D27 — APPROVED.** Checagem periódica de 60 minutos, sem jitter.
+- **PWA-D28 — APPROVED.** Reavaliação do Codex sobre `1c8b2c56` cancelada antes de rodar; nova
+  avaliação só sobre a baseline consolidada.
