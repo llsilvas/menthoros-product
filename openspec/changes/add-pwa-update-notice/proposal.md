@@ -88,12 +88,6 @@ duas, há exatamente um.
 5. Dadas duas abas com o aviso, quando A clica "Atualizar": B não recarrega, mantém o valor digitado
    num campo, continua na build antiga e volta a mostrar o aviso — inclusive se tinha clicado
    "Agora não". *(unitário, E2E)*
-5a. Exceção declarada: uma aba em que outra aba conclui a ativação da versão nova durante a janela
-   de carregamento e inicialização da aplicação — do início da carga do documento até o app
-   registrar o service worker, sem duração fixa — pode ficar sem aviso até o próximo deploy ou
-   reload (limite conhecido, `design.md`). Nela continuam valendo: nenhum reload involuntário, a
-   recuperação pela tela de erro e a ausência de ciclo de erro e reload. *(sem teste; limitação
-   aceita em PWA-D19, ampliada em PWA-D22)*
 6. Na aba B desse estado, "Atualizar" recarrega direto e B passa à build nova. *(unitário, E2E)*
 7. "Agora não" esconde o aviso sem recarregar. Ele reaparece somente quando: outra versão entra em
    espera; uma versão nova é ativada sem clique válido desta aba (por outra aba, ou depois de
@@ -166,11 +160,14 @@ Detalhados em `design.md`. Resumo:
   reload. Persistência de formulários está fora desta change (PWA-D19).
 - **Limitação aceita (PWA-D19, ampliada em PWA-D22):** a aba em que a ativação da versão nova
   acontece durante a janela de carregamento e inicialização da aplicação pode ficar sem aviso até o
-  próximo deploy ou reload. A janela não tem duração fixa.
+  próximo deploy ou reload. A janela não tem duração fixa. É risco residual, **não critério de
+  aceite**: não tem teste próprio. As garantias que valem nessa aba são as dos critérios gerais e
+  são testadas — nenhum reload sem clique, recuperação pela tela de erro, nenhum ciclo de erro e
+  reload.
 - O custo de tempo do segundo build no E2E não foi medido; será medido na execução (task 3.1), sem
   limite fixado de antemão.
-- A autenticação de duas abas sob service worker controlando ainda não foi exercitada pelo harness
-  (task 3.3).
+- A autenticação de duas abas sob service worker controlando foi medida em sonda (2026-12-08), não
+  ainda pelo harness definitivo (task 3.3).
 - Se a validação em iPhone (item 8.2) falhar: abrir change de correção. Reverter só se o defeito
   for reload sem clique ou perda de dados; aviso que não aparece no iOS equivale ao comportamento
   de hoje.
@@ -215,6 +212,9 @@ separado: melhorias visuais do Snackbar (PWA-D16), registradas em `design.md`.
 - A aba sem controller recebe `updatefound`/`statechange`, ativa o worker com `SKIP_WAITING` e
   carrega a build nova após reload (sonda no Chromium).
 - A sessão sobrevive a reload (`tests/e2e/auth/login.spec.ts`).
+- Com o service worker controlando, em duas abas do mesmo contexto na origem 5176, o `page.route`
+  intercepta o `/auth` e o `/token` do IdP e as chamadas de `/api`; nenhuma resposta de `/api` veio
+  do service worker. O `context.route` se comporta igual (sonda no Chromium, 2026-12-08).
 
 **Limite conhecido:** uma aba em que outra aba conclui a ativação da versão nova durante a janela de
 carregamento e inicialização da aplicação fica sem aviso até o próximo deploy ou reload (`design.md`,
@@ -224,8 +224,6 @@ ampliado em PWA-D22.
 
 **Premissas não verificadas:**
 - Comportamento em Safari/iOS e no PWA instalado — só na validação pós-deploy.
-- Que o `page.route` do IdP intercepta com o service worker controlando em duas abas ao mesmo
-  tempo; é a primeira verificação do harness (task 3.3), com `context.route` como alternativa.
 - O custo de tempo do segundo build no E2E — medido na task 3.1.
 
 **Decidido pelo fundador em 2026-12-07 (nada em aberto):**

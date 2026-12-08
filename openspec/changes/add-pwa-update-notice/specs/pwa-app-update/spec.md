@@ -8,15 +8,14 @@ outra aba, e somente em rota autenticada. A primeira instalação do service wor
 aviso. O aviso SHALL ser anunciado como status (sem interromper leitor de tela), SHALL NOT tomar o
 foco e SHALL ter as duas ações alcançáveis por teclado.
 
+Limitação aceita, fora do requisito (PWA-D19, PWA-D22): quando outra aba conclui a ativação da
+versão nova enquanto esta ainda carrega e inicializa, antes de registrar o service worker, esta aba
+fica sem aviso até o próximo deploy ou reload. Os demais requisitos valem para ela sem exceção.
+
 #### Scenario: Versão nova em espera numa rota autenticada
 - **WHEN** um service worker novo termina de instalar com outro já ativo e a aba está em rota autenticada
 - **THEN** o aviso aparece com papel de status, sem tomar o foco e sem bloquear a tela
 - **AND** "Agora não" e "Atualizar" recebem foco por teclado
-
-#### Scenario: Ativação alheia durante o carregamento (exceção)
-- **WHEN** outra aba conclui a ativação da versão nova durante a janela de carregamento e inicialização da aplicação nesta aba, do início da carga do documento até o app registrar o service worker
-- **THEN** o app MAY não mostrar o aviso nesta aba até o próximo deploy ou reload
-- **AND** a aba não recarrega sozinha, a recuperação pela tela de erro continua disponível e não há ciclo de erro e reload
 
 #### Scenario: Diálogo modal aberto
 - **WHEN** há um diálogo modal aberto e o aviso está visível

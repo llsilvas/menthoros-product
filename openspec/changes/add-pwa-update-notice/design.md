@@ -304,10 +304,9 @@ lazy que o importam e o manifesto do `sw.js`. É uma atualização real, não um
 
 O mecanismo (servidor próprio na 5176, troca de build em memória, retorno do IdP para a origem
 própria, duas abas no mesmo contexto) foi exercitado na sonda, sem autenticação. A autenticação sob
-service worker controlando foi exercitada no harness da revisão pré-PR (sessão mantida após
-reload), numa aba. As duas coisas juntas, com duas abas, são a primeira verificação do harness
-(task 3.3); se o `page.route` não interceptar com o service worker no controle, usar
-`context.route`.
+service worker controlando, com duas abas, foi medida numa segunda sonda (ver "Evidências"): o
+`page.route` intercepta o IdP e o `/api` com o service worker no controle. A task 3.3 repete essa
+verificação no harness definitivo, como teste de fumaça.
 
 ### Distribuição dos cenários
 
@@ -354,6 +353,15 @@ Sonda no Chromium com duas builds reais, servidor próprio e API nativa (2026-12
 - Reload dessa aba depois de `activated`: build nova, com controller.
 - A aba controlada recebe `controllerchange` e, com o código atual (`e158992`), recarrega sozinha —
   o defeito D1, outra vez.
+
+Segunda sonda, do harness (2026-12-08; `sonda-harness-page-route-sob-sw.*` na mesma pasta): duas
+abas autenticadas como `TECNICO` no mesmo contexto, na origem 5176, cada uma recarregada até o
+service worker controlar.
+
+- Com `page.route`, depois do reload com controller, cada aba refez o login: `/auth` e `/token` do
+  IdP foram interceptados outra vez e as chamadas de `/api` também.
+- Nenhuma resposta de `/api` veio do service worker.
+- Com `context.route` o resultado foi o mesmo.
 
 Não medido: primeira instalação (a regra "sem `active`" vem da especificação de Service Workers e
 fica provada no E2E), Safari/iOS, PWA instalado.
