@@ -123,6 +123,8 @@ Depende das seções 4 e 5.
 
 ## Validação pós-deploy
 
+**Estado:** VALIDATION_PENDING — engenharia concluída: PR front #245 mergeado em `develop` em 2026-12-08 (merge `dc81c26`). Prazo das validações: 2026-12-22.
+
 Responsável: fundador (PWA-D17). Prazo: o primeiro deploy de front subsequente ao merge desta change, no máximo 14 dias corridos após o merge. Sem deploy nesse período, registrar o impedimento e pedir reavaliação do prazo; não fazer deploy em produção só para cumprir o prazo. Os itens ficam pendentes até haver evidência.
 
 - [ ] 8.1 Em `app-develop.menthoros.com` (componente: front, service worker), com duas abas autenticadas abertas desde antes do deploy de uma mudança de front **posterior** a esta, sem recarregá-las (o deploy é descoberto pela checagem de 60 minutos ou ao abrir uma terceira aba na mesma origem): o aviso aparece nas duas; "Atualizar" na primeira carrega o bundle novo com a sessão ativa — o hash é lido **na aba**, no console, antes e depois do clique, com `[...document.scripts].map(s => s.src).filter(s => s.includes('/assets/index-'))`, e os dois valores vão para o registro da validação; a segunda não recarrega sozinha e mostra o aviso; "Atualizar" na segunda carrega o bundle novo
