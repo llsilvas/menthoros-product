@@ -33,15 +33,30 @@ Fonte única: o `registration` devolvido por `navigator.serviceWorker.register()
 
 - `registration.updatefound` → pegar `registration.installing` e ouvir o `statechange` **desse
   worker**. Um listener por worker (um `WeakSet` impede registrar duas vezes).
-- **Versão nova em espera** = um worker chega a `installed` **com `registration.active` presente e
-  diferente dele**. Na primeira instalação não há `active`, então não é versão nova.
-- No registro, conferir também `registration.waiting` e `registration.installing`: a página pode
-  carregar com um worker já em espera ou no meio da instalação.
-- **Versão ativada** = o worker observado chega a `activated`.
-- `redundant` no worker observado = foi substituído por um mais novo (que terá o próprio
-  `installed`) ou descartado. Dentro desse handler `registration.waiting` ainda aponta para o
-  worker velho (medido na sonda), então o handler **não** consulta `registration.waiting`.
-- `controllerchange` **não é usado**: a aba sem controller não o recebe.
+- **Classificação, feita uma vez, quando o worker chega a `installed`:** é **versão nova** se
+  `registration.active` existe e é outro worker; senão é **primeira instalação**. Só um worker
+  classificado como versão nova pode virar `pendente`. Os eventos de um worker de primeira
+  instalação (inclusive `activated`) são ignorados: não mexem no aviso.
+- **Reconciliação no registro** (o que já tinha acontecido antes de o módulo observar):
+  - `registration.waiting` presente com `registration.active` → versão nova em espera;
+  - `registration.installing` presente → observar e classificar quando chegar a `installed`;
+  - **aba controlada cuja versão foi trocada durante a carga:** o módulo guarda
+    `navigator.serviceWorker.controller` de forma síncrona, antes do `register()`. Se, com o registro
+    em mãos, `registration.active` existe e **não é** aquele controller, outra aba ativou uma versão
+    nova nesse intervalo: o `active` vira `pendente`, já como "ativada por outra aba". Isso supõe
+    que, numa carga normal, `registration.active` e `navigator.serviceWorker.controller` são o mesmo
+    objeto (é o que a especificação define; não foi medido na sonda). O E2E prova o lado que
+    importa: aba controlada recarregada sem deploy **não** mostra aviso.
+  - **Limite conhecido:** a aba **sem** controller não tem como distinguir, nesse mesmo intervalo de
+    carga, uma ativação alheia de uma primeira instalação alheia. Nela não há reconciliação; a aba
+    fica sem aviso até o próximo deploy ou reload. As duas condições juntas (primeira visita e outra
+    aba ativando nos milissegundos da carga) são raras, e a recuperação da seção 3 continua valendo.
+- **Versão ativada** = o `pendente` chega a `activated`.
+- `redundant` no `pendente` = foi substituído por um worker mais novo, que terá a própria
+  classificação. Dentro desse handler `registration.waiting` ainda aponta para o worker velho
+  (medido na sonda), então o handler **não** consulta `registration.waiting`; ele só marca que o
+  `pendente` não serve mais (ver "Atualizar" abaixo).
+- `controllerchange` **não é usado** como gatilho: a aba sem controller não o recebe.
 - Checagem periódica: `registration.update()` a cada 60 min (como já está).
 
 ### 2. Ciclo de vida da aba (o que esta aba decide)
@@ -50,38 +65,49 @@ Estado por aba, em memória, no store de módulo que já existe (`useSyncExterna
 
 | Estado | Significado |
 |---|---|
-| `pendente` | o worker mais novo que esta aba conhece como versão nova (ou nenhum) |
+| `pendente` | o worker de versão nova mais recente que esta aba conhece (ou nenhum) |
 | `visivel` | o aviso está à mostra |
 | `aplicando` | o usuário clicou "Atualizar" **nesta aba** e ainda não recarregou |
+| `prazo` | instante absoluto (`performance.now()` do clique + 15 s) até o qual o clique vale |
 | `falhou` | o clique não resultou em ativação dentro do prazo |
+
+Todo reload passa por uma única função `recarregar()`, com a guarda `recarregando`: a segunda
+chamada não faz nada. Ela só é chamada nos pontos marcados **[reload]** abaixo, todos atrás de um
+clique desta aba.
 
 Regras:
 
-- Versão nova em espera → `pendente = worker`, `visivel = true`, `falhou = false`.
+- Worker classificado como versão nova → vira `pendente`, `visivel = true`, `falhou = false`.
+  Se a aba está `aplicando` e dentro do `prazo`, ele recebe `SKIP_WAITING` na hora (a intenção do
+  clique passa para a versão mais nova).
 - "Agora não" → `visivel = false`. Nada mais muda.
-- Worker observado chega a `activated`:
-  - com `aplicando` → `location.reload()`, uma única vez (guarda `recarregando`);
-  - sem `aplicando` → outra aba atualizou. **Não recarrega.** `visivel = true`.
-- "Atualizar" (ignorado se já `aplicando`):
-  - `pendente` em `installed` → `aplicando = true`, `pendente.postMessage({ type: 'SKIP_WAITING' })`,
-    inicia o prazo;
-  - `pendente` em `activating` → `aplicando = true`, inicia o prazo (outra aba já pediu);
-  - `pendente` em `activated` → `location.reload()` direto;
-  - `pendente` em `redundant` → `location.reload()` direto (a versão ativa é a mais nova que existe;
-    se houver outra em espera, o aviso volta depois do reload).
-- Prazo de 15 s sem `activated` → `aplicando = false`, `falhou = true`, aviso visível com o texto de
-  falha. Uma ativação que chegue **depois** do prazo cai na regra "sem `aplicando`": não recarrega.
-- Um worker mais novo que chegue durante `aplicando` vira `pendente`, mas **não** cancela a
-  intenção: o reload acontece quando qualquer worker observado ativar.
-
-O reload só existe em dois lugares do código, ambos atrás de um clique desta aba.
+- `pendente` chega a `activated`:
+  - com `aplicando` **e** `performance.now() <= prazo` → **[reload]**;
+  - caso contrário (sem clique, ou clique vencido) → outra aba atualizou, ou o prazo passou.
+    **Não recarrega.** `aplicando = false`, `falhou = false`, `visivel = true`.
+  A checagem do `prazo` é feita aqui, no handler, e não só no timer: uma aba suspensa pode processar
+  o `activated` antes do callback do timeout, e a ordem dos dois não pode decidir se há reload.
+- "Atualizar" (ignorado se já `aplicando`), conforme o estado do `pendente`:
+  - `installed` → `aplicando = true`, define o `prazo`, `pendente.postMessage({ type: 'SKIP_WAITING' })`;
+  - `activating` → `aplicando = true`, define o `prazo` (outra aba já pediu);
+  - `activated` → **[reload]** direto (a versão nova já é a ativa);
+  - `redundant`, com `registration.installing` ou `registration.waiting` presente → há sucessor:
+    `aplicando = true`, define o `prazo`; se o sucessor já está em espera, vira `pendente` e recebe
+    `SKIP_WAITING`; se ainda instala, recebe quando for classificado (primeira regra). **Não**
+    recarrega direto: a sonda mostra que, nessa janela, quem está ativo ainda é a versão antiga;
+  - `redundant`, sem sucessor (a instalação mais nova falhou) → não há versão a aplicar e a aba
+    segue compatível com a versão ativa: `pendente` é limpo e o aviso some. Sem reload.
+- Timer de 15 s: se ainda `aplicando` → `aplicando = false`, `falhou = true`, aviso visível com o
+  texto de falha. Novo clique recomeça pelo estado atual do `pendente`.
 
 ### 3. Recuperação (independente dos dois acima)
 
 `ErrorPage` (o `errorElement` raiz) ganha o botão **"Recarregar a página"**, que chama
-`window.location.reload()`, para erro de render (`kind` diferente de `not-found`). Não importa nada
-de `src/pwa`, não depende do `ProtectedRoute` nem do Snackbar. O texto passa a sugerir recarregar.
-O botão "Voltar ao inbox" continua. Nada mais muda no tratamento de erros.
+`window.location.reload()`, sempre que **não** for rota inexistente (a condição `!rotaInexistente`
+que o componente já calcula, cobrindo tanto `kind="not-found"` quanto o 404 de rota). Não importa
+nada de `src/pwa`, não depende do `ProtectedRoute` nem do Snackbar. O texto passa a ser: "Encontramos
+um problema ao carregar esta página. Recarregar costuma resolver; o que você já salvou continua
+salvo." O botão "Voltar ao inbox" continua. Nada mais muda no tratamento de erros.
 
 Depois do reload a aba é servida pelo service worker ativo e carrega a versão compatível com ele.
 
@@ -95,7 +121,7 @@ Depois do reload a aba é servida pelo service worker ativo e carrega a versão 
 | Outra aba atualizou | Esta aba não recarrega e não perde nada. O aviso reaparece. "Atualizar" aqui recarrega direto |
 | Novo deploy com a aba aberta | A versão mais nova substitui a pendente e o aviso reaparece, mesmo dispensado |
 | Callback OIDC (`/?code=…`) e rotas públicas | O estado é atualizado, o aviso não é montado, nenhum reload acontece. Ao entrar em rota autenticada o aviso aparece |
-| Formulário em preenchimento | Nenhum reload sem clique nesta aba. O texto do aviso diz que atualizar recarrega a página; o clique é a confirmação |
+| Formulário em preenchimento | Nenhum reload sem clique nesta aba. O texto do aviso pede para salvar antes ("Nova versão disponível. Salve o que estiver fazendo antes de atualizar."); o clique é a confirmação |
 | Falha de atualização | Depois de 15 s sem ativar: "Não foi possível atualizar. Tente de novo.", com os dois botões. Sem reload |
 | Aba incompatível (JS antigo, service worker novo) | O aviso reaparece na hora. Se um chunk lazy falhar antes do clique, a `ErrorPage` oferece "Recarregar a página" |
 
@@ -115,7 +141,7 @@ o risco mudou — a aba passou a ser incompatível.
 | Recarregar todas as abas quando uma atualiza | É o defeito D1 |
 | Recarregar sozinho ao falhar um chunk (`vite:preloadError`) | Reload involuntário, com risco de laço. A recuperação fica num botão |
 | Avisar as outras abas por `BroadcastChannel` | Desnecessário: o `statechange` do worker já chega a toda aba da origem, com ou sem controller (sonda) |
-| Manter os chunks antigos no precache | Exigiria `injectManifest` e limpeza própria. Fora de proporção para três chunks lazy |
+| Manter os chunks antigos no precache | Exigiria `injectManifest` e limpeza própria. Fora de proporção para os três chunks lazy do build atual (`CoachInboxPage`, `PMCChart`, `PmcChartControls`) |
 
 ## Trade-offs aceitos
 
@@ -163,18 +189,23 @@ posição melhor. Se o fundador considerar o caso do modal impeditivo, ele entra
 ### Identidade de build
 
 O app passa a expor a identidade da build em `<html data-build="…">`, lida de
-`import.meta.env.VITE_BUILD_ID` (padrão `local`). Com o valor fixo no padrão, duas builds do mesmo
+`import.meta.env.VITE_BUILD_ID` (padrão `local`), atribuída na primeira linha executável de
+`src/main.tsx`, antes de qualquer desvio de deep link ou render. Em produção, sem a variável
+preenchida no CI, todo deploy mostra `local`: o atributo serve ao E2E; a validação pós-deploy
+identifica a versão pelo hash do `index-*.js`. Com o valor fixo no padrão, duas builds do mesmo
 código continuam idênticas byte a byte — não surge aviso a cada rebuild. O E2E gera a segunda build
 com outro valor; como o valor entra no bundle principal, mudam o hash do `index-*.js`, o dos chunks
 lazy que o importam e o manifesto do `sw.js`. É uma atualização real, não uma troca de bytes do
 `sw.js`.
 
-### Harness do E2E (task 3.x)
+### Harness do E2E (seções 3 e 6 de `tasks.md`)
 
-- **Duas builds reais:** A = `dist` (a que o `webServer` já gera); B = `dist-e2e-b`, gerada no
-  mesmo comando do `webServer` com `vite build --mode e2e-b --outDir dist-e2e-b` e um `.env.e2e-b`
-  versionado contendo só `VITE_BUILD_ID=B`. As variáveis do Keycloak vêm do ambiente do `webServer`
-  e valem para as duas.
+- **Duas builds reais:** A = `dist` (a que o `webServer` já gera), com `VITE_BUILD_ID: 'A'` no
+  `env` do `webServer`; B = `dist-e2e-b`, gerada no mesmo comando com o valor fixado na própria
+  linha: `VITE_BUILD_ID=B npx vite build --outDir dist-e2e-b`. Os dois valores são explícitos, então
+  uma variável herdada do ambiente não consegue igualar A e B. As variáveis do Keycloak vêm do `env`
+  do `webServer` e valem para as duas. (Atribuição na linha de comando é sintaxe POSIX: macOS e o
+  runner Linux do CI. Windows fica fora.)
 - **Mesma origem, isolada dos outros specs:** o spec sobe, em `beforeAll`, um servidor HTTP de
   arquivos estáticos em `http://localhost:5176` que serve a build apontada por uma variável do
   próprio processo. "Deploy" = trocar a variável. Os outros specs usam a porta 5175 e nunca veem o
@@ -186,24 +217,37 @@ lazy que o importam e o manifesto do `sw.js`. É uma atualização real, não um
 - **"Não recarregou":** uma marca em `window` posta antes do evento e um valor digitado num campo,
   ambos conferidos depois.
 
+- **E2E vermelho primeiro, na asserção certa:** o harness e os cenários de primeira visita e de
+  duas abas são escritos **antes** de reimplementar o módulo, com a identidade de build já no app.
+  Contra o código atual eles têm de falhar nas asserções do defeito ("a aba B não navegou",
+  "`data-build` é `B` depois de Atualizar na aba sem controller"), não na preparação.
+- **Cenário de chunk:** a aba B é um treinador (`TECNICO`) parado em `/#/coach/athletes`, rota que
+  não carrega o chunk `CoachInboxPage`. Depois que A atualiza, B navega para a Caixa de entrada; o
+  chunk antigo não existe na build B e o servidor responde 404 em `/assets/`.
+
 O mecanismo (servidor próprio na 5176, troca de build em memória, retorno do IdP para a origem
-própria, duas abas no mesmo contexto) foi exercitado na sonda. A autenticação sob service worker
-controlando foi exercitada no harness da revisão pré-PR (sessão mantida após reload). Fica para a
-task confirmar os dois juntos; se o `page.route` do IdP não interceptar com o service worker no
-controle, usar `context.route`.
+própria, duas abas no mesmo contexto) foi exercitado na sonda, sem autenticação. A autenticação sob
+service worker controlando foi exercitada no harness da revisão pré-PR (sessão mantida após
+reload), numa aba. As duas coisas juntas, com duas abas, são a primeira verificação do harness
+(task 3.3); se o `page.route` não interceptar com o service worker no controle, usar
+`context.route`.
 
 ### Distribuição dos cenários
 
 | Cenário | Unitário (Vitest, workers falsos) | Componente (Vitest + router) | E2E (duas builds) |
 |---|---|---|---|
-| Primeira instalação não gera aviso | x | | x |
+| Primeira instalação, até `activated`, não gera aviso | x | | x |
+| Aba controlada recarregada sem deploy não gera aviso | x | | x |
+| Carga com versão trocada por outra aba (reconciliação) | x | | |
+| `activated` processado depois do prazo, antes e depois do timer | x | | |
+| `pendente` em `redundant`: clique espera o sucessor, não recarrega | x | | |
 | Primeira visita sem controller: aviso, "Atualizar", versão nova | x | | x |
 | Aba previamente controlada | x | | x |
 | Duas abas: A atualiza, B não recarrega e reacende | x | | x |
 | "Atualizar" depois na segunda aba | x | | x |
 | Clique durante `activating` | x | | |
 | Eventos repetidos, um listener por worker, um reload só | x | | |
-| Worker mais novo durante `aplicando` | x | | |
+| Worker mais novo durante `aplicando`: recebe `SKIP_WAITING`; se nada ativar, falha e nova tentativa | x | | |
 | "Agora não" e cada regra de reaparecimento | x | x | x (parcial) |
 | Formulário não salvo preservado | | | x |
 | Callback OIDC em curso enquanto outra aba atualiza | | x (aviso não montado) | x |

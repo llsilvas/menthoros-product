@@ -2,22 +2,28 @@
 
 ### Requirement: Aviso de versão nova
 
-O app SHALL mostrar o aviso "Nova versão disponível. Atualizar recarrega a página.", com as ações
+O app SHALL mostrar o aviso "Nova versão disponível. Salve o que estiver fazendo antes de atualizar.", com as ações
 "Atualizar" e "Agora não", quando houver uma versão nova do service worker em espera ou ativada por
 outra aba, e somente em rota autenticada. A primeira instalação do service worker SHALL NOT gerar
-aviso.
+aviso. O aviso SHALL ser anunciado como status (sem interromper leitor de tela), SHALL NOT tomar o
+foco e SHALL ter as duas ações alcançáveis por teclado.
 
 #### Scenario: Versão nova em espera numa rota autenticada
 - **WHEN** um service worker novo termina de instalar com outro já ativo e a aba está em rota autenticada
-- **THEN** o aviso aparece, sem roubar o foco e sem bloquear a tela
+- **THEN** o aviso aparece com papel de status, sem tomar o foco e sem bloquear a tela
+- **AND** "Atualizar" e "Agora não" recebem foco por teclado
+
+#### Scenario: Aba carregada enquanto outra atualizava
+- **WHEN** uma aba controlada termina de carregar depois que outra aba ativou uma versão nova
+- **THEN** o aviso aparece nela
 
 #### Scenario: Aba de primeira visita
 - **WHEN** a aba foi aberta antes de existir service worker ativo, nunca foi recarregada, e uma versão nova entra em espera
 - **THEN** o aviso aparece nela como em qualquer outra aba
 
 #### Scenario: Primeira instalação
-- **WHEN** o service worker é instalado pela primeira vez
-- **THEN** nenhum aviso aparece
+- **WHEN** o service worker é instalado pela primeira vez e ativa
+- **THEN** nenhum aviso aparece, nem na instalação nem na ativação
 
 #### Scenario: Rota pública, callback OIDC ou sessão em verificação
 - **WHEN** há versão nova e a aba está em rota pública, no retorno do provedor de identidade ou verificando a sessão
@@ -26,9 +32,9 @@ aviso.
 
 ### Requirement: Atualização por aba, somente com clique
 
-O app SHALL recarregar uma aba somente depois de um clique em "Atualizar" **nessa aba**, e somente
-uma vez. O app SHALL NOT recarregar uma aba por causa de ação em outra aba, de evento do service
-worker ou de falha de carregamento.
+O app SHALL recarregar uma aba somente depois de um clique **nessa aba** — em "Atualizar" ou em
+"Recarregar a página" da tela de erro — e somente uma vez por clique. O app SHALL NOT recarregar uma
+aba por causa de ação em outra aba, de evento do service worker ou de falha de carregamento.
 
 #### Scenario: Atualizar com versão em espera
 - **WHEN** o usuário clica "Atualizar" numa aba com versão em espera
@@ -47,6 +53,11 @@ worker ou de falha de carregamento.
 #### Scenario: Clique durante a ativação
 - **WHEN** o usuário clica "Atualizar" enquanto o service worker novo está ativando a pedido de outra aba
 - **THEN** a aba recarrega uma única vez quando a ativação termina
+
+#### Scenario: Versão em espera substituída no momento do clique
+- **WHEN** o usuário clica "Atualizar" logo depois de a versão em espera ser substituída por outra ainda em instalação
+- **THEN** a aba não recarrega na versão antiga
+- **AND** quando a versão mais nova termina de instalar, o app pede a ativação dela e a aba recarrega ao ativar
 
 #### Scenario: Eventos repetidos
 - **WHEN** o mesmo service worker é anunciado mais de uma vez ou emite eventos repetidos
@@ -86,12 +97,13 @@ que chegue depois desse prazo sem novo clique.
 - **AND** a aba não recarrega
 
 #### Scenario: Ativação tardia
-- **WHEN** o service worker ativa depois de a falha ter sido informada
+- **WHEN** o service worker ativa depois de passados os 15 segundos, tenha a falha já sido informada ou não
 - **THEN** a aba não recarrega até um novo clique em "Atualizar"
 
 ### Requirement: Recuperação de aba incompatível
 
-A tela de erro de render SHALL oferecer a ação "Recarregar a página", que recarrega a aba. A ação
+A tela de erro de render SHALL oferecer a ação "Recarregar a página", que recarrega a aba, e SHALL
+dizer que o que já foi salvo continua salvo. A ação
 SHALL funcionar sem depender do aviso de versão nova nem da rota autenticada. A tela de rota
 inexistente SHALL NOT oferecer essa ação.
 
@@ -101,7 +113,7 @@ inexistente SHALL NOT oferecer essa ação.
 - **AND** ao clicar, a aba carrega a versão nova e a tela abre
 
 #### Scenario: Rota inexistente
-- **WHEN** o usuário abre um endereço que não existe
+- **WHEN** o usuário abre um endereço que não existe, seja pela rota coringa ou por erro 404 de rota
 - **THEN** a tela de erro não mostra "Recarregar a página"
 
 ### Requirement: Checagem periódica

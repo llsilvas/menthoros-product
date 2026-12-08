@@ -22,8 +22,8 @@ torna verdadeira também entre abas: **nenhuma aba recarrega sem um clique nela 
 
 ## What Changes
 
-- **Aviso de versão nova** (Snackbar MUI no topo, não modal): "Nova versão disponível. Atualizar
-  recarrega a página.", com **Atualizar** e **Agora não**. Montado no `ProtectedRoute`, depois dos
+- **Aviso de versão nova** (Snackbar MUI no topo, não modal): "Nova versão disponível. Salve o
+  que estiver fazendo antes de atualizar.", com **Atualizar** e **Agora não**. Montado no `ProtectedRoute`, depois dos
   gates de sessão: não existe em rota pública, no callback OIDC, nem enquanto a sessão é verificada.
 - **Observação do service worker pela API nativa**, no lugar do cliente do plugin
   (`virtual:pwa-register`). O cliente do plugin recarrega toda aba que viu o aviso, não funciona na
@@ -38,8 +38,9 @@ torna verdadeira também entre abas: **nenhuma aba recarrega sem um clique nela 
   que ficou com JS antigo e falhou ao carregar um chunk. Não depende do `ProtectedRoute` nem do
   aviso.
 - **Checagem periódica** (`registration.update()` a cada 60 min) para abas abertas o dia todo.
-- **Identidade de build** em `<html data-build>` (`VITE_BUILD_ID`, padrão `local`), para o E2E e a
-  validação pós-deploy provarem qual versão cada aba carregou.
+- **Identidade de build** em `<html data-build>` (`VITE_BUILD_ID`, padrão `local`), para o E2E
+  provar qual versão cada aba carregou. Em produção o valor fica `local`; a validação pós-deploy
+  usa o hash do `index-*.js`.
 - **E2E de atualização real** com duas builds distinguíveis na mesma origem.
 - Vale para treinador e atleta (mesmo app, mesmo service worker).
 
@@ -62,10 +63,11 @@ registra em `PROD`); preencher `VITE_BUILD_ID` no CI/Railway; remover a dependê
 Os requisitos e cenários normativos estão em `specs/pwa-app-update/spec.md`. Cada critério abaixo
 aponta o nível de teste que o verifica (`design.md`, "Distribuição dos cenários").
 
-1. Primeira instalação do service worker não mostra aviso. *(unitário, E2E)*
+1. Primeira instalação do service worker não mostra aviso em nenhum momento, da instalação à
+   ativação. *(unitário, E2E)*
 2. Dada uma versão nova em espera e a aba em rota autenticada, o aviso aparece com o texto
-   "Nova versão disponível. Atualizar recarrega a página." — também na aba que nunca teve
-   controller. *(unitário, componente, E2E)*
+   "Nova versão disponível. Salve o que estiver fazendo antes de atualizar." — também na aba que
+   nunca teve controller. *(unitário, componente, E2E)*
 3. Em rota pública, no callback OIDC ou com a sessão em verificação, o aviso não é montado; ao
    entrar em rota autenticada, aparece. *(componente)*
 4. "Atualizar" numa aba com versão em espera envia `SKIP_WAITING` uma vez e recarrega **essa** aba
@@ -83,13 +85,20 @@ aponta o nível de teste que o verifica (`design.md`, "Distribuição dos cenár
 9. Eventos repetidos do mesmo worker não registram listener duplicado nem causam segundo reload.
    *(unitário)*
 10. Se o service worker não ativar em 15 s após o clique, o aviso mostra "Não foi possível
-    atualizar. Tente de novo." com os dois botões; uma ativação posterior não recarrega a aba sem
-    novo clique. *(unitário, componente)*
+    atualizar. Tente de novo." com os dois botões; uma ativação que chegue depois dos 15 s não
+    recarrega a aba sem novo clique, qualquer que seja a ordem entre ela e o timer. *(unitário,
+    componente)*
+10a. Clique em "Atualizar" quando a versão em espera acabou de ser substituída por outra ainda em
+    instalação não recarrega a aba na versão antiga: espera a sucessora e a ativa. *(unitário)*
+10b. Uma aba controlada que termina de carregar depois que outra aba ativou uma versão nova mostra
+    o aviso. *(unitário)*
 11. Uma aba no callback OIDC, enquanto outra aba atualiza, conclui o login sem recarregar.
     *(E2E)*
 12. Na aba com JS antigo sob o service worker novo, a falha de um chunk lazy leva à `ErrorPage`, que
-    oferece "Recarregar a página"; o clique carrega a build nova e a rota abre. *(componente, E2E)*
-13. A `ErrorPage` de rota inexistente (404) não mostra "Recarregar a página". *(componente)*
+    oferece "Recarregar a página" e diz que o que já foi salvo continua salvo; o clique carrega a
+    build nova e a rota abre. *(componente, E2E)*
+13. A `ErrorPage` de rota inexistente — por `kind="not-found"` ou por erro 404 de rota — não mostra
+    "Recarregar a página". *(componente)*
 14. Com o service worker registrado, `registration.update()` é chamado a cada 60 min; sem
     `registration`, nenhum intervalo é criado. *(unitário)*
 15. No build de dev (`PROD === false`) nenhum service worker é registrado e o aviso nunca aparece.
@@ -103,7 +112,11 @@ aponta o nível de teste que o verifica (`design.md`, "Distribuição dos cenár
 Tempo entre o merge de um PR de front em `develop` e o treinador ver a mudança: hoje depende de ele
 fechar todas as abas (horas a dias); alvo, no máximo um clique depois da próxima checagem (até
 60 min). Verificação: no primeiro deploy de front posterior a esta change, a aba aberta mostra o
-aviso sem fechar o app (item 4.1 de `tasks.md`).
+aviso sem fechar o app (item 8.1 de `tasks.md`).
+
+O sinal é esse smoke manual, uma vez. Quantos treinadores clicam "Atualizar" e quantos clicam
+"Agora não" **não** é medido: o front não tem telemetria de uso e criá-la está fora desta change.
+É uma limitação aceita, não uma medição pendente.
 
 Contra-métrica: zero reload sem clique na própria aba (critérios 5, 10 e 11).
 
@@ -111,8 +124,13 @@ Contra-métrica: zero reload sem clique na própria aba (critérios 5, 10 e 11).
 
 Detalhados em `design.md`. Resumo:
 
-- "Atualizar" descarta formulário não salvo **da aba que clicou**. O texto do aviso diz isso e o
-  clique é a confirmação; "Agora não" adia.
+- "Atualizar" descarta formulário não salvo **da aba que clicou**. O texto do aviso pede para
+  salvar antes e o clique é a confirmação; "Agora não" adia.
+- Uma aba incompatível que caia na tela de erro perde o formulário que estava aberto nela, sem ter
+  clicado em nada. A tela diz que o que foi salvo continua salvo e oferece o reload.
+- Se a validação em iPhone (item 8.2) falhar: abrir change de correção. Reverter só se o defeito
+  for reload sem clique ou perda de dados; aviso que não aparece no iOS equivale ao comportamento
+  de hoje.
 - Uma aba que não recarregou fica com JS antigo sob o service worker novo e pode falhar ao abrir um
   chunk lazy. O aviso reaparece nela na hora e a tela de erro tem recuperação por clique. Não é
   aceito como defeito sem saída (PWA-D14): as duas saídas existem e são testadas.
@@ -139,8 +157,8 @@ separado: melhorias visuais do Snackbar (PWA-D16), registradas em `design.md`.
   R10 e em R10-ENG-017. Não é reclassificado como READY.
 - Revisão pré-PR: Codex reprovou spec e diff; reload sem clique entre abas reproduzido.
 - DoR 2 (spec `f96bca0f`): NOT READY nos dois revisores; quatro Major do Codex.
-- As tasks 1.1–1.6 e os commits `9f2aeb0` e `e158992` do front ficam como estão; a seção 2 de
-  `tasks.md` constrói sobre eles.
+- As tasks 1.1–1.6 e os commits `9f2aeb0` e `e158992` do front ficam como estão; as seções 2 a 7 de
+  `tasks.md` constroem sobre eles.
 
 **Premissas verificadas** (`design.md`, "Evidências"):
 - O callback OIDC cai na raiz (`/?code=…`), rota pública; por isso o aviso mora no `ProtectedRoute`.
@@ -151,14 +169,22 @@ separado: melhorias visuais do Snackbar (PWA-D16), registradas em `design.md`.
   carrega a build nova após reload (sonda no Chromium).
 - A sessão sobrevive a reload (`tests/e2e/auth/login.spec.ts`).
 
+**Limite conhecido:** a aba sem controller que termina de carregar no instante em que outra aba
+ativa uma versão nova fica sem aviso até o próximo deploy ou reload (`design.md`, "Reconciliação").
+
 **Premissas não verificadas:**
 - Comportamento em Safari/iOS e no PWA instalado — só na validação pós-deploy.
 - Que o `page.route` do IdP intercepta com o service worker controlando em duas abas ao mesmo
-  tempo; alternativa prevista (`context.route`) na task 3.3.
+  tempo; é a primeira verificação do harness (task 3.3), com `context.route` como alternativa.
 - O custo de tempo do segundo build no E2E — medido na task 3.1.
+- Que `registration.active` e `navigator.serviceWorker.controller` são o mesmo objeto numa carga
+  normal (base da reconciliação); o E2E cobre o efeito: recarregar sem deploy não mostra aviso.
 
 **Em aberto para o fundador:**
 - Com um diálogo modal aberto, o aviso fica inalcançável por teclado até o diálogo fechar. Está
   registrado como melhoria não impeditiva (PWA-D16); se for impeditivo, entra nesta change.
-- Responsável e prazo da validação pós-deploy (proposto em `tasks.md`: fundador, no primeiro deploy
-  de front em `develop` depois do merge).
+- Responsável e prazo da validação pós-deploy. Proposto em `tasks.md`: fundador; no primeiro
+  deploy de front em `develop` depois do merge, com teto de 14 dias após o merge. Precisa de
+  confirmação do fundador antes da implementação.
+- O texto do aviso mudou por recomendação do revisor de produto (de "Atualizar recarrega a página"
+  para "Salve o que estiver fazendo antes de atualizar"). Confirmar.
