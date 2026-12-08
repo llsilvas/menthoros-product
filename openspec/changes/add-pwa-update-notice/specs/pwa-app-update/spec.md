@@ -2,8 +2,8 @@
 
 ### Requirement: Aviso de versão nova
 
-O app SHALL mostrar o aviso "Nova versão disponível. Salve o que estiver fazendo antes de atualizar.", com as ações
-"Atualizar" e "Agora não", quando houver uma versão nova do service worker em espera ou ativada por
+O app SHALL mostrar um aviso com o título "Nova versão disponível", a mensagem "Salve o que estiver
+fazendo. A atualização recarregará esta página." e as ações "Agora não" e "Atualizar", nesta ordem, quando houver uma versão nova do service worker em espera ou ativada por
 outra aba, e somente em rota autenticada. A primeira instalação do service worker SHALL NOT gerar
 aviso. O aviso SHALL ser anunciado como status (sem interromper leitor de tela), SHALL NOT tomar o
 foco e SHALL ter as duas ações alcançáveis por teclado.
@@ -11,12 +11,17 @@ foco e SHALL ter as duas ações alcançáveis por teclado.
 #### Scenario: Versão nova em espera numa rota autenticada
 - **WHEN** um service worker novo termina de instalar com outro já ativo e a aba está em rota autenticada
 - **THEN** o aviso aparece com papel de status, sem tomar o foco e sem bloquear a tela
-- **AND** "Atualizar" e "Agora não" recebem foco por teclado
+- **AND** "Agora não" e "Atualizar" recebem foco por teclado
 
 #### Scenario: Aba carregada enquanto outra atualizava (exceção)
 - **WHEN** uma aba termina de carregar no mesmo instante em que outra aba ativa a versão nova
 - **THEN** o app MAY não mostrar o aviso nela até o próximo deploy ou reload
 - **AND** a recuperação pela tela de erro continua disponível
+
+#### Scenario: Diálogo modal aberto
+- **WHEN** há um diálogo modal aberto e o aviso está visível
+- **THEN** o foco continua preso ao diálogo e o aviso não é alcançável por teclado
+- **AND** fechado o diálogo com o aviso ainda pendente, as duas ações voltam a receber foco
 
 #### Scenario: Aba de primeira visita
 - **WHEN** a aba foi aberta antes de existir service worker ativo, nunca foi recarregada, e uma versão nova entra em espera
@@ -105,7 +110,7 @@ que chegue depois desse prazo sem novo clique.
 
 #### Scenario: Ativação não acontece
 - **WHEN** passam 15 segundos do clique sem o service worker ativar
-- **THEN** o aviso mostra "Não foi possível atualizar. Tente de novo." com "Atualizar" e "Agora não"
+- **THEN** o aviso mostra "Não foi possível atualizar. Tente de novo." com "Agora não" e "Atualizar"
 - **AND** a aba não recarrega
 
 #### Scenario: Ativação tardia
@@ -116,13 +121,18 @@ que chegue depois desse prazo sem novo clique.
 
 A tela de erro de render SHALL oferecer a ação "Recarregar a página", que recarrega a aba, e SHALL
 dizer que o que já foi salvo continua salvo. A ação
-SHALL funcionar sem depender do aviso de versão nova nem da rota autenticada. A tela de rota
-inexistente SHALL NOT oferecer essa ação.
+SHALL funcionar sem depender do aviso de versão nova nem da rota autenticada. A tela de erro SHALL
+NOT recarregar a aba sem clique. A recuperação restabelece o app e SHALL NOT ser apresentada como
+recuperação de dados não salvos. A tela de rota inexistente SHALL NOT oferecer essa ação.
 
 #### Scenario: Chunk antigo indisponível
 - **WHEN** uma aba com a versão antiga, sob o service worker novo, tenta abrir uma tela cujo código não está mais disponível
 - **THEN** a tela de erro aparece com "Recarregar a página"
 - **AND** ao clicar, a aba carrega a versão nova e a tela abre
+
+#### Scenario: Falha que se repete
+- **WHEN** o usuário clica "Recarregar a página" e a falha acontece de novo
+- **THEN** a tela de erro reaparece e nenhum reload acontece sem novo clique
 
 #### Scenario: Rota inexistente
 - **WHEN** o usuário abre um endereço que não existe, seja pela rota coringa ou por erro 404 de rota

@@ -1,7 +1,7 @@
 **Tamanho:** M · **Trilha:** Full (reclassificada de S · Fast em 2026-12-07, decisão PWA-D13; ver "Reclassificação")
 **Iniciativa:** nenhuma — correção operacional nascida de um incidente de entrega (2026-11-05), sem iniciativa no G5
 **Gaps:** nenhum
-**Decisões:** PWA-D11, PWA-D12, PWA-D13, PWA-D14, PWA-D15, PWA-D16 (fundador, 2026-12-07)
+**Decisões:** PWA-D11 a PWA-D21 (fundador, 2026-12-07)
 **Evidências:** `menthoros-brain/10-Product/Engineering Workflow/R10-Agentic Delivery Readiness/30-Execution Receipt - Piloto Operacional.md` e a pasta `30-evidencias-piloto-add-pwa-update-notice/`
 
 ## Why
@@ -22,8 +22,9 @@ torna verdadeira também entre abas: **nenhuma aba recarrega sem um clique nela 
 
 ## What Changes
 
-- **Aviso de versão nova** (Snackbar MUI no topo, não modal): "Nova versão disponível. Salve o
-  que estiver fazendo antes de atualizar.", com **Atualizar** e **Agora não**. Montado no `ProtectedRoute`, depois dos
+- **Aviso de versão nova** (Snackbar MUI no topo, não modal), com o texto de PWA-D18: título
+  "Nova versão disponível", mensagem "Salve o que estiver fazendo. A atualização recarregará esta
+  página.", ações **Agora não** e **Atualizar**, nesta ordem. Montado no `ProtectedRoute`, depois dos
   gates de sessão: não existe em rota pública, no callback OIDC, nem enquanto a sessão é verificada.
 - **Observação do service worker pela API nativa**, no lugar do cliente do plugin
   (`virtual:pwa-register`). O cliente do plugin recarrega toda aba que viu o aviso, não funciona na
@@ -65,9 +66,10 @@ aponta o nível de teste que o verifica (`design.md`, "Distribuição dos cenár
 
 1. Primeira instalação do service worker não mostra aviso em nenhum momento, da instalação à
    ativação. *(unitário, E2E)*
-2. Dada uma versão nova em espera e a aba em rota autenticada, o aviso aparece com o texto
-   "Nova versão disponível. Salve o que estiver fazendo antes de atualizar." — também na aba que
-   nunca teve controller. *(unitário, componente, E2E)*
+2. Dada uma versão nova em espera e a aba em rota autenticada, o aviso aparece com o título
+   "Nova versão disponível", a mensagem "Salve o que estiver fazendo. A atualização recarregará
+   esta página." e as ações "Agora não" e "Atualizar", nesta ordem — também na aba que nunca teve
+   controller. *(unitário, componente, E2E)*
 3. Em rota pública, no callback OIDC ou com a sessão em verificação, o aviso não é montado; ao
    entrar em rota autenticada, aparece. *(componente)*
 4. "Atualizar" numa aba com versão em espera envia `SKIP_WAITING` uma vez e recarrega **essa** aba
@@ -78,7 +80,7 @@ aponta o nível de teste que o verifica (`design.md`, "Distribuição dos cenár
    "Agora não". *(unitário, E2E)*
 5a. Exceção declarada: uma aba que carrega no mesmo instante em que outra aba ativa a versão nova
    pode ficar sem aviso até o próximo deploy ou reload (limite conhecido, `design.md`). *(sem teste;
-   limitação aceita)*
+   limitação aceita em PWA-D19)*
 6. Na aba B desse estado, "Atualizar" recarrega direto e B passa à build nova. *(unitário, E2E)*
 7. "Agora não" esconde o aviso sem recarregar. Ele reaparece somente quando: outra versão entra em
    espera; uma versão nova é ativada sem clique válido desta aba (por outra aba, ou depois de
@@ -112,6 +114,11 @@ aponta o nível de teste que o verifica (`design.md`, "Distribuição dos cenár
     *(inspeção: a guarda `import.meta.env.PROD` de `src/main.tsx` não muda nesta change)*
 16. O aviso tem `role="status"`, não rouba o foco e seus dois botões são alcançáveis por teclado.
     *(componente)*
+16a. Com um diálogo modal aberto, o aviso não rompe o focus trap do diálogo (o foco não sai dele
+    por Tab); fechado o diálogo com o aviso ainda pendente, os dois botões voltam a receber foco.
+    *(componente)*
+16b. O clique em "Recarregar a página" recarrega uma vez; a tela de erro nunca recarrega sozinha,
+    então uma falha que se repita depois do reload volta à mesma tela, sem ciclo. *(componente)*
 17. O E2E existente `tests/e2e/pwa/service-worker.spec.ts` e a suíte de auth seguem verdes.
 
 ## Métrica de sucesso
@@ -121,9 +128,9 @@ fechar todas as abas (horas a dias); alvo, no máximo um clique depois da próxi
 60 min). Verificação: no primeiro deploy de front posterior a esta change, a aba aberta mostra o
 aviso sem fechar o app (item 8.1, na seção "Validação pós-deploy" de `tasks.md`).
 
-O sinal é esse smoke manual, uma vez. Quantos treinadores clicam "Atualizar" e quantos clicam
-"Agora não" **não** é medido: o front não tem telemetria de uso e criá-la está fora desta change.
-É uma limitação aceita, não uma medição pendente.
+O sinal é esse smoke manual, uma vez, mais os testes automatizados. Quantos treinadores clicam
+"Atualizar" e quantos clicam "Agora não" **não** é medido, e nenhuma métrica de adoção é inferida:
+não há telemetria dessa interação e esta change não adiciona instrumentação (PWA-D21).
 
 Contra-métrica: zero reload sem clique na própria aba (critérios 5, 10 e 11).
 
@@ -133,8 +140,16 @@ Detalhados em `design.md`. Resumo:
 
 - "Atualizar" descarta formulário não salvo **da aba que clicou**. O texto do aviso pede para
   salvar antes e o clique é a confirmação; "Agora não" adia.
-- Uma aba incompatível que caia na tela de erro perde o formulário que estava aberto nela, sem ter
-  clicado em nada. A tela diz que o que foi salvo continua salvo e oferece o reload.
+- **Risco residual, não eliminado:** uma aba incompatível que caia na tela de erro por falha de
+  chunk perde o formulário que estava aberto nela, sem ter clicado em nada. A recuperação devolve o
+  app, **não** os dados não salvos. A tela diz que o que foi salvo continua salvo e oferece o
+  reload. Persistência de formulários está fora desta change (PWA-D19).
+- **Limitação aceita (PWA-D19):** a aba que carrega durante a ativação da versão nova pode ficar
+  sem aviso até o próximo deploy ou reload.
+- O custo de tempo do segundo build no E2E não foi medido; será medido na execução (task 3.1), sem
+  limite fixado de antemão.
+- A autenticação de duas abas sob service worker controlando ainda não foi exercitada pelo harness
+  (task 3.3).
 - Se a validação em iPhone (item 8.2) falhar: abrir change de correção. Reverter só se o defeito
   for reload sem clique ou perda de dados; aviso que não aparece no iOS equivale ao comportamento
   de hoje.
@@ -178,7 +193,7 @@ separado: melhorias visuais do Snackbar (PWA-D16), registradas em `design.md`.
 
 **Limite conhecido:** uma aba que termina de carregar no instante em que outra aba ativa uma versão
 nova fica sem aviso até o próximo deploy ou reload (`design.md`, "Limite conhecido"). A recuperação
-pela tela de erro vale para ela. Fica para o fundador aceitar ou recusar.
+pela tela de erro vale para ela. Aceito em PWA-D19.
 
 **Premissas não verificadas:**
 - Comportamento em Safari/iOS e no PWA instalado — só na validação pós-deploy.
@@ -186,11 +201,20 @@ pela tela de erro vale para ela. Fica para o fundador aceitar ou recusar.
   tempo; é a primeira verificação do harness (task 3.3), com `context.route` como alternativa.
 - O custo de tempo do segundo build no E2E — medido na task 3.1.
 
-**Em aberto para o fundador:**
-- Com um diálogo modal aberto, o aviso fica inalcançável por teclado até o diálogo fechar. Está
-  registrado como melhoria não impeditiva (PWA-D16); se for impeditivo, entra nesta change.
-- Responsável e prazo da validação pós-deploy. Proposto em `tasks.md`: fundador; no primeiro
-  deploy de front em `develop` depois do merge, com teto de 14 dias após o merge. Precisa de
-  confirmação do fundador antes da implementação.
-- O texto do aviso mudou por recomendação do revisor de produto (de "Atualizar recarrega a página"
-  para "Salve o que estiver fazendo antes de atualizar"). Confirmar.
+**Decidido pelo fundador em 2026-12-07 (nada em aberto):**
+- **PWA-D17 — APPROVED.** Validação pós-deploy: responsável, o fundador; no primeiro deploy de front
+  subsequente, com prazo máximo de 14 dias corridos após o merge. Sem deploy nesse período,
+  registrar o impedimento e pedir reavaliação do prazo. Não fazer deploy em produção só para cumprir
+  o prazo. A task fica pendente até haver evidência.
+- **PWA-D18 — APPROVED_WITH_ADJUSTMENT.** Texto do aviso: título "Nova versão disponível"; mensagem
+  "Salve o que estiver fazendo. A atualização recarregará esta página."; ações, nesta ordem,
+  "Agora não" e "Atualizar".
+- **PWA-D19 — ACCEPTED_WITH_LIMITATIONS.** Aceita a limitação da janela de carga, sob as condições:
+  sem reload involuntário; preservar a aba funcionando sempre que possível; recuperação disponível
+  em caso de incompatibilidade; sem ciclo de erro e reload. Sem infraestrutura de persistência de
+  formulários nesta change.
+- **PWA-D20 — APPROVED.** O gerenciamento de foco de um diálogo modal tem precedência sobre o aviso.
+  O focus trap não é rompido; o aviso não é alcançável por teclado enquanto o modal está aberto e
+  volta a ser acessível quando ele fecha, se ainda estiver pendente.
+- **PWA-D21 — ACCEPTED.** Sem telemetria da interação com o aviso e sem instrumentação nesta change.
+  A validação é por testes automatizados e smoke manual; nenhuma métrica de adoção é inferida.

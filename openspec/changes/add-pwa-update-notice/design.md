@@ -112,6 +112,13 @@ nada de `src/pwa`, não depende do `ProtectedRoute` nem do Snackbar. O texto pas
 um problema ao carregar esta página. Recarregar costuma resolver; o que você já salvou continua
 salvo." O botão "Voltar ao inbox" continua. Nada mais muda no tratamento de erros.
 
+**Sem ciclo de erro e reload (PWA-D19).** A tela de erro nunca recarrega sozinha: cada reload exige
+um clique. Se a falha se repetir depois do reload, a pessoa volta à mesma tela e decide de novo.
+
+**O que a recuperação não faz.** Ela devolve o app numa versão compatível; **não** recupera dados
+não salvos da aba que caiu na tela de erro. Esse risco residual permanece e não é declarado
+eliminado. Persistência de formulários não faz parte desta change.
+
 Depois do reload a aba é servida pelo service worker ativo e carrega a versão compatível com ele.
 
 ## Política funcional
@@ -125,7 +132,7 @@ Depois do reload a aba é servida pelo service worker ativo e carrega a versão 
 | Outra aba atualizou | Esta aba não recarrega e não perde nada. O aviso reaparece. "Atualizar" aqui recarrega direto |
 | Novo deploy com a aba aberta | A versão mais nova substitui a pendente e o aviso reaparece, mesmo dispensado |
 | Callback OIDC (`/?code=…`) e rotas públicas | O estado é atualizado, o aviso não é montado, nenhum reload acontece. Ao entrar em rota autenticada o aviso aparece |
-| Formulário em preenchimento | Nenhum reload sem clique nesta aba. O texto do aviso pede para salvar antes ("Nova versão disponível. Salve o que estiver fazendo antes de atualizar."); o clique é a confirmação |
+| Formulário em preenchimento | Nenhum reload sem clique nesta aba. O aviso diz "Salve o que estiver fazendo. A atualização recarregará esta página."; o clique é a confirmação |
 | Falha de atualização | Depois de 15 s sem ativar: "Não foi possível atualizar. Tente de novo.", com os dois botões. Sem reload |
 | Aba incompatível (JS antigo, service worker novo) | O aviso reaparece na hora. Se um chunk lazy falhar antes do clique, a `ErrorPage` oferece "Recarregar a página" |
 
@@ -165,6 +172,10 @@ o risco mudou — a aba passou a ser incompatível.
 | Risco | Tratamento |
 |---|---|
 | A semântica nativa diferir em Safari/iOS e no PWA instalado | Só Chromium é exercitado. Fica na validação pós-deploy, com iPhone |
+| Perda de formulário após falha de chunk na aba incompatível | **Residual, não eliminado.** A recuperação devolve o app, não os dados não salvos |
+| Aba que carrega durante a ativação fica sem aviso | Limitação aceita (PWA-D19); recuperação pela tela de erro |
+| Custo de tempo do segundo build no E2E | Não medido; medir na task 3.1, sem limite prévio |
+| Autenticação de duas abas sob service worker controlando | Não exercitada; é a primeira verificação do harness (task 3.3) |
 | `postMessage` de `SKIP_WAITING` não ativar (worker travado) | Prazo de 15 s e estado `falhou`, sem reload |
 | O `reload()` após `activated` voltar a servir a versão antiga | Medido na sonda: após `activated`, o reload da aba sem controller carregou a build nova e passou a ser controlada |
 | O Snackbar no topo cobrir algo essencial (PWA-D16) | Ver "Snackbar no topo" |
@@ -180,13 +191,20 @@ Mantido no topo, centralizado, nos dois shells. Condições e como são atendida
   modal. O que ele cobre (busca e filtro do coach, título e botão de menu em 360 px, o banner
   "Semana de calibração" do atleta) volta a ficar acessível ao dispensar.
 - **Acessibilidade:** `role="status"` com `aria-live="polite"` em vez de `alert` (não interrompe o
-  leitor de tela), foco não é roubado, os dois botões são alcançáveis por teclado.
+  leitor de tela), foco não é roubado, os dois botões são alcançáveis por teclado quando não há
+  modal aberto.
+- **Texto (PWA-D18):** título "Nova versão disponível"; mensagem "Salve o que estiver fazendo. A
+  atualização recarregará esta página."; ações "Agora não" e "Atualizar", nesta ordem.
 - **Perda de dados:** coberta pela política de reload.
 
-Registrado **fora** desta change, como melhoria visual não impeditiva: com um diálogo modal aberto,
-o aviso fica atrás do foco do modal (inalcançável por teclado e oculto ao leitor de tela) até o
-diálogo fechar; em 360 px ele quebra em duas linhas; no atleta o slot `AthleteShellBanner` seria uma
-posição melhor. Se o fundador considerar o caso do modal impeditivo, ele entra aqui antes do DoR.
+**Diálogo modal (PWA-D20).** O gerenciamento de foco do diálogo tem precedência. O aviso não
+rompe o focus trap: enquanto um modal está aberto ele não é alcançável por teclado e fica oculto ao
+leitor de tela, como o resto da página atrás do modal. Fechado o modal, se o aviso continuar
+pendente, volta a ser acessível. Nada é feito para "furar" o modal (sem portal acima dele, sem
+`disableEnforceFocus`).
+
+Registrado **fora** desta change, como melhoria visual não impeditiva: em 360 px o aviso quebra em
+mais de uma linha; no atleta o slot `AthleteShellBanner` seria uma posição melhor.
 
 ## Estratégia de testes
 
@@ -257,7 +275,8 @@ reload), numa aba. As duas coisas juntas, com duas abas, são a primeira verific
 | Callback OIDC em curso enquanto outra aba atualiza | | x (aviso não montado) | x |
 | Falha de atualização (prazo) e ativação tardia | x | x | |
 | Falha de chunk lazy | | | x |
-| Recuperação pela `ErrorPage` | | x | x |
+| Recuperação pela `ErrorPage`, sem reload automático | | x | x |
+| Diálogo modal: focus trap preservado; aviso acessível de novo ao fechar | | x | |
 | Checagem a cada 60 min | x | | |
 
 Clique durante a ativação e eventos repetidos ficam só no unitário: no navegador não há como

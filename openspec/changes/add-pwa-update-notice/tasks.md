@@ -60,7 +60,7 @@ Mecanismo em `design.md`, "Harness do E2E". Vem antes da seção 4 para o E2E na
   - verify: `npx vitest run src/pwa/atualizacao.test.ts` vermelho antes da 4.2
 - [ ] 4.2 Reimplementar `src/pwa/atualizacao.ts` conforme `design.md` ("Ciclo de vida do service worker" e "Ciclo de vida da aba"): registro nativo, classificação em `installed`, reconciliação no registro, estado `pendente`/`visivel`/`aplicando`/`prazo`/`falhou`, função única `recarregar()` com guarda. Remover o import de `virtual:pwa-register`. `src/main.tsx` continua chamando `registrarServiceWorker()` só em `PROD`
   - verify: testes da 4.1 verdes; `rg "virtual:pwa-register" src` sem resultado
-- [ ] 4.3 Teste primeiro (`src/pwa/AvisoNovaVersao.test.tsx`): texto "Nova versão disponível. Salve o que estiver fazendo antes de atualizar."; `role="status"`; durante `aplicando` os botões ficam desabilitados; em falha mostra "Não foi possível atualizar. Tente de novo." com os dois botões; continua não montado no login, na rota do callback OIDC (raiz com `?code=`) e com a sessão em verificação; dispensado, reaparece quando o store volta a marcar visível; os dois botões recebem foco por Tab e o aviso não toma o foco ao aparecer
+- [ ] 4.3 Teste primeiro (`src/pwa/AvisoNovaVersao.test.tsx`): título "Nova versão disponível", mensagem "Salve o que estiver fazendo. A atualização recarregará esta página." e ações na ordem "Agora não", "Atualizar"; `role="status"`; durante `aplicando` os botões ficam desabilitados; em falha mostra "Não foi possível atualizar. Tente de novo." com os dois botões; continua não montado no login, na rota do callback OIDC (raiz com `?code=`) e com a sessão em verificação; dispensado, reaparece quando o store volta a marcar visível; os dois botões recebem foco por Tab e o aviso não toma o foco ao aparecer; com um `Dialog` do MUI aberto na mesma árvore, Tab não leva o foco para fora do diálogo, e fechado o diálogo os dois botões voltam a receber foco
   - verify: vermelho antes da 4.4
 - [ ] 4.4 Ajustar `AvisoNovaVersao` aos estados e textos novos
   - verify: testes da 4.3 verdes; testes existentes do `ProtectedRoute` verdes
@@ -71,7 +71,7 @@ Mecanismo em `design.md`, "Harness do E2E". Vem antes da seção 4 para o E2E na
 
 Independente da seção 4.
 
-- [ ] 5.1 Teste primeiro (`ErrorPage.test.tsx`): em erro de render aparecem "Recarregar a página" e o texto "o que você já salvou continua salvo", e o clique chama `window.location.reload` uma vez; o botão não aparece com `kind="not-found"` nem com erro 404 de rota (`isRouteErrorResponse`); "Voltar ao inbox" continua em todos os casos; o arquivo não importa nada de `src/pwa`
+- [ ] 5.1 Teste primeiro (`ErrorPage.test.tsx`): em erro de render aparecem "Recarregar a página" e o texto "o que você já salvou continua salvo", e o clique chama `window.location.reload` uma vez; o botão não aparece com `kind="not-found"` nem com erro 404 de rota (`isRouteErrorResponse`); "Voltar ao inbox" continua em todos os casos; nenhum `reload` é chamado sem clique (render e re-render não recarregam); o arquivo não importa nada de `src/pwa`
   - verify: vermelho antes da 5.2
 - [ ] 5.2 Botão e texto novos, sob a condição `!rotaInexistente` que o componente já calcula
   - verify: testes da 5.1 verdes
@@ -94,7 +94,7 @@ Depende das seções 4 e 5.
 
 ## Validação pós-deploy
 
-Responsável proposto: fundador. Prazo proposto: o primeiro deploy de front em `develop` posterior ao merge desta change, com teto de 14 dias após o merge. **A confirmar pelo fundador antes da implementação.**
+Responsável: fundador (PWA-D17). Prazo: o primeiro deploy de front subsequente ao merge desta change, no máximo 14 dias corridos após o merge. Sem deploy nesse período, registrar o impedimento e pedir reavaliação do prazo; não fazer deploy em produção só para cumprir o prazo. Os itens ficam pendentes até haver evidência.
 
 - [ ] 8.1 Em `app-develop.menthoros.com` (componente: front, service worker), com duas abas autenticadas abertas desde antes do deploy de uma mudança de front **posterior** a esta: o aviso aparece nas duas; "Atualizar" na primeira carrega o bundle novo (hash do `index-*.js` diferente) com a sessão ativa; a segunda não recarrega sozinha e mostra o aviso; "Atualizar" na segunda carrega o bundle novo
 - [ ] 8.2 No mesmo ambiente, em iPhone (Safari e PWA instalado): o aviso aparece e "Atualizar" carrega o bundle novo com a sessão ativa. Se falhar: abrir change de correção; reverter só em caso de reload sem clique ou perda de dados
