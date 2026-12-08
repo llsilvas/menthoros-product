@@ -164,7 +164,9 @@ Detalhados em `design.md`. Resumo:
   próximo deploy ou reload. A janela não tem duração fixa. É risco residual, **não critério de
   aceite**: não tem teste próprio. As garantias que valem nessa aba são as dos critérios gerais e
   são testadas — nenhum reload sem clique, recuperação pela tela de erro, nenhum ciclo de erro e
-  reload.
+  reload. Ressalva apontada na revisão de 2026-12-08: a tela de erro cobre a falha de um chunk
+  lazy; se nessa janela faltar o próprio bundle principal, o app não monta e a saída é o reload do
+  navegador (`design.md`, "Limite conhecido").
 - O custo de tempo do segundo build no E2E não foi medido; será medido na execução (task 3.1), sem
   limite fixado de antemão.
 - A autenticação de duas abas sob service worker controlando foi medida em sonda (2026-12-08), não

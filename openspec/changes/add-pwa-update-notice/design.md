@@ -49,7 +49,11 @@ Fonte única: o `registration` devolvido por `navigator.serviceWorker.register()
     anterior — `navigator.serviceWorker.controller` mostra o controlador **atual**, não quem
     entregou o documento. Não há reconciliação para esse caso: a aba fica sem aviso até o próximo
     deploy ou reload. Nela continuam valendo as garantias: nenhum reload involuntário, recuperação
-    pela seção 3, nenhum ciclo de erro e reload. Comparar o controller guardado com
+    pela seção 3, nenhum ciclo de erro e reload. Ressalva: a seção 3 cobre a falha de um chunk
+    lazy. Se o que falta é o próprio bundle principal (documento entregue pelo worker anterior e
+    `index-*.js` pedido depois de o precache antigo ser apagado, sem cópia no cache HTTP), o app
+    não monta e a `ErrorPage` não aparece; a saída é o reload do navegador, também sem ciclo.
+    Comparar o controller guardado com
     `registration.active` cobriria só uma fração da janela e foi descartado.
     O registro que encontra o worker novo ainda em `activating` é este mesmo caso: `active` existe
     (em `activating`), sem `waiting` nem `installing`; o worker não é observado e seu `activated`
@@ -120,10 +124,15 @@ Regras:
     em espera, vira `pendente` e recebe `SKIP_WAITING`; se ainda instala, recebe quando for
     classificado (primeira regra). **Não** recarrega direto: nessa janela quem está ativo ainda é a
     versão antiga;
-  - `redundant`, sem sucessor (a instalação mais nova falhou) → não há versão a aplicar e a aba
+  - `redundant`, sem sucessor (ramo defensivo: um worker em espera só vira `redundant` ao ser substituído ou com o registro removido) → não há versão a aplicar e a aba
     segue compatível com a versão ativa: `pendente` é limpo e o aviso some. Sem reload.
 - Timer de 15 s: se ainda `aplicando` → `aplicando = false`, `falhou = true`, aviso visível com o
-  texto de falha. Novo clique recomeça pelo estado atual do `pendente`.
+  texto de falha. Novo clique recomeça pelo estado atual do `pendente`. O timer pertence ao clique
+  que o criou: é cancelado quando a intenção termina (reload, falha ou ativação alheia) e, se ainda
+  disparar, só age se o `prazo` em vigor for o dele. Depois de `recarregar()` nenhum timer marca
+  falha.
+- Num mesmo clique o `SKIP_WAITING` pode ir a dois workers: o `pendente` e um mais novo que chegue
+  durante `aplicando`. O que acontece uma única vez é o reload.
 
 ### 3. Recuperação (independente dos dois acima)
 
