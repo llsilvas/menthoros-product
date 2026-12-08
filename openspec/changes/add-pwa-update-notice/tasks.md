@@ -87,10 +87,14 @@ Mecanismo em `design.md`, "Harness do E2E". Vem antes da seção 4 para o E2E na
 
 Independente da seção 4.
 
-- [ ] 5.1 Teste primeiro (`ErrorPage.test.tsx`): em erro de render aparecem "Recarregar a página" e o texto "o que você já salvou continua salvo", e o clique chama `window.location.reload` uma vez; o botão não aparece com `kind="not-found"` nem com erro 404 de rota (`isRouteErrorResponse`); "Voltar ao inbox" continua em todos os casos; nenhum `reload` é chamado sem clique (render e re-render não recarregam); o arquivo não importa nada de `src/pwa`
+- [x] 5.1 Teste primeiro (`ErrorPage.test.tsx`): em erro de render aparecem "Recarregar a página" e o texto "o que você já salvou continua salvo", e o clique chama `window.location.reload` uma vez; o botão não aparece com `kind="not-found"` nem com erro 404 de rota (`isRouteErrorResponse`); "Voltar ao inbox" continua em todos os casos; nenhum `reload` é chamado sem clique (render e re-render não recarregam); o arquivo não importa nada de `src/pwa`
   - verify: vermelho antes da 5.2
-- [ ] 5.2 Botão e texto novos, sob a condição `!rotaInexistente` que o componente já calcula
+
+  - resultado (2026-12-08): o caso do erro de render falhou contra a tela antiga (texto e botão ausentes). Os casos de ausência (catch-all, sem import de `src/pwa`) já passavam, como é da natureza deles. O caso do 404 de rota foi reescrito antes de ficar verde: a primeira versão usava um `loader`, que não roda no jsdom; a versão final lança no render o mesmo `ErrorResponse` que um loader produz (`UNSAFE_ErrorResponseImpl`), e só foi executada já com a 5.2 aplicada
+- [x] 5.2 Botão e texto novos, sob a condição `!rotaInexistente` que o componente já calcula
   - verify: testes da 5.1 verdes
+
+  - resultado (2026-12-08): 6 testes verdes em `ErrorPage.test.tsx` (frontend `f9cd1d8`). Gate: lint, build e 3249 testes unitários verdes; `npx playwright test` inteiro: 205 passaram
 
 ## 6. E2E verde
 
