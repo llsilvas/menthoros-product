@@ -20,11 +20,12 @@ Ordem de execução: a do arquivo. O E2E nasce vermelho na seção 3 e fica verd
 
 ## 2. Identidade de build
 
-- [ ] 2.1 `document.documentElement.dataset.build = import.meta.env.VITE_BUILD_ID ?? 'local'` como primeira linha executável de `src/main.tsx` (antes do desvio de deep link e do render), com o tipo em `vite-env.d.ts`
+- [x] 2.1 `document.documentElement.dataset.build = import.meta.env.VITE_BUILD_ID ?? 'local'` como primeira linha executável de `src/main.tsx` (antes do desvio de deep link e do render), com o tipo em `vite-env.d.ts`
   - verify, separando as três identidades (`design.md`, "Identidade de build"):
     - **service worker:** `npm run build` duas vezes sem `VITE_BUILD_ID` gera `dist/sw.js` idêntico (mesmo hash de arquivo) — rebuild do mesmo código não vira versão nova; com `VITE_BUILD_ID=B`, o `sw.js` muda
     - **declarada pelo bundle:** no build com `VITE_BUILD_ID=B`, o `index-*.js` contém o valor `B` atribuído a `dataset.build`, e os nomes de `index-*.js` e `CoachInboxPage-*.js` diferem dos do build sem a variável
     - **efetivamente executada:** servir o build com `npm run preview` e ler `document.documentElement.dataset.build` no navegador: `local` sem a variável, `B` com ela. Só esta leitura comprova a versão carregada; a mudança do hash do `sw.js` não comprova
+    - resultado (2026-12-08): `sw.js` idêntico nos dois builds sem a variável e diferente com `VITE_BUILD_ID=B`; `index-D4I8QwUj.js` → `index-Bi68DrdW.js` e `CoachInboxPage-CV587S5G.js` → `CoachInboxPage-EGWYldcY.js`; bundles com `dataset.build="local"` e `"B"`; lido na aba em execução: `local` e `B`. A leitura na aba usou um servidor estático próprio sobre o `dist`, no lugar do `npm run preview`
 
 ## 3. Harness e E2E vermelho (`tests/e2e/pwa/atualizacao.spec.ts`)
 
