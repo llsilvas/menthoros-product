@@ -39,31 +39,33 @@ Mecanismo em `design.md`, "Harness do E2E". Vem antes da seção 4 para o E2E na
   - verify: os dois cenários chegam às asserções e falham nelas — "B não navegou" no primeiro, "`data-build` é `B`" no segundo. Guardar a saída. Falha na preparação (autenticação, servidor, leitura de `data-build`) não conta
 ## 4. Ciclo de vida do service worker e da aba (`src/pwa/atualizacao.ts`)
 
-- [ ] 4.1 Teste primeiro (`src/pwa/atualizacao.test.ts`, reescrito sobre `ServiceWorker`/`ServiceWorkerRegistration` falsos baseados em `EventTarget`, com `navigator.serviceWorker.register` mockado, fake timers e `performance.now` controlado). Um caso por linha:
+- [ ] 4.1 Teste primeiro (`src/pwa/atualizacao.test.ts`, reescrito sobre `ServiceWorker`/`ServiceWorkerRegistration` falsos baseados em `EventTarget`, com `navigator.serviceWorker.register` mockado, fake timers e `Date.now` controlado). Um caso por linha:
   - registra `sw.js` uma vez, com escopo de `BASE_URL`; `register` rejeitado não vira rejeição solta
   - primeira instalação, de `installing` a `activated`: nunca marca versão nova nem mostra aviso
   - `installed` com `active` presente marca versão nova e torna o aviso visível
   - registro com `registration.waiting` já presente marca versão nova; com `registration.installing`, passa a observá-lo
-  - reconciliação: controller guardado antes do registro diferente de `registration.active` → aviso; iguais → sem aviso; sem controller → sem aviso
+  - registro só com `registration.active` (sem `waiting` nem `installing`): sem aviso, com ou sem controller
   - "Agora não" esconde; novo worker em espera reexibe; `activated` do `pendente` sem pedido desta aba reexibe e não chama `reload`
   - "Atualizar" com `pendente` em `installed`: um `postMessage({ type: 'SKIP_WAITING' })`, nenhum `reload` até `activated`, um `reload` em `activated`
   - "Atualizar" com `pendente` em `activating`: nenhum `postMessage`, um `reload` em `activated`
   - "Atualizar" com `pendente` em `activated`: `reload` direto, sem `postMessage`; segundo clique não causa segundo `reload`
   - "Atualizar" com `pendente` em `redundant` e sucessor instalando: nenhum `reload`; quando o sucessor chega a `installed`, recebe `SKIP_WAITING`; `reload` no `activated` dele
+  - "Atualizar" com `pendente` em `redundant` e `registration.waiting` ainda apontando para ele mesmo, sem `installing`: não é sucessor — nenhum `postMessage`, nenhum `reload`, aviso some
   - "Atualizar" com `pendente` em `redundant` e sem sucessor: nenhum `reload`, aviso some
   - segundo clique durante `aplicando` é ignorado; `statechange` repetido não causa segundo `reload`; o mesmo worker anunciado duas vezes recebe um listener só
-  - worker mais novo chega durante `aplicando`: recebe `SKIP_WAITING`; o `reload` acontece no primeiro `activated` dentro do prazo; se o primeiro vira `redundant` e o sucessor não ativa, falha em 15 s e um novo clique tenta de novo
+  - worker mais novo chega durante `aplicando`: recebe `SKIP_WAITING`; o `reload` acontece no primeiro `activated` de um worker de versão nova dentro do prazo, seja o anterior (que já ativava) ou o sucessor; se o anterior vira `redundant` e o sucessor não ativa, falha em 15 s e um novo clique tenta de novo
+  - anterior ativa depois de substituído como `pendente`, **sem** clique: nenhum `reload`, aviso visível
   - prazo, nas duas ordens: (a) timer dispara, depois chega `activated` → sem `reload`; (b) `activated` chega com o relógio além do prazo e o timer ainda não disparou → sem `reload`. Nos dois, novo clique recarrega
   - `registration.update()` a cada 60 min; falha de rede não vira rejeição solta
   - verify: `npx vitest run src/pwa/atualizacao.test.ts` vermelho antes da 4.2
 - [ ] 4.2 Reimplementar `src/pwa/atualizacao.ts` conforme `design.md` ("Ciclo de vida do service worker" e "Ciclo de vida da aba"): registro nativo, classificação em `installed`, reconciliação no registro, estado `pendente`/`visivel`/`aplicando`/`prazo`/`falhou`, função única `recarregar()` com guarda. Remover o import de `virtual:pwa-register`. `src/main.tsx` continua chamando `registrarServiceWorker()` só em `PROD`
   - verify: testes da 4.1 verdes; `rg "virtual:pwa-register" src` sem resultado
-- [ ] 4.3 Teste primeiro (`src/pwa/AvisoNovaVersao.test.tsx`): texto "Nova versão disponível. Salve o que estiver fazendo antes de atualizar."; `role="status"`; durante `aplicando` os botões ficam desabilitados; em falha mostra "Não foi possível atualizar. Tente de novo." com os dois botões; continua não montado no login e com a sessão em verificação; os dois botões recebem foco por Tab e o aviso não toma o foco ao aparecer
+- [ ] 4.3 Teste primeiro (`src/pwa/AvisoNovaVersao.test.tsx`): texto "Nova versão disponível. Salve o que estiver fazendo antes de atualizar."; `role="status"`; durante `aplicando` os botões ficam desabilitados; em falha mostra "Não foi possível atualizar. Tente de novo." com os dois botões; continua não montado no login, na rota do callback OIDC (raiz com `?code=`) e com a sessão em verificação; dispensado, reaparece quando o store volta a marcar visível; os dois botões recebem foco por Tab e o aviso não toma o foco ao aparecer
   - verify: vermelho antes da 4.4
 - [ ] 4.4 Ajustar `AvisoNovaVersao` aos estados e textos novos
   - verify: testes da 4.3 verdes; testes existentes do `ProtectedRoute` verdes
 - [ ] 4.5 Atualizar os comentários de `src/main.tsx` e `vite.config.ts` que descrevem o registro
-  - verify: leitura do diff
+  - verify: leitura do diff; a guarda `import.meta.env.PROD` em volta de `registrarServiceWorker()` em `src/main.tsx` continua lá (critério 15)
 
 ## 5. Recuperação (`src/pages/error/ErrorPage.tsx`)
 

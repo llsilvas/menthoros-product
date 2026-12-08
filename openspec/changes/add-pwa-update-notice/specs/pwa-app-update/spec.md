@@ -13,9 +13,10 @@ foco e SHALL ter as duas ações alcançáveis por teclado.
 - **THEN** o aviso aparece com papel de status, sem tomar o foco e sem bloquear a tela
 - **AND** "Atualizar" e "Agora não" recebem foco por teclado
 
-#### Scenario: Aba carregada enquanto outra atualizava
-- **WHEN** uma aba controlada termina de carregar depois que outra aba ativou uma versão nova
-- **THEN** o aviso aparece nela
+#### Scenario: Aba carregada enquanto outra atualizava (exceção)
+- **WHEN** uma aba termina de carregar no mesmo instante em que outra aba ativa a versão nova
+- **THEN** o app MAY não mostrar o aviso nela até o próximo deploy ou reload
+- **AND** a recuperação pela tela de erro continua disponível
 
 #### Scenario: Aba de primeira visita
 - **WHEN** a aba foi aberta antes de existir service worker ativo, nunca foi recarregada, e uma versão nova entra em espera
@@ -59,6 +60,14 @@ aba por causa de ação em outra aba, de evento do service worker ou de falha de
 - **THEN** a aba não recarrega na versão antiga
 - **AND** quando a versão mais nova termina de instalar, o app pede a ativação dela e a aba recarrega ao ativar
 
+#### Scenario: Versão anterior termina de ativar depois de substituída
+- **WHEN** uma versão já em ativação é substituída por outra mais nova em espera e então ativa
+- **THEN** a aba recarrega somente se houve clique válido nela, e depois do reload mostra o aviso da versão mais nova
+
+#### Scenario: Versão em espera descartada sem sucessora
+- **WHEN** o usuário clica "Atualizar" e a versão em espera foi descartada sem que outra a substitua
+- **THEN** a aba não recarrega e o aviso some
+
 #### Scenario: Eventos repetidos
 - **WHEN** o mesmo service worker é anunciado mais de uma vez ou emite eventos repetidos
 - **THEN** a aba não recarrega mais de uma vez nem recarrega sem clique
@@ -70,8 +79,11 @@ aba por causa de ação em outra aba, de evento do service worker ou de falha de
 ### Requirement: Dispensa do aviso
 
 O app SHALL esconder o aviso quando o usuário clica "Agora não", sem recarregar, e SHALL voltar a
-mostrá-lo somente quando: outra versão nova entra em espera; a versão dispensada é ativada por
-outra aba; a aba é recarregada com versão em espera; ou uma atualização pedida nessa aba falha.
+mostrá-lo somente quando: outra versão nova entra em espera; uma versão nova é ativada sem clique
+válido nessa aba (por outra aba, ou depois de vencido o prazo de um clique nela); a aba é
+recarregada com versão em espera; ou uma atualização pedida nessa aba falha. O app SHALL esconder o
+aviso sem recarregar quando, no clique em "Atualizar", a versão em espera tiver sido descartada sem
+sucessora.
 
 #### Scenario: Agora não
 - **WHEN** o usuário clica "Agora não"

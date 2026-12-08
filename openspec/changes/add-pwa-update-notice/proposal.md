@@ -76,10 +76,14 @@ aponta o nível de teste que o verifica (`design.md`, "Distribuição dos cenár
 5. Dadas duas abas com o aviso, quando A clica "Atualizar": B não recarrega, mantém o valor digitado
    num campo, continua na build antiga e volta a mostrar o aviso — inclusive se tinha clicado
    "Agora não". *(unitário, E2E)*
+5a. Exceção declarada: uma aba que carrega no mesmo instante em que outra aba ativa a versão nova
+   pode ficar sem aviso até o próximo deploy ou reload (limite conhecido, `design.md`). *(sem teste;
+   limitação aceita)*
 6. Na aba B desse estado, "Atualizar" recarrega direto e B passa à build nova. *(unitário, E2E)*
 7. "Agora não" esconde o aviso sem recarregar. Ele reaparece somente quando: outra versão entra em
-   espera; a versão dispensada é ativada por outra aba; a aba é recarregada com versão em espera; ou
-   uma atualização pedida nesta aba falha. *(unitário, componente)*
+   espera; uma versão nova é ativada sem clique válido desta aba (por outra aba, ou depois de
+   vencido o prazo de um clique daqui); a aba é recarregada com versão em espera; ou uma atualização
+   pedida nesta aba falha. *(unitário, componente)*
 8. Clique em "Atualizar" enquanto o service worker está ativando (pedido de outra aba) recarrega a
    aba uma única vez ao ativar. *(unitário)*
 9. Eventos repetidos do mesmo worker não registram listener duplicado nem causam segundo reload.
@@ -90,8 +94,11 @@ aponta o nível de teste que o verifica (`design.md`, "Distribuição dos cenár
     componente)*
 10a. Clique em "Atualizar" quando a versão em espera acabou de ser substituída por outra ainda em
     instalação não recarrega a aba na versão antiga: espera a sucessora e a ativa. *(unitário)*
-10b. Uma aba controlada que termina de carregar depois que outra aba ativou uma versão nova mostra
-    o aviso. *(unitário)*
+10b. Se uma versão que já estava ativando termina de ativar depois de ter sido substituída como
+    versão em espera, a aba só recarrega se houver clique válido nela; depois do reload o aviso da
+    versão mais nova aparece. *(unitário)*
+10c. Clique em "Atualizar" quando a versão em espera foi descartada sem sucessora não recarrega e
+    esconde o aviso. *(unitário)*
 11. Uma aba no callback OIDC, enquanto outra aba atualiza, conclui o login sem recarregar.
     *(E2E)*
 12. Na aba com JS antigo sob o service worker novo, a falha de um chunk lazy leva à `ErrorPage`, que
@@ -112,7 +119,7 @@ aponta o nível de teste que o verifica (`design.md`, "Distribuição dos cenár
 Tempo entre o merge de um PR de front em `develop` e o treinador ver a mudança: hoje depende de ele
 fechar todas as abas (horas a dias); alvo, no máximo um clique depois da próxima checagem (até
 60 min). Verificação: no primeiro deploy de front posterior a esta change, a aba aberta mostra o
-aviso sem fechar o app (item 8.1 de `tasks.md`).
+aviso sem fechar o app (item 8.1, na seção "Validação pós-deploy" de `tasks.md`).
 
 O sinal é esse smoke manual, uma vez. Quantos treinadores clicam "Atualizar" e quantos clicam
 "Agora não" **não** é medido: o front não tem telemetria de uso e criá-la está fora desta change.
@@ -169,16 +176,15 @@ separado: melhorias visuais do Snackbar (PWA-D16), registradas em `design.md`.
   carrega a build nova após reload (sonda no Chromium).
 - A sessão sobrevive a reload (`tests/e2e/auth/login.spec.ts`).
 
-**Limite conhecido:** a aba sem controller que termina de carregar no instante em que outra aba
-ativa uma versão nova fica sem aviso até o próximo deploy ou reload (`design.md`, "Reconciliação").
+**Limite conhecido:** uma aba que termina de carregar no instante em que outra aba ativa uma versão
+nova fica sem aviso até o próximo deploy ou reload (`design.md`, "Limite conhecido"). A recuperação
+pela tela de erro vale para ela. Fica para o fundador aceitar ou recusar.
 
 **Premissas não verificadas:**
 - Comportamento em Safari/iOS e no PWA instalado — só na validação pós-deploy.
 - Que o `page.route` do IdP intercepta com o service worker controlando em duas abas ao mesmo
   tempo; é a primeira verificação do harness (task 3.3), com `context.route` como alternativa.
 - O custo de tempo do segundo build no E2E — medido na task 3.1.
-- Que `registration.active` e `navigator.serviceWorker.controller` são o mesmo objeto numa carga
-  normal (base da reconciliação); o E2E cobre o efeito: recarregar sem deploy não mostra aviso.
 
 **Em aberto para o fundador:**
 - Com um diálogo modal aberto, o aviso fica inalcançável por teclado até o diálogo fechar. Está

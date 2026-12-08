@@ -40,18 +40,16 @@ Fonte única: o `registration` devolvido por `navigator.serviceWorker.register()
 - **Reconciliação no registro** (o que já tinha acontecido antes de o módulo observar):
   - `registration.waiting` presente com `registration.active` → versão nova em espera;
   - `registration.installing` presente → observar e classificar quando chegar a `installed`;
-  - **aba controlada cuja versão foi trocada durante a carga:** o módulo guarda
-    `navigator.serviceWorker.controller` de forma síncrona, antes do `register()`. Se, com o registro
-    em mãos, `registration.active` existe e **não é** aquele controller, outra aba ativou uma versão
-    nova nesse intervalo: o `active` vira `pendente`, já como "ativada por outra aba". Isso supõe
-    que, numa carga normal, `registration.active` e `navigator.serviceWorker.controller` são o mesmo
-    objeto (é o que a especificação define; não foi medido na sonda). O E2E prova o lado que
-    importa: aba controlada recarregada sem deploy **não** mostra aviso.
-  - **Limite conhecido:** a aba **sem** controller não tem como distinguir, nesse mesmo intervalo de
-    carga, uma ativação alheia de uma primeira instalação alheia. Nela não há reconciliação; a aba
-    fica sem aviso até o próximo deploy ou reload. As duas condições juntas (primeira visita e outra
-    aba ativando nos milissegundos da carga) são raras, e a recuperação da seção 3 continua valendo.
-- **Versão ativada** = o `pendente` chega a `activated`.
+  - **Limite conhecido — aba que carrega enquanto outra aba ativa:** se a ativação pedida por
+    outra aba termina antes de este módulo registrar (o `register()` roda depois dos imports de
+    `src/main.tsx`), a aba já encontra a versão nova como `active`, sem `waiting` nem `installing`,
+    e não tem como saber que o JS que carregou é o anterior — `navigator.serviceWorker.controller`
+    mostra o controlador **atual**, não quem entregou o documento. Não há reconciliação para esse
+    caso: a aba fica sem aviso até o próximo deploy ou reload. A janela é a da carga da página, e a
+    recuperação da seção 3 continua valendo. Comparar o controller guardado com `registration.active`
+    cobriria só uma fração dessa janela e foi descartado.
+- **Versão ativada** = um worker classificado como versão nova chega a `activated` — o `pendente`
+  ou um anterior que já estava ativando quando foi substituído como `pendente`.
 - `redundant` no `pendente` = foi substituído por um worker mais novo, que terá a própria
   classificação. Dentro desse handler `registration.waiting` ainda aponta para o worker velho
   (medido na sonda), então o handler **não** consulta `registration.waiting`; ele só marca que o
@@ -68,7 +66,7 @@ Estado por aba, em memória, no store de módulo que já existe (`useSyncExterna
 | `pendente` | o worker de versão nova mais recente que esta aba conhece (ou nenhum) |
 | `visivel` | o aviso está à mostra |
 | `aplicando` | o usuário clicou "Atualizar" **nesta aba** e ainda não recarregou |
-| `prazo` | instante absoluto (`performance.now()` do clique + 15 s) até o qual o clique vale |
+| `prazo` | instante absoluto (`Date.now()` do clique + 15 s) até o qual o clique vale. `Date.now()` e não `performance.now()`, que pode não contar o tempo de suspensão do sistema |
 | `falhou` | o clique não resultou em ativação dentro do prazo |
 
 Todo reload passa por uma única função `recarregar()`, com a guarda `recarregando`: a segunda
@@ -81,8 +79,10 @@ Regras:
   Se a aba está `aplicando` e dentro do `prazo`, ele recebe `SKIP_WAITING` na hora (a intenção do
   clique passa para a versão mais nova).
 - "Agora não" → `visivel = false`. Nada mais muda.
-- `pendente` chega a `activated`:
-  - com `aplicando` **e** `performance.now() <= prazo` → **[reload]**;
+- Um worker de versão nova chega a `activated` (o `pendente`, ou um anterior que já ativava):
+  - com `aplicando` **e** `Date.now() <= prazo` → **[reload]**. Se quem ativou foi um anterior e há
+    um `pendente` mais novo em espera, a aba recarrega na versão que ativou e o aviso reaparece
+    depois do reload;
   - caso contrário (sem clique, ou clique vencido) → outra aba atualizou, ou o prazo passou.
     **Não recarrega.** `aplicando = false`, `falhou = false`, `visivel = true`.
   A checagem do `prazo` é feita aqui, no handler, e não só no timer: uma aba suspensa pode processar
@@ -91,10 +91,13 @@ Regras:
   - `installed` → `aplicando = true`, define o `prazo`, `pendente.postMessage({ type: 'SKIP_WAITING' })`;
   - `activating` → `aplicando = true`, define o `prazo` (outra aba já pediu);
   - `activated` → **[reload]** direto (a versão nova já é a ativa);
-  - `redundant`, com `registration.installing` ou `registration.waiting` presente → há sucessor:
-    `aplicando = true`, define o `prazo`; se o sucessor já está em espera, vira `pendente` e recebe
-    `SKIP_WAITING`; se ainda instala, recebe quando for classificado (primeira regra). **Não**
-    recarrega direto: a sonda mostra que, nessa janela, quem está ativo ainda é a versão antiga;
+  - `redundant` → procurar o sucessor. **Sucessor** é `registration.installing`, ou
+    `registration.waiting` **somente se** for outro objeto que não o `pendente` e estiver em
+    `installed` (logo após o `redundant`, `registration.waiting` ainda pode apontar para o próprio
+    worker descartado — sonda). Com sucessor: `aplicando = true`, define o `prazo`; se ele já está
+    em espera, vira `pendente` e recebe `SKIP_WAITING`; se ainda instala, recebe quando for
+    classificado (primeira regra). **Não** recarrega direto: nessa janela quem está ativo ainda é a
+    versão antiga;
   - `redundant`, sem sucessor (a instalação mais nova falhou) → não há versão a aplicar e a aba
     segue compatível com a versão ativa: `pendente` é limpo e o aviso some. Sem reload.
 - Timer de 15 s: se ainda `aplicando` → `aplicando = false`, `falhou = true`, aviso visível com o
@@ -117,7 +120,8 @@ Depois do reload a aba é servida pelo service worker ativo e carrega a versão 
 |---|---|
 | Quando o aviso aparece | Há versão nova em espera **ou** ativada por outra aba, e a aba está em rota autenticada (aviso montado no `ProtectedRoute`, depois dos gates de sessão) |
 | "Agora não" | Esconde o aviso desta aba. Não é um "nunca mais": vale até o próximo evento da lista abaixo |
-| Quando o aviso reaparece | (a) outra versão nova entra em espera (novo deploy); (b) a versão dispensada é ativada por outra aba; (c) a aba é recarregada com versão em espera; (d) falha de uma atualização pedida nesta aba |
+| Quando o aviso reaparece | (a) outra versão nova entra em espera (novo deploy); (b) uma versão nova é ativada sem clique válido desta aba — por outra aba, ou depois de vencido o prazo de um clique daqui; (c) a aba é recarregada com versão em espera; (d) falha de uma atualização pedida nesta aba |
+| Quando o aviso some sozinho | Só num caso: o usuário clica "Atualizar" e descobre-se que a versão em espera foi descartada sem sucessora. Não há o que aplicar e a aba segue compatível |
 | Outra aba atualizou | Esta aba não recarrega e não perde nada. O aviso reaparece. "Atualizar" aqui recarrega direto |
 | Novo deploy com a aba aberta | A versão mais nova substitui a pendente e o aviso reaparece, mesmo dispensado |
 | Callback OIDC (`/?code=…`) e rotas públicas | O estado é atualizado, o aviso não é montado, nenhum reload acontece. Ao entrar em rota autenticada o aviso aparece |
@@ -238,9 +242,9 @@ reload), numa aba. As duas coisas juntas, com duas abas, são a primeira verific
 |---|---|---|---|
 | Primeira instalação, até `activated`, não gera aviso | x | | x |
 | Aba controlada recarregada sem deploy não gera aviso | x | | x |
-| Carga com versão trocada por outra aba (reconciliação) | x | | |
 | `activated` processado depois do prazo, antes e depois do timer | x | | |
-| `pendente` em `redundant`: clique espera o sucessor, não recarrega | x | | |
+| `pendente` em `redundant`: clique espera o sucessor, não recarrega; `waiting` obsoleto não conta como sucessor | x | | |
+| Anterior ativa depois de substituído como `pendente`: recarrega só com clique válido | x | | |
 | Primeira visita sem controller: aviso, "Atualizar", versão nova | x | | x |
 | Aba previamente controlada | x | | x |
 | Duas abas: A atualiza, B não recarrega e reacende | x | | x |
