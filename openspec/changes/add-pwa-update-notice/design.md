@@ -51,6 +51,11 @@ Fonte única: o `registration` devolvido por `navigator.serviceWorker.register()
     deploy ou reload. Nela continuam valendo as garantias: nenhum reload involuntário, recuperação
     pela seção 3, nenhum ciclo de erro e reload. Comparar o controller guardado com
     `registration.active` cobriria só uma fração da janela e foi descartado.
+    O registro que encontra o worker novo ainda em `activating` é este mesmo caso: `active` existe
+    (em `activating`), sem `waiting` nem `installing`; o worker não é observado e seu `activated`
+    não gera aviso nem reload. Medido na sonda (ver "Evidências"): só durante `activating` o
+    `controller` ainda é o worker anterior, já `redundant`, e difere de `active`; em `activated`
+    os dois voltam a coincidir. É a fração da janela citada acima.
 - **Versão ativada** = um worker classificado como versão nova chega a `activated` — o `pendente`
   ou um anterior que já estava ativando quando foi substituído como `pendente`.
 - `redundant` no `pendente` = foi substituído por um worker mais novo, que terá a própria
@@ -306,7 +311,9 @@ O mecanismo (servidor próprio na 5176, troca de build em memória, retorno do I
 própria, duas abas no mesmo contexto) foi exercitado na sonda, sem autenticação. A autenticação sob
 service worker controlando, com duas abas, foi medida numa segunda sonda (ver "Evidências"): o
 `page.route` intercepta o IdP e o `/api` com o service worker no controle. A task 3.3 repete essa
-verificação no harness definitivo, como teste de fumaça.
+verificação no harness definitivo, como teste de fumaça. O harness registra as rotas com
+`page.route`, em cada aba: os contadores ficam por aba, que é o que a definição de sessão ativa
+precisa. `context.route` funciona igual, mas soma as abas, e não é usado.
 
 ### Distribuição dos cenários
 
@@ -364,6 +371,18 @@ roster mockado devolvendo um atleta, cada uma recarregada até o service worker 
   troca de code foram interceptados de novo (1→2) e o roster também (1→2). Nenhum login interativo.
 - Nenhuma resposta de `/api` veio do service worker.
 - Com `context.route` o resultado foi o mesmo.
+
+Sonda do registro durante a ativação e do cache HTTP (2026-12-08;
+`sonda-registro-em-activating-e-cache-http.*` na mesma pasta), Chromium, duas builds reais:
+
+- Em `activating`: `registration.active` é o worker novo (estado `activating`), `waiting` e
+  `installing` são nulos, e o `controller` da aba antiga é o worker anterior, já `redundant`. Em
+  `activated`, `controller` e `active` são o mesmo worker.
+- Uma aba que começa a carregar no instante do `SKIP_WAITING` de outra viu, no início do documento,
+  `active` ativado e `waiting` em `installed`: é o caso coberto pela reconciliação no registro.
+- Reload depois de `activated` carregou a build nova com os cabeçalhos de produção (`index.html` e
+  `sw.js` em `no-cache`, `/assets/` imutável) e também com `index.html` em `max-age=3600`, que não
+  é a configuração de produção. O segundo reload manteve a build nova.
 
 ### Sessão ativa nos testes
 
