@@ -119,6 +119,7 @@ Depende das seções 4 e 5.
   - verify: saída dos quatro comandos e `git status --short` vazio
 
   - resultado (2026-12-08): no frontend `34a033d`, os quatro comandos saíram com código 0 na primeira tentativa: lint limpo, build ok, 321 arquivos e 3249 testes unitários, 207 E2E. `git status --short` vazio
+  - revalidação (2026-12-08, depois das correções do quality gate): no frontend `b5f9c46`, os quatro comandos saíram com código 0 na primeira tentativa: lint limpo, build ok, 321 arquivos e 3250 testes unitários, 207 E2E. `git status --short` vazio. Correções aplicadas por decisão do fundador: mensagem "Atualizando…" durante a aplicação e guarda contra segunda chamada de `registrarServiceWorker()`. O terceiro achado (checagem de 60 min só por `setInterval`) ficou registrado como limitação aceita em `design.md`, seção "Riscos"
 
 ## Validação pós-deploy
 

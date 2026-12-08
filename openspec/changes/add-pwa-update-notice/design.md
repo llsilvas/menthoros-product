@@ -207,6 +207,7 @@ o risco mudou — a aba passou a ser incompatível.
 | Ativação alheia durante o carregamento e a inicialização deixa a aba sem aviso | Limitação aceita (PWA-D19, ampliada em PWA-D22), sem duração fixa; recuperação pela tela de erro |
 | Custo de tempo do segundo build no E2E | Não medido; medir na task 3.1, sem limite prévio |
 | Autenticação de duas abas sob service worker controlando | Não exercitada; é a primeira verificação do harness (task 3.3) |
+| A checagem de 60 min atrasar com a aba em segundo plano ou o equipamento suspenso (o `setInterval` não corre), sem checagem ao voltar ao primeiro plano | Limitação aceita pelo fundador em 2026-12-08, a partir de achado do quality gate. A PWA-D27 fica como está; a navegação seguinte e a volta seguinte do intervalo reconsultam o `sw.js` |
 | `postMessage` de `SKIP_WAITING` não ativar (worker travado) | Prazo de 15 s e estado `falhou`, sem reload |
 | O `reload()` após `activated` voltar a servir a versão antiga | Medido na sonda: após `activated`, o reload da aba sem controller carregou a build nova e passou a ser controlada |
 | O Snackbar no topo cobrir algo essencial (PWA-D16) | Ver "Snackbar no topo" |
@@ -253,6 +254,9 @@ Mantido no topo, centralizado, nos dois shells. Condições e como são atendida
   modal aberto.
 - **Texto (PWA-D18):** título "Nova versão disponível"; mensagem "Salve o que estiver fazendo. A
   atualização recarregará esta página."; ações "Agora não" e "Atualizar", nesta ordem.
+  Entre o clique em "Atualizar" e o reload a mensagem passa a "Atualizando…" (acréscimo aprovado
+  pelo fundador em 2026-12-08, a partir de achado do quality gate: os botões ficam desabilitados
+  por até 15 s e o texto não mudava).
 - **Perda de dados:** coberta pela política de reload.
 
 **Diálogo modal (PWA-D20).** O gerenciamento de foco do diálogo tem precedência. O aviso não
