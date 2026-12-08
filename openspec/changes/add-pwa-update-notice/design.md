@@ -354,14 +354,23 @@ Sonda no Chromium com duas builds reais, servidor próprio e API nativa (2026-12
 - A aba controlada recebe `controllerchange` e, com o código atual (`e158992`), recarrega sozinha —
   o defeito D1, outra vez.
 
-Segunda sonda, do harness (2026-12-08; `sonda-harness-page-route-sob-sw.*` na mesma pasta): duas
-abas autenticadas como `TECNICO` no mesmo contexto, na origem 5176, cada uma recarregada até o
-service worker controlar.
+Sondas do harness (2026-12-08; `sonda-harness-page-route-sob-sw.*` e
+`sonda-harness-tela-autenticada-sob-sw.*` na mesma pasta; vale a segunda, de log mais limpo): duas
+abas autenticadas como `TECNICO` no mesmo contexto, na origem 5176, em `/#/coach/athletes`, com o
+roster mockado devolvendo um atleta, cada uma recarregada até o service worker controlar.
 
-- Com `page.route`, depois do reload com controller, cada aba refez o login: `/auth` e `/token` do
-  IdP foram interceptados outra vez e as chamadas de `/api` também.
+- Com `page.route`, em cada aba, depois do reload **com o service worker controlando**: a aba
+  continuou em `/#/coach/athletes`, o nome do atleta mockado ficou visível, o login silencioso e a
+  troca de code foram interceptados de novo (1→2) e o roster também (1→2). Nenhum login interativo.
 - Nenhuma resposta de `/api` veio do service worker.
 - Com `context.route` o resultado foi o mesmo.
+
+### Sessão ativa nos testes
+
+O token vive em memória: todo reload refaz o login silencioso (`prompt=none`) e a troca de code.
+Isso é o comportamento esperado. Nos testes, "sessão ativa" depois de um reload significa três
+coisas observáveis: a aba está na mesma rota autenticada de antes; um dado mockado da API está
+visível; e nenhum pedido interativo foi feito ao `/auth` do IdP.
 
 Não medido: primeira instalação (a regra "sem `active`" vem da especificação de Service Workers e
 fica provada no E2E), Safari/iOS, PWA instalado.

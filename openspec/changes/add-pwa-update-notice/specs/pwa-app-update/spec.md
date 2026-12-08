@@ -47,7 +47,7 @@ aba por causa de ação em outra aba, de evento do service worker ou de falha de
 #### Scenario: Atualizar com versão em espera
 - **WHEN** o usuário clica "Atualizar" numa aba com versão em espera
 - **THEN** o app pede a ativação do service worker novo
-- **AND** quando ele ativa, a aba recarrega uma única vez e passa a rodar a versão nova com a sessão ativa
+- **AND** quando ele ativa, a aba recarrega uma única vez e passa a rodar a versão nova com a sessão ativa: a aba volta à mesma rota autenticada, mostra dado vindo da API e não passa pela tela de login
 
 #### Scenario: Outra aba atualizou
 - **WHEN** a aba A clica "Atualizar" e a aba B está aberta com um campo preenchido

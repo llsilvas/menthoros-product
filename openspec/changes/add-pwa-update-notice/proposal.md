@@ -84,7 +84,8 @@ duas, há exatamente um.
 
 4. "Atualizar" numa aba com versão em espera envia `SKIP_WAITING` uma vez e recarrega **essa** aba
    uma única vez quando o service worker ativa; depois do reload a aba mostra a build nova e a
-   sessão continua ativa. *(unitário, E2E)*
+   sessão continua ativa — a aba volta à mesma rota autenticada, mostra dado vindo da API e não
+   passa pela tela de login (`design.md`, "Sessão ativa nos testes"). *(unitário, E2E)*
 5. Dadas duas abas com o aviso, quando A clica "Atualizar": B não recarrega, mantém o valor digitado
    num campo, continua na build antiga e volta a mostrar o aviso — inclusive se tinha clicado
    "Agora não". *(unitário, E2E)*
@@ -213,8 +214,9 @@ separado: melhorias visuais do Snackbar (PWA-D16), registradas em `design.md`.
   carrega a build nova após reload (sonda no Chromium).
 - A sessão sobrevive a reload (`tests/e2e/auth/login.spec.ts`).
 - Com o service worker controlando, em duas abas do mesmo contexto na origem 5176, o `page.route`
-  intercepta o `/auth` e o `/token` do IdP e as chamadas de `/api`; nenhuma resposta de `/api` veio
-  do service worker. O `context.route` se comporta igual (sonda no Chromium, 2026-12-08).
+  intercepta o `/auth` e o `/token` do IdP e as chamadas de `/api`, e a tela autenticada mostra o
+  dado mockado depois do reload; nenhuma resposta de `/api` veio do service worker. O
+  `context.route` se comporta igual (sondas no Chromium, 2026-12-08).
 
 **Limite conhecido:** uma aba em que outra aba conclui a ativação da versão nova durante a janela de
 carregamento e inicialização da aplicação fica sem aviso até o próximo deploy ou reload (`design.md`,
