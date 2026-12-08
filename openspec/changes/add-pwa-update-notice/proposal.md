@@ -1,7 +1,7 @@
 **Tamanho:** M · **Trilha:** Full (reclassificada de S · Fast em 2026-12-07, decisão PWA-D13; ver "Reclassificação")
 **Iniciativa:** nenhuma — correção operacional nascida de um incidente de entrega (2026-11-05), sem iniciativa no G5
 **Gaps:** nenhum
-**Decisões:** PWA-D11 a PWA-D28 (fundador, 2026-12-07)
+**Decisões:** PWA-D11 a PWA-D28 (fundador, 2026-12-07) e PWA-D29 (fundador, 2026-12-08)
 **Evidências:** `menthoros-brain/10-Product/Engineering Workflow/R10-Agentic Delivery Readiness/30-Execution Receipt - Piloto Operacional.md` e a pasta `30-evidencias-piloto-add-pwa-update-notice/`
 
 ## Why
@@ -119,8 +119,10 @@ duas, há exatamente um.
 11a. (PWA-D23) Enquanto o retorno do provedor de identidade é processado e o authorization code é
     trocado, nenhum controle de reload do mecanismo está na tela: nem o aviso, nem "Recarregar a
     página". O mecanismo não navega, não recarrega e não altera a URL nesse intervalo. *(componente:
-    `ProtectedRoute` com a sessão em verificação não monta o aviso nem as rotas filhas; E2E: critério
-    11; inspeção das rotas em `design.md`, "Fluxo OIDC")*
+    `ProtectedRoute` com a sessão em verificação não monta o aviso nem as rotas filhas; E2E: cenário
+    "callback OIDC" da seção 6 de `tasks.md`, com a resposta de token retida — nenhum dos dois
+    controles visível, URL inalterada e aba não recarregada; a leitura das rotas em `design.md`,
+    "Fluxo OIDC", é evidência de apoio, não a verificação)*
 12. Na aba com JS antigo sob o service worker novo, a falha de um chunk lazy leva à `ErrorPage`, que
     oferece "Recarregar a página" e diz que o que já foi salvo continua salvo; o clique carrega a
     build nova e a rota abre. *(componente, E2E)*
@@ -259,3 +261,7 @@ ampliado em PWA-D22.
 - **PWA-D27 — APPROVED.** Checagem periódica de 60 minutos, sem jitter.
 - **PWA-D28 — APPROVED.** Reavaliação do Codex sobre `1c8b2c56` cancelada antes de rodar; nova
   avaliação só sobre a baseline consolidada.
+- **PWA-D29 — ACCEPTED_WITH_LIMITATIONS (2026-12-08).** `VITE_BUILD_ID` não é preenchido no
+  CI/Railway nesta change. Em produção `data-build` vale `local` em toda build e não distingue
+  versões: a prova de versão carregada por `data-build` vale só para o E2E. Em ambiente publicado a
+  versão é comprovada pelo hash do `index-*.js` carregado pela aba (validação pós-deploy 8.1 e 8.2).

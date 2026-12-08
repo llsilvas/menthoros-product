@@ -85,7 +85,7 @@ Independente da seção 4.
 Depende das seções 4 e 5.
 
 - [ ] 6.1 Cenários restantes:
-  - callback OIDC: a resposta de token da aba B fica retida enquanto A atualiza; liberada, B termina autenticada, com a marca em `window` preservada desde antes de A atualizar
+  - callback OIDC: a resposta de token da aba B fica retida enquanto A atualiza; enquanto retida, B não mostra o aviso nem "Recarregar a página" e a URL de B não muda; liberada, B termina autenticada, com a marca em `window` preservada desde antes de A atualizar. A asserção de ausência dos dois controles é a guarda executável do critério 11a: quebra se a tela de erro ou o aviso passarem a montar na rota do callback
   - chunk e recuperação: aba B (`TECNICO`) em `/#/coach/athletes`, versão antiga; depois de A atualizar, B navega para a Caixa de entrada → o `CoachInboxPage-*.js` antigo responde 404 → tela de erro com "Recarregar a página" → clique → `data-build="B"` e a Caixa de entrada abre
   - verify: o spec inteiro passa, inclusive os dois cenários da 3.4, agora verdes
 - [ ] 6.2 Suíte inteira em paralelo sem vazamento: `npx playwright test` verde três vezes seguidas

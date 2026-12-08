@@ -258,7 +258,8 @@ O app passa a expor a identidade da build em `<html data-build="…">`, lida de
 `import.meta.env.VITE_BUILD_ID` (padrão `local`), atribuída na primeira linha executável de
 `src/main.tsx`, antes de qualquer desvio de deep link ou render. Em produção, sem a variável
 preenchida no CI, todo deploy mostra `local`: o atributo serve ao E2E; a validação pós-deploy
-identifica a versão pelo hash do `index-*.js`.
+identifica a versão pelo hash do `index-*.js`. Limitação aceita pelo fundador (PWA-D29): a prova
+por `data-build` é do E2E; em ambiente publicado a prova é o hash do bundle carregado.
 
 São três identidades diferentes, e nenhuma substitui a outra (PWA-D26):
 
