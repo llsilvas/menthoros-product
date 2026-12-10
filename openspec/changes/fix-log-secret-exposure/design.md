@@ -81,7 +81,8 @@ tenant (`TenantContext.getRequiredTenantId`).
 
 **Decisão.**
 
-- Nova `TenantContextAusenteException extends IllegalStateException`, lançada por
+- Nova `TenantContextMissingException extends IllegalStateException` (identificador novo nasce em
+  inglês, ADR-0007), lançada por
   `TenantContext.getRequiredTenantId()` com a mesma mensagem de hoje.
 - Handler dedicado para ela: **idêntico ao atual** — mesmo log `SECURITY: …`, mesmo `403`, mesmo corpo.
 - `handleIllegalState` (genérico) mantém `403` e o corpo atual — **contrato intocado** — e troca só o
@@ -133,6 +134,13 @@ das superfícies desta change. A solução autorizada (opção A) é uma linha e
 `"[org.springframework.web]": info`. Ela cobre os três emissores apontados no DoR, todos sob esse
 pacote: `DispatcherServlet` (caminho e query), o resolvedor de exceções (exceção de recurso
 inexistente com o caminho) e o escritor de resposta (corpo do `404`, que ecoa o caminho).
+
+**Medição da 0.5 (2026-12-10, servidor embarcado, raiz em `DEBUG`).** Emitem o caminho:
+`DispatcherServlet`, `ResourceHttpRequestHandler`, `ExceptionHandlerExceptionResolver`,
+`HttpEntityMethodProcessor` — cobertos pela linha autorizada — e
+`org.apache.catalina.webresources.Cache` (`Increased cache size … at [/api/public/…/<token>/extra]`),
+só para rota inexistente sob prefixo sensível. Este último está **fora** de `org.springframework.web`:
+o critério de parada foi acionado e o cenário "rota inexistente em `dev`" fica pendente de decisão.
 
 **Critério de parada da 1.12.** Parar e apresentar se a 0.5 medir emissor fora de
 `org.springframework.web`, ou se a correção exigir tocar `logback-spring.xml`,

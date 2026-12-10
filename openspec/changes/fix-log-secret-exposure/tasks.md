@@ -16,91 +16,117 @@ Todo valor de segredo, token ou corpo usado em teste é sintético. Nada roda co
 
 ## 0. Verificar as premissas antes de escrever a correção
 
-- [ ] 0.1 Teste de integração curto que registra a ordem real dos filtros para uma rota de convite:
+- [x] 0.1 Teste de integração curto que registra a ordem real dos filtros para uma rota de convite:
       rate-limit antes da cadeia de segurança, `StructuredLoggingFilter` depois (premissa 1).
-- [ ] 0.2 Verificar se um prefixo com codificação de URL (`/api/public/founding%2Dinvites/<token>`)
+- [x] 0.2 Verificar se um prefixo com codificação de URL (`/api/public/founding%2Dinvites/<token>`)
       chega ao controller ou é barrado pelo firewall do Spring Security (premissa 2), e se o
       rate-limit deixa de contar nesse caso. Registrar resultado e severidade no `proposal.md`,
       questão aberta 2 — **sem corrigir o rate-limit** (`D01`): confirmado, o achado vai ao Hermes
       para qualificação. Se comprometer diretamente um critério de aceite desta change, parar a task
       afetada e apresentar a dependência.
-- [ ] 0.3 Varrer `@PathVariable` das rotas públicas e todo log de `getRequestURI`/`getServletPath`/
+- [x] 0.3 Varrer `@PathVariable` das rotas públicas e todo log de `getRequestURI`/`getServletPath`/
       `getQueryString`/`getResourcePath`/`getRequestURL` em `src/main`; registrar o `grep` e confirmar que os três prefixos e os quatro
       call sites (três filtros e o handler de recurso inexistente) são a lista completa (premissa 4).
-- [ ] 0.4 Se 0.1–0.3 contradisserem o `design.md`, **parar e reavaliar** antes do bloco 1.
-- [ ] 0.5 (`D03`) Medir, com servidor embarcado (`DispatcherServlet` real, não `MockMvc`) e os níveis
+- [x] 0.4 Se 0.1–0.3 contradisserem o `design.md`, **parar e reavaliar** antes do bloco 1.
+- [x] 0.5 (`D03`) Medir, com servidor embarcado (`DispatcherServlet` real, não `MockMvc`) e os níveis
       do perfil `dev`, quais loggers emitem o caminho, a query ou o corpo do `404` das rotas desta
       change: convite, query sensível, rota sensível inexistente e prefixo codificado. Registrar
       loggers e linhas no `design.md`. Emissor fora de `org.springframework.web` → **parar e
       apresentar**.
 - **Validação:** premissas 1, 2 e 4 do proposal respondidas por escrito; `./mvnw clean test`
+- **Resultado (2026-12-10, servidor embarcado, `fix/fix-log-secret-exposure`):**
+  - 0.1 confirmada: 12 GETs de convite com limite 10 → 10 `request_started` e duas `429` sem linha do
+    filtro de log; o rate-limit roda antes.
+  - 0.2 **confirmada**: `/api/public/athlete%2Dinvites/<token>` chega ao controller (`404` "Convite
+    inválido ou expirado") e 14 chamadas seguidas não recebem `429` com limite 10. `%74<token>` e
+    `x/../<token>` no segmento contam no limite; `..%2F` dá `400`; `;` e `//` dão `401`. Não
+    compromete critério desta change (o log vira marcador). Encaminhar ao Hermes (`D01`).
+  - 0.3: quatro call sites de log de caminho (três filtros + `handleNoResourceFound`); segredo em
+    caminho só nos três prefixos.
+  - 0.4: sem contradição com o design. Observação: na cadeia real a `NoResourceFoundException` é
+    resolvida pelo `ProblemDetailsExceptionHandler` do Spring Boot, não pelo `GlobalExceptionHandler`
+    — o handler da aplicação não é alcançado hoje; a máscara nele fica como defesa.
+  - 0.5: com raiz em `DEBUG`, emitem o caminho `DispatcherServlet`, `ResourceHttpRequestHandler`,
+    `ExceptionHandlerExceptionResolver` e `HttpEntityMethodProcessor` (todos sob
+    `org.springframework.web`) **e `org.apache.catalina.webresources.Cache`** — este só para rota
+    inexistente sob prefixo sensível. Query: só o `DispatcherServlet`. Emissor fora de
+    `org.springframework.web` → critério de parada da 1.12 acionado para esse cenário.
 
 ## 1. Máscara de caminho (GAP-183 — A1, A2, A5, A6)
 
-- [ ] 1.1 Teste primeiro (`N2`, `N3`): GET a cada rota de convite com token sintético — nenhuma linha
+- [x] 1.1 Teste primeiro (`N2`, `N3`): GET a cada rota de convite com token sintético — nenhuma linha
       capturada contém o token; a linha contém `<prefixo>***`.
-- [ ] 1.2 Teste primeiro (`A6`): `/api/public/athlete-invites/aceitar` e `/api/v1/atletas` saem
+- [x] 1.2 Teste primeiro (`A6`): `/api/public/athlete-invites/aceitar` e `/api/v1/atletas` saem
       intactas; `N7` — query string continua fora do log.
-- [ ] 1.3 Teste primeiro (`N8`), parametrizado sobre `uriParaLog`: codificação no prefixo, no
+- [x] 1.3 Teste primeiro (`N8`), parametrizado sobre `uriParaLog`: codificação no prefixo, no
       segmento, dupla codificação, `..`, `;`, `\` e `//` — a saída é o marcador fixo. Asserção sobre
       as formas crua, decodificada e parcialmente decodificada.
-- [ ] 1.4 Implementar em `StructuredLoggingFilter.uriParaLog`: três prefixos, exceção literal
+- [x] 1.4 Implementar em `StructuredLoggingFilter.uriParaLog`: três prefixos, exceção literal
       `aceitar`, marcador fixo para URI não canônica, sem decodificar (design D1).
-- [ ] 1.5 Teste primeiro (`N1`, `N4`): rate-limit estourado no webhook — a linha
+- [x] 1.5 Teste primeiro (`N1`, `N4`): rate-limit estourado no webhook — a linha
       `Rate-limit excedido` não contém o segredo e contém `/api/v1/garmin/webhook/***`; idem com
       webhook desligado.
-- [ ] 1.6 `PublicEndpointRateLimitFilter:141` passa a logar via `uriParaLog`. O casamento de rota
+- [x] 1.6 `PublicEndpointRateLimitFilter:141` passa a logar via `uriParaLog`. O casamento de rota
       (`politicaDe`) não muda.
-- [ ] 1.7 Teste primeiro: webhook com JWT sem `tenant_id` — o log de rejeição não contém o segredo.
-- [ ] 1.8 `JwtTenantFilter:95, 114, 147` passam a logar via `uriParaLog`.
-- [ ] 1.9 Teste primeiro: GET a `/api/public/founding-invites/<token>/extra` — o `WARN` de recurso
+- [x] 1.7 Teste primeiro: webhook com JWT sem `tenant_id` — o log de rejeição não contém o segredo.
+- [x] 1.8 `JwtTenantFilter:95, 114, 147` passam a logar via `uriParaLog`.
+- [x] 1.9 Teste primeiro: GET a `/api/public/founding-invites/<token>/extra` — o `WARN` de recurso
       inexistente não contém o token; `uriParaLog` casa o prefixo com e sem barra inicial; incluir um caso com prefixo
       codificado.
-- [ ] 1.10 `GlobalExceptionHandler.handleNoResourceFound` loga via `uriParaLog` (corpo da resposta
+- [x] 1.10 `GlobalExceptionHandler.handleNoResourceFound` loga via `uriParaLog` (corpo da resposta
       inalterado).
-- [ ] 1.11 Teste pela cadeia real (`MockMvc` com os filtros, níveis do perfil `cloud`): `N2`, `N3`,
+- [x] 1.11 Teste pela cadeia real (servidor embarcado em vez de `MockMvc` — cobre Tomcat e o
+      `DispatcherServlet` real; níveis do perfil `cloud`): `N2`, `N3`,
       `N7` e a rota sensível inexistente — inspecionar mensagem, MDC e throwable de cada evento.
 - [ ] 1.12 (`D03`, opção A) Teste primeiro, com servidor embarcado e os níveis de `dev`: convite,
       query sensível, rota sensível inexistente e prefixo codificado — nenhum logger emite o token
       nem o valor (mensagem, MDC e throwable). Asserção separada: `application-dev.yml` declara
       `org.springframework.web` em `INFO`. Aplicar essa linha. **Parar e apresentar** se a correção
       exigir tocar `logback-spring.xml`, `application-cloud.yml` ou mais de um logger.
+      **Parcial (2026-12-10):** a linha autorizada foi aplicada e o teste de `dev` passa para convite,
+      prefixo codificado e query. **Pendente — impedimento apresentado ao fundador:** rota inexistente
+      sob prefixo sensível ainda sai em `DEBUG` por `org.apache.catalina.webresources.Cache`; zerar
+      exige um segundo logger em `application-dev.yml`, fora da exceção autorizada.
 - **Validação:** `./mvnw clean test`
 
 ## 2. Corpo de resposta do provedor (GAP-184 — A3, A6)
 
-- [ ] 2.1 Teste primeiro (`N5`): `WebClientResponseException` `400` com marcador sintético no corpo na
+- [x] 2.1 Teste primeiro (`N5`): `WebClientResponseException` `400` com marcador sintético no corpo na
       troca de token — nenhuma linha capturada contém o marcador; a mensagem da exceção lançada (e a
       da `cause`) não contém o marcador; o log traz status e `authorization_code`.
-- [ ] 2.2 Teste primeiro (`N6`): mesma falha no caminho de renovação (`getValidToken` com token a
+- [x] 2.2 Teste primeiro (`N6`): mesma falha no caminho de renovação (`getValidToken` com token a
       expirar) — nenhuma linha contém o marcador; o log traz `refresh_token`; o efeito sobre a
       integração é o mesmo de antes (teste de caracterização — não afirmar desativação persistida).
-- [ ] 2.3 Implementar em `StravaOAuthServiceImpl`: `callTokenEndpoint` recebe a operação; log e
+- [x] 2.3 Implementar em `StravaOAuthServiceImpl`: `callTokenEndpoint` recebe a operação; log e
       mensagem com status + operação, sem corpo; linha 115 loga a classe da exceção (design D2).
 - **Validação:** `./mvnw clean test`
 
 ## 3. Rótulo do handler global (GAP-184 — A4)
 
-- [ ] 3.1 Teste primeiro (`N9`): a exceção da falha de token do Strava atravessa o handler — o log
+- [x] 3.1 Teste primeiro (`N9`): a exceção da falha de token do Strava atravessa o handler — o log
       não contém o marcador do corpo nem o rótulo de tenant, e traz classe e mensagem; a resposta
       segue `403` com o mesmo corpo.
-- [ ] 3.2 Teste primeiro: `TenantContext` vazio — o rótulo `SECURITY: Contexto de tenant ausente ou
+- [x] 3.2 Teste primeiro: `TenantContext` vazio — o rótulo `SECURITY: Contexto de tenant ausente ou
       inválido` continua sendo emitido; resposta `403` com o mesmo corpo.
       (`GlobalExceptionHandlerTenantTest` existente continua verde sem edição.)
-- [ ] 3.3 Criar `TenantContextAusenteException extends IllegalStateException`;
+- [x] 3.3 Criar `TenantContextMissingException extends IllegalStateException`;
       `TenantContext.getRequiredTenantId()` passa a lançá-la com a mesma mensagem.
-- [ ] 3.4 `GlobalExceptionHandler`: handler dedicado (comportamento atual) + `handleIllegalState`
+- [x] 3.4 `GlobalExceptionHandler`: handler dedicado (comportamento atual) + `handleIllegalState`
       com rótulo neutro, mantendo `ex.getMessage()` (design D3).
 - **Validação:** `./mvnw clean test`
 
 ## 4. Regressão e entrega
 
-- [ ] 4.1 (`A5`) Conferir que cada teste de não exposição busca os três valores sintéticos no log
+- [x] 4.1 (`A5`) Conferir que cada teste de não exposição busca os três valores sintéticos no log
       capturado inteiro (logger raiz), não só na classe sob teste.
-- [ ] 4.2 (`A7`) `./mvnw clean verify` verde.
-- [ ] 4.3 Atualizar este `tasks.md` e o `proposal.md` (premissas e questões abertas com o resultado
+- [x] 4.2 (`A7`) `./mvnw clean verify` verde.
+- [x] 4.3 Atualizar este `tasks.md` e o `proposal.md` (premissas e questões abertas com o resultado
       do bloco 0).
 - **Validação:** `./mvnw clean verify`
+- **Resultado (2026-12-10):** `./mvnw clean verify` verde — 15.593 testes unitários e 383 de integração,
+  0 falhas. Uma rodada anterior teve 1 falha em `StravaActivityPullTest` (teste que não toca o código
+  desta change); não reproduziu em 12 repetições (6 na branch, 6 em `develop`) nem na segunda rodada
+  completa. Causa não identificada — tratar como intermitência a observar.
 
 ---
 

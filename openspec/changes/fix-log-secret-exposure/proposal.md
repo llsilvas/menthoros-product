@@ -245,10 +245,10 @@ Sem split: a change é pequena, e separar os dois gaps daria dois PRs sobre a me
 **Premissas assumidas**
 
 1. A ordem real dos filtros é a que as anotações indicam: rate-limit antes da cadeia de segurança,
-   `StructuredLoggingFilter` depois. Conferida só por leitura — a task 0.1 confirma por teste.
-2. Prefixo com codificação de URL roteia para o controller (`INFERENCE`). Se a task 0.2 mostrar que
-   o firewall do Spring Security barra antes, `N8` continua valendo para o filtro de rate-limit, que
-   roda antes do firewall.
+   `StructuredLoggingFilter` depois. **Confirmada em execução** (task 0.1, 2026-12-10).
+2. Prefixo com codificação de URL roteia para o controller. **Confirmado em execução** (task 0.2):
+   chega ao controller e **não conta no rate-limit** — achado a encaminhar ao Hermes (`D01`).
+   O firewall do Spring Security barra só as formas com `..%2F` (`400`); `;` e `//` caem em `401`.
 3. Nenhum alerta ou dashboard depende do texto das linhas que mudam.
 4. Token de convite e segredo de webhook são os únicos segredos em caminho. A task 0.3 varre os
    `@PathVariable` de rotas públicas para confirmar.
