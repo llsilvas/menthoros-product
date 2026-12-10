@@ -41,7 +41,9 @@ código dá `S` — ver "Complexidade determinada")
   seguir com a task afetada. **Complemento (2026-12-10, opção A):** o impedimento foi apresentado no
   DoR — o `DispatcherServlet` loga caminho e query em `DEBUG` por um caminho que a máscara não
   alcança — e o fundador autorizou a exceção pontual: logger `org.springframework.web` em `INFO`,
-  só em `application-dev.yml`.
+  só em `application-dev.yml`. **Segundo complemento (2026-12-10):** a medição da task 0.5 achou o
+  cache de recursos do Tomcat emitindo o caminho de rota inexistente em `DEBUG`; o fundador autorizou
+  o segundo logger, `org.apache.catalina` em `INFO`, no mesmo arquivo.
 - **D04 — Exposição histórica.** Fora do escopo: rotação de credencial, purga de log, política de
   retenção e investigação de incidente em produção. Fica registrada a necessidade de avaliação
   posterior — sem declarar incidente nem exposição real de credencial válida.
@@ -148,8 +150,8 @@ Tudo em `apps/menthoros-backend`. Detalhe e alternativas em `design.md`.
 - `GAP-171` (segredo em variável de ambiente, vault, rotação, falha de boot) — fora, por decisão do
   handoff §5.2 e §5.4.
 - Alterar `application-cloud.yml`, `logback-spring.xml` ou `.gitignore`, e alterar nível de log fora
-  da exceção pontual de `D03`: **um** logger (`org.springframework.web`, para `INFO`) em
-  `application-dev.yml`.
+  da exceção pontual de `D03`: **dois** loggers (`org.springframework.web` e `org.apache.catalina`,
+  para `INFO`) em `application-dev.yml`.
 - "Sanitizar todo log" ou remover `ex.getMessage()` de toda exceção. O alvo é caminho de requisição
   e corpo de resposta de terceiro.
 - Corrigir o casamento de rota do rate-limit (contorno por codificação) — outro defeito, outra change.
@@ -223,7 +225,7 @@ Sem split: a change é pequena, e separar os dois gaps daria dois PRs sobre a me
 | Arquivos de produção | 6 alterados + 1 exceção nova |
 | Contrato de API | nenhum — status e corpo de resposta preservados |
 | Banco / migration | nenhum |
-| Configuração | uma linha em `application-dev.yml` (logger `org.springframework.web` em `INFO`, decisão `D03`). `cloud` e `logback-spring.xml` intocados. Custo: sem `DEBUG` do Spring MVC em desenvolvimento local |
+| Configuração | duas linhas em `application-dev.yml` (loggers `org.springframework.web` e `org.apache.catalina` em `INFO`, decisão `D03`). `cloud` e `logback-spring.xml` intocados. Custo: sem `DEBUG` do Spring MVC em desenvolvimento local |
 | Frontend | nenhum |
 | Formato de log | linhas `request_started`/`request_completed` das rotas de convite passam a sair mascaradas; a linha de falha do Strava perde `body=`; `IllegalStateException` que não é de tenant muda de rótulo. Alerta ou dashboard que filtre por esses textos precisa de conferência — não há nenhum conhecido |
 

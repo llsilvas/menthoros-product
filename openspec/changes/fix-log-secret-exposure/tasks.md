@@ -78,15 +78,16 @@ Todo valor de segredo, token ou corpo usado em teste é sintético. Nada roda co
 - [x] 1.11 Teste pela cadeia real (servidor embarcado em vez de `MockMvc` — cobre Tomcat e o
       `DispatcherServlet` real; níveis do perfil `cloud`): `N2`, `N3`,
       `N7` e a rota sensível inexistente — inspecionar mensagem, MDC e throwable de cada evento.
-- [ ] 1.12 (`D03`, opção A) Teste primeiro, com servidor embarcado e os níveis de `dev`: convite,
+- [x] 1.12 (`D03`, opção A) Teste primeiro, com servidor embarcado e os níveis de `dev`: convite,
       query sensível, rota sensível inexistente e prefixo codificado — nenhum logger emite o token
       nem o valor (mensagem, MDC e throwable). Asserção separada: `application-dev.yml` declara
       `org.springframework.web` em `INFO`. Aplicar essa linha. **Parar e apresentar** se a correção
       exigir tocar `logback-spring.xml`, `application-cloud.yml` ou mais de um logger.
-      **Parcial (2026-12-10):** a linha autorizada foi aplicada e o teste de `dev` passa para convite,
-      prefixo codificado e query. **Pendente — impedimento apresentado ao fundador:** rota inexistente
-      sob prefixo sensível ainda sai em `DEBUG` por `org.apache.catalina.webresources.Cache`; zerar
-      exige um segundo logger em `application-dev.yml`, fora da exceção autorizada.
+      **Concluída (2026-12-10):** a 0.5 achou um emissor fora de `org.springframework.web`
+      (`org.apache.catalina.webresources.Cache`, rota inexistente sob prefixo sensível); o impedimento
+      foi apresentado e o fundador autorizou o segundo logger (`org.apache.catalina` em `INFO`), só em
+      `application-dev.yml`. O IT de `dev` cobre convite, prefixo codificado, query, webhook e rota
+      inexistente, e confere as duas linhas no arquivo.
 - **Validação:** `./mvnw clean test`
 
 ## 2. Corpo de resposta do provedor (GAP-184 — A3, A6)
@@ -124,7 +125,7 @@ Todo valor de segredo, token ou corpo usado em teste é sintético. Nada roda co
       do bloco 0).
 - **Validação:** `./mvnw clean verify`
 - **Resultado (2026-12-10):** `./mvnw clean verify` verde — 15.593 testes unitários e 383 de integração,
-  0 falhas. Uma rodada anterior teve 1 falha em `StravaActivityPullTest` (teste que não toca o código
+  0 falhas (repetido verde depois do segundo logger). Uma rodada anterior teve 1 falha em `StravaActivityPullTest` (teste que não toca o código
   desta change); não reproduziu em 12 repetições (6 na branch, 6 em `develop`) nem na segunda rodada
   completa. Causa não identificada — tratar como intermitência a observar.
 

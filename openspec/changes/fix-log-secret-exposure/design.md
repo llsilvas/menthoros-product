@@ -140,7 +140,8 @@ inexistente com o caminho) e o escritor de resposta (corpo do `404`, que ecoa o 
 `HttpEntityMethodProcessor` — cobertos pela linha autorizada — e
 `org.apache.catalina.webresources.Cache` (`Increased cache size … at [/api/public/…/<token>/extra]`),
 só para rota inexistente sob prefixo sensível. Este último está **fora** de `org.springframework.web`:
-o critério de parada foi acionado e o cenário "rota inexistente em `dev`" fica pendente de decisão.
+o critério de parada foi acionado, o impedimento foi apresentado e o fundador autorizou o segundo
+logger (`"[org.apache.catalina]": info`), aplicado no mesmo arquivo.
 
 **Critério de parada da 1.12.** Parar e apresentar se a 0.5 medir emissor fora de
 `org.springframework.web`, ou se a correção exigir tocar `logback-spring.xml`,
