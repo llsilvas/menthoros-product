@@ -135,23 +135,49 @@ Todo valor de segredo, token ou corpo usado em teste é sintético. Nada roda co
 
 **Estado:** VALIDATION_PENDING
 
-Engenharia concluída em 2026-12-11: PR backend #285 mergeado em `develop` (merge `d4ae47d3`). Deploy no
-ambiente de testes não conferido. Os itens abaixo aguardam a autorização de execução do fundador
-(`D02`); o prazo de 7 dias só começa a contar a partir dela.
+Engenharia concluída em 2026-12-11: PR backend #285 mergeado em `develop` (merge `d4ae47d3`), implantado
+no ambiente de testes. Execução da validação autorizada pelo fundador em 2026-12-11 (`D02`); prazo dos
+itens abertos: 2026-12-18. 5.1 e 5.3 aprovadas; 5.2 não reproduzida (ver registro).
 
-Decisão `D02`. Ambiente: **testes (`develop`, Railway)** — nunca produção. Só valores sintéticos,
-nenhuma credencial real. **A execução depende de autorização específica do fundador.** Concluir esta
-seção não fecha `GAP-183` nem `GAP-184`: fechamento é decisão registrada no G5.
-Prazo de cada item: 7 dias depois do deploy em `develop`, contados da autorização de execução.
-
-- [ ] 5.1 (`A2`, `A6`) · testes · backend — GET a `/api/public/founding-invites/<token sintético>` e
+- [x] 5.1 (`A2`, `A6`) · testes · backend — GET a `/api/public/founding-invites/<token sintético>` e
       a `/api/public/athlete-invites/<token sintético>`; no log do serviço, as linhas da requisição
       trazem `<prefixo>***` e a busca pelo token devolve zero.
+  - critério: A2, A6 · ambiente: testes (`develop`, `api-develop.menthoros.com`) · componente: backend
+  - SHA ou versão: `d4ae47d3` (deploy `SUCCESS` observado no Railway, ambiente `develop`) · data: 2026-12-11
+  - resultado: aprovado · evidência: 15 GETs ao convite de fundador e 1 ao de atleta, com tokens
+    sintéticos (`sinteticoFND1796981631aaaa`, `sinteticoATL1796981631bbbb`), todos `404`; o log do
+    serviço traz `uri=/api/public/founding-invites/***` e `uri=/api/public/athlete-invites/***`; busca
+    pelos dois tokens no log: 0 ocorrências
+  - responsável: Claude Code, autorizado pelo fundador em 2026-12-11 · limitações: só o nível de log do ambiente (`cloud`); log de borda do Railway não lido
 - [ ] 5.2 (`A1`) · testes · backend — POSTs a `/api/v1/garmin/webhook/<valor sintético>` acima do
       limite; a linha `Rate-limit excedido` traz `/api/v1/garmin/webhook/***` e a busca pelo valor
       devolve zero.
-- [ ] 5.3 (`A3`, `A4`) · testes · backend — callback do Strava com `code` sintético inválido para um
+  - critério: A1 · ambiente: testes (`develop`, `api-develop.menthoros.com`) · componente: backend
+  - SHA ou versão: `d4ae47d3` (deploy `SUCCESS` observado no Railway, ambiente `develop`) · data: 2026-12-11
+  - resultado: **reprovado — não reproduzido** · evidência: 570 POSTs com valor sintético
+    (`sinteticoGRM1796981631cccc`), 420 deles em 6 s com 30 conexões paralelas, contra um limite
+    default de 300/min: todos `404`, nenhum `429`, nenhuma linha `Rate-limit excedido` no log. O que
+    foi observado: as linhas da requisição trazem `uri=/api/v1/garmin/webhook/***` e a busca pelo
+    valor no log dá 0. O mesmo aconteceu na consulta de convite (15 GETs em sequência, limite 10,
+    nenhum `429`): **o rate-limit não disparou no ambiente de testes** para um cliente externo, com 1
+    réplica e sem variável de limite configurada. Causa não investigada — hipótese: o IP que chega ao
+    filtro varia por requisição atrás do proxy do Railway. Achado novo, fora do escopo desta change.
+  - responsável: Claude Code, autorizado pelo fundador em 2026-12-11 · limitações: a linha de log do rate-limit só foi provada em teste automatizado
+  - adiada — motivo: depende de o rate-limit disparar no ambiente · responsável: fundador (decidir
+    se vira change própria ou se o item sai) · prazo: 2026-12-18
+  - critério: A1 · evidência esperada: linha `Rate-limit excedido` com `/api/v1/garmin/webhook/***` ·
+    referência: este registro
+- [x] 5.3 (`A3`, `A4`) · testes · backend — callback do Strava com `code` sintético inválido para um
       atleta de teste; o log traz status e operação, sem corpo de resposta e sem o rótulo de tenant.
       Pré-requisito: um atleta existente no ambiente de testes e o app Strava de testes configurado —
       a chamada vai ao Strava real, que recusa o `code`.
+  - critério: A3, A4 · ambiente: testes (`develop`, `api-develop.menthoros.com`) · componente: backend
+  - SHA ou versão: `d4ae47d3` (deploy `SUCCESS` observado no Railway, ambiente `develop`) · data: 2026-12-11
+  - resultado: aprovado · evidência: GET ao callback com `code` sintético e `state` de um atleta de
+    teste sem integração; resposta `403`; log: `Falha no endpoint de token do Strava: status=400
+    operacao=authorization_code` e `Estado inválido não mapeado (IllegalStateException): …`, sem corpo
+    do provedor e sem o rótulo `SECURITY: Contexto de tenant`; busca pelo `code` no log: 0; `uri` sem
+    query; nenhuma integração criada para o atleta
+  - responsável: Claude Code, autorizado pelo fundador em 2026-12-11 · limitações: só a troca de código; a renovação (N6) não foi exercitada em ambiente
 - [ ] 5.4 Registrar em cada item a data, o commit implantado e o resultado da busca.
+  - 5.1 e 5.3 registradas em 2026-12-11; fica aberta enquanto a 5.2 estiver.
