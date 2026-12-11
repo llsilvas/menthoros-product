@@ -133,6 +133,12 @@ Todo valor de segredo, token ou corpo usado em teste é sintético. Nada roda co
 
 ## Validação pós-deploy
 
+**Estado:** VALIDATION_PENDING
+
+Engenharia concluída em 2026-12-11: PR backend #285 mergeado em `develop` (merge `d4ae47d3`). Deploy no
+ambiente de testes não conferido. Os itens abaixo aguardam a autorização de execução do fundador
+(`D02`); o prazo de 7 dias só começa a contar a partir dela.
+
 Decisão `D02`. Ambiente: **testes (`develop`, Railway)** — nunca produção. Só valores sintéticos,
 nenhuma credencial real. **A execução depende de autorização específica do fundador.** Concluir esta
 seção não fecha `GAP-183` nem `GAP-184`: fechamento é decisão registrada no G5.
