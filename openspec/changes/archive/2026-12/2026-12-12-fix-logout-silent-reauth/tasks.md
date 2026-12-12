@@ -78,7 +78,13 @@ TDD (teste primeiro). Em `apps/menthoros-front`, no worktree da change
 
 ## Validação pós-deploy
 
-- [ ] V1 Em `develop`, conta sintética, 3 tentativas: clicar em Sair e confirmar; abrir o app de
+**Estado:** VALIDATED
+
+- [x] V1 Em `develop`, conta sintética, 3 tentativas: clicar em Sair e confirmar; abrir o app de
       novo. Esperado: **0 de 3** reaberturas sem credencial (o Keycloak pede senha nas três).
       Registrar data, commit e ambiente. Se houver reabertura, reabrir o escopo adiado (marca de
       `prompt=none`). Produção (`main`) fora desta change.
+  - critério: A1–A5 · ambiente: testes (`app-develop.menthoros.com`) · componente: front
+  - SHA ou versão: merge `5188ce7` (PR #246), bundle `index-ChlAUkBs.js` observado no ambiente · data: 2026-12-12
+  - resultado: aprovado — 0 reaberturas sem credencial · evidência: tentativa 1 (agente, Chrome): Sair → Keycloak → landing `#/`; `#/athlete/profile` abriu "Entre na sua conta" no Keycloak; tentativas 2–3 feitas pelo usuário no mesmo ambiente, relatadas como "funcionando"
+  - responsável: Leandro (usuário) + agente · limitações: conta de teste do atleta Leandro em develop, não conta recém-criada; tentativas 2–3 com relato verbal, sem captura; aba aberta antes do deploy só pega a correção após aceitar "Nova versão disponível" (service worker); retorno à landing em vez do login é o GAP-185 (`fix-logout-redirect-to-login`)
