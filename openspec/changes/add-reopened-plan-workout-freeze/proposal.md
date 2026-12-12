@@ -5,7 +5,7 @@ do atleta; dois repositórios; risco de autorização; incerteza de design sobre
 treino em revisão)
 **Iniciativa:** INI-04
 **Gaps:** GAP-141
-**Decisões:** P-01 opção B com marcador novo (fundador, 2026-12-11), Q5 entra antes do pilot (fundador, 2026-12-12), R86-D08, G7-D04 alternativa B
+**Decisões:** P-01 opção B com marcador novo (fundador, 2026-12-11), Q1 selo sem conteúdo, Q2 recusar exclusão, Q3 destaque na fila, Q5 antes do pilot (fundador, 2026-12-12), R86-D08, G7-D04 alternativa B
 **Evidências:** HND-INI-04-20261210, EV-20261205-277, EV-20261205-278, EV-20261205-279, EV-20261205-280, EV-20261205-281
 
 ## Status
@@ -31,6 +31,16 @@ A decisão foi tomada conhecendo o achado abaixo, que corrige a premissa do hand
 **Questão aberta 5 (2026-12-12): entra antes do pilot.** O fundador decidiu não esperar o primeiro uso
 real de reabertura por prova, mesmo com 0 de 10 planos reabertos em produção. Isso não autoriza a
 implementação: as questões 1, 2, 3 e 6 continuam abertas, e o DoR só roda depois delas.
+
+**Questões abertas 1, 2 e 3 (2026-12-12)**: o fundador aceitou as três recomendações da revisão de
+produto.
+
+1. **O que o atleta vê:** o dia aparece com selo e sem conteúdo. Fica a premissa atual.
+2. **Exclusão durante a reabertura:** recusada pela API, com mensagem pedindo que o treinador edite.
+   Sai dos Non-goals e vira requisito.
+3. **Reabertura esquecida:** a fila de atenção destaca plano reaberto com treino em revisão para hoje
+   ou amanhã. Nunca publica sozinho por prazo. Entra no escopo; se o custo tirar a change do tamanho
+   `M`, vira change própria (decisão na revisão do desenho, questão 6).
 
 ## Why
 
@@ -77,14 +87,19 @@ reenvio acontece na re-aprovação (`PlanoAprovadoEvent`). Isso é consistente c
 5. **Plano do atleta:** a resposta com papel `ATLETA` informa que o plano está em revisão e quais dias
    têm treino em revisão; o conteúdo desses treinos não é entregue.
 6. **Front do atleta:** selo "em revisão pelo treinador" no plano e no dia afetado.
+7. **Exclusão recusada:** excluir treino de plano reaberto responde erro de domínio pedindo que o
+   treinador edite (questão 2).
+8. **Fila de atenção:** plano reaberto com treino em revisão para hoje ou amanhã aparece destacado
+   (questão 3). **Recomendado sair para change própria** (`design.md` `D10`); decisão pendente.
+9. **Push respeita o marcador:** treino em revisão não vai ao relógio por evento nem por retry
+   (`D6`, `PM-3`).
+10. **Edição, aprovação e reabertura serializadas** por lock do plano (`D7`, `PM-4`).
 
 ## Non-goals
 
 - Entidade de versão da semana e prova histórica de "como a semana estava quando foi aprovada"
   (opção `C`). `GAP-141` fica **parcialmente** coberto: a exposição de rascunho é contida; a prova
   histórica não existe. Não declarar o gap coberto por inteiro.
-- Congelar **exclusão**: treino apagado durante a reabertura some para o atleta na hora. Sem versão
-  não há o que mostrar (ver questão aberta 2).
 - Mostrar ao atleta o conteúdo anterior do treino editado. O treino em revisão fica oculto, não
   congelado no valor antigo (ver questão aberta 1).
 - Alterar a decisão D4 de `prova-no-plano-semanal`: o treino `PROVA` inserido pela reabertura continua
@@ -92,7 +107,6 @@ reenvio acontece na re-aprovação (`PlanoAprovadoEvent`). Isso é consistente c
 - Edição em plano `APROVADO` (`coach-editar-treino-aprovado`): continua publicando na hora — ali a
   edição é o ato de autoridade do treinador.
 - `GAP-111`, `GAP-131`, `GAP-148`, `GAP-149`, `GAP-153`, `GAP-159`.
-- Predicado no processador de push (`M8`).
 
 ## Critérios de aceite
 
@@ -106,6 +120,11 @@ reenvio acontece na re-aprovação (`PlanoAprovadoEvent`). Isso é consistente c
 | `N7c` | **Given** treino criado ou movido de data durante a reabertura, **Then** tratado como `N7` | teste com fixture |
 | `N7d` | **Given** plano `APROVADO` (não reaberto) e treino editado pelo treinador, **Then** o marcador não liga e o treino continua visível (não regressão de `coach-editar-treino-aprovado`) | teste de não regressão |
 | `N7e` | **Given** plano reaberto, aprovado e reaberto de novo sem nova edição, **Then** nenhum treino está em revisão | teste com fixture |
+| `N7f` | **Given** plano reaberto, **When** o treinador exclui um treino, **Then** erro de domínio pedindo edição e treino inalterado; em plano nunca aprovado a exclusão continua | teste com fixture |
+| `N7g` | **Given** treino em revisão com push pendente de retry, **When** o scheduler roda, **Then** nada é enviado, o estado de sincronização não muda e a versão aprovada no relógio não é apagada; na re-aprovação o conteúdo novo é enviado | teste de service |
+| `N7h` | **Given** edição de treino e aprovação do mesmo plano concorrentes, em qualquer ordem, **Then** nenhum treino termina em revisão com o plano `APROVADO` | teste concorrente com banco real |
+| `N7i` | **Given** plano reaberto, **When** a prova vinculada é editada (atleta ou treinador), **Then** o treino `PROVA` é atualizado e continua visível | teste com fixture |
+| `N7j` | **Given** treino em revisão, **When** o atleta usa escrita por ID ou registro manual, **Then** mesmo 404 de ID inexistente e nenhum vínculo | teste com fixture |
 | — | Suíte dos dois repositórios verde; isolamento por tenant preservado | `./mvnw clean verify`; `npm run lint && npm run build` |
 
 ## Métrica de sucesso
@@ -150,8 +169,11 @@ Veredito `needs-attention`: **o desenho não está pronto para implementação.*
 | `PM-6` | **Escrita por ID e análise do realizado** (`PM-1`, `PM-2` da change irmã) valem aqui também: treino com `revisao_pendente` continua alterável por ID e visível na análise | depende da resposta à questão aberta 5 de `fix-athlete-visibility-predicate` |
 | — | `PlanoReviewServiceImpl:275` é **rejeição**, não um segundo caminho de aprovação | Erro meu, corrigido em `D3` e na tabela de riscos. Conferido |
 
-`PM-3` e `PM-4` são defeitos de desenho, não lacunas de teste. A change permanece em **Refine** e o
-`design.md` precisa de revisão antes do DoR (questão aberta 6).
+`PM-3` e `PM-4` são defeitos de desenho, não lacunas de teste. **Revisão do desenho em 2026-12-12**:
+`PM-3` → `D6` (gate em `claimNaTx` e no filtro do retry), `PM-4` → `D7` (lock pessimista do plano em
+edição, aprovação e reabertura; limpeza por entidade, sem `update` em lote), `PM-5` → `D8` (treino
+`PROVA` editado pela prova não liga o marcador), `PM-6` → `D4` (constante de treino também na escrita
+por ID e no registro manual). O DoR com nova passada do Codex ainda não rodou.
 
 ## Product review (2026-12-11, `product-reviewer`)
 
@@ -183,21 +205,25 @@ Premissas que o revisor apontou como não declaradas, agora registradas:
 2. "Plano reaberto" = `AGUARDANDO_REVISAO` com `motivo_reabertura` preenchido — a mesma definição do
    predicado atual.
 3. Edição durante a reabertura é sempre do treinador (`TECNICO`/`ADMIN`); o atleta não edita treino.
-   **Contestada por `PM-5`**: o atleta altera o treino `PROVA` ao editar a prova.
-4. A reabertura por prova só escreve o treino `PROVA`; não altera treinos vizinhos. **Não verificada**
-   — task 0.3. Se falsa, esses treinos vazariam sem marcador.
+   **Corrigida (2026-12-12, `D8`)**: o atleta altera o treino `PROVA` ao editar a prova, e essa
+   escrita fica visível de propósito — o conteúdo vem da prova, não da prescrição.
+4. A reabertura por prova só escreve o treino `PROVA`; não altera treinos vizinhos. **Verificada
+   (2026-12-12, task 0.3)**: remove os `PENDENTE` da data da prova e insere o `PROVA`; nenhum vizinho.
 
 **Em aberto**
 
-1. **O que o atleta vê no dia em revisão.** Assumido: o dia aparece com o selo e sem conteúdo.
+1. ~~**O que o atleta vê no dia em revisão.**~~ **Respondida (2026-12-12): selo sem conteúdo.** Assumido: o dia aparece com o selo e sem conteúdo.
    Alternativa: mostrar o treino como estava antes da edição — exige guardar o snapshot anterior
    também na reabertura (estender o caminho de `PostApprovalEditRecorder`) e renderizar a partir dele.
    Mais fiel ao "congelar", bem mais código. Decisão de produto; a spec segue a premissa.
-2. **Exclusão durante a reabertura.** Assumido: fora do escopo, com a limitação declarada. Alternativa
+2. ~~**Exclusão durante a reabertura.**~~ **Respondida (2026-12-12): recusar.** Assumido antes: fora do escopo, com a limitação declarada. Alternativa
    barata: recusar exclusão em plano reaberto e pedir que o treinador edite. Muda o fluxo do treinador.
-3. **Reabertura sem re-aprovação.** Vale um lembrete ao treinador além da fila de atenção atual?
+3. ~~**Reabertura sem re-aprovação.**~~ **Respondida (2026-12-12): destaque na fila de atenção, sem publicação automática.** Vale um lembrete ao treinador além da fila de atenção atual?
 4. **Texto do selo** para o atleta — passa pelo skill de copy antes do front.
-6. **Revisão do desenho por `PM-3`, `PM-4` e `PM-5`.** Gate no processador de push, coordenação entre
+6. ~~**Revisão do desenho por `PM-3`, `PM-4` e `PM-5`.**~~ **Revisado (2026-12-12)**: `D6`, `D7`, `D8`
+   no `design.md`. Tamanho continua `M` **se** o destaque na fila (`D10`) sair para change própria;
+   com ele, `L`. A opção `B` segue mais barata que a `C`. Falta o DoR.
+   Texto original: Gate no processador de push, coordenação entre
    edição e aprovação, e tratamento da edição de prova. Os três aumentam o esforço; `PM-3` tira `M8`
    dos Non-goals. Vale reavaliar se o tamanho continua `M` e se a opção `B` segue sendo a mais barata
    frente à `C`.

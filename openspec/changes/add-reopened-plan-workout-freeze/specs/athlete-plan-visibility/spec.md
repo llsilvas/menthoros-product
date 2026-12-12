@@ -67,3 +67,47 @@ A resposta do plano para `TECNICO`/`ADMIN` NÃO DEVE omitir treino em revisão.
 - **Given** o plano de `N7`
 - **When** o treinador consulta o plano do atleta
 - **Then** o treino editado vem com o conteúdo novo
+
+## Requirement: Treino em revisão não vai ao dispositivo
+
+O push ao dispositivo (evento de aprovação, edição ou retry) NÃO DEVE enviar treino em revisão, e NÃO
+DEVE apagar do dispositivo a versão aprovada anterior.
+
+#### Scenario: N7g — retry pendente durante a reabertura
+- **Given** um treino com push pendente de retry, e o plano reaberto com esse treino editado
+- **When** o scheduler de retry roda
+- **Then** nada é enviado e o estado de sincronização não muda
+- **And** a versão aprovada anterior continua no dispositivo
+- **When** o treinador aprova o plano
+- **Then** o conteúdo novo é enviado
+
+## Requirement: Exclusão recusada em plano reaberto
+
+O treinador NÃO DEVE excluir treino de plano reaberto; DEVE editar.
+
+#### Scenario: N7f — exclusão em plano reaberto
+- **Given** um plano reaberto
+- **When** o treinador exclui um treino
+- **Then** erro de domínio pedindo edição, e o treino permanece
+- **And** em plano `AGUARDANDO_REVISAO` nunca aprovado a exclusão continua permitida
+
+## Requirement: Edição e aprovação não deixam treino oculto em plano aprovado
+
+#### Scenario: N7h — edição e aprovação concorrentes
+- **Given** uma edição de treino e uma aprovação do mesmo plano reaberto, ao mesmo tempo
+- **When** as duas terminam, em qualquer ordem
+- **Then** nenhum treino do plano `APROVADO` está em revisão
+
+## Requirement: Treino da prova acompanha a prova
+
+#### Scenario: N7i — prova editada durante a reabertura
+- **Given** um plano reaberto com treino `PROVA` vinculado
+- **When** o atleta ou o treinador edita a prova sem mudar a data
+- **Then** o treino `PROVA` é atualizado e continua visível ao atleta
+
+## Requirement: Treino em revisão fora da escrita do atleta
+
+#### Scenario: N7j — escrita por ID e registro manual
+- **Given** um treino em revisão
+- **When** o atleta marca o treino como perdido por ID, ou registra manualmente um treino da mesma data e tipo
+- **Then** a escrita por ID responde o mesmo 404 de ID inexistente, e o registro manual não vincula o treino

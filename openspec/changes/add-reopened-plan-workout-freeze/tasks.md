@@ -18,18 +18,18 @@ contra produção.
 
 - [ ] 0.1 Confirmar que `findVisiveisParaAtletaNoPeriodo` e `VISIVEL_AO_ATLETA` existem em `develop`.
       Se não, parar: a dependência não foi entregue.
-- [ ] 0.2 Listar **todo** ponto de escrita em `TreinoPlanejado` alcançável pelo treinador com o plano
+- [x] 0.2 Listar **todo** ponto de escrita em `TreinoPlanejado` alcançável pelo treinador com o plano
       em `AGUARDANDO_REVISAO` (editar, mover data, criar, excluir, lote, regeneração). Registrar no
-      `design.md` (`D2`). Cada um vira um caso de teste no bloco 2.
-- [ ] 0.3 Medir o que a reabertura por prova escreve nos treinos da semana além do treino `PROVA`.
-      Se alterar outros treinos, **parar e apresentar** antes do bloco 2.
-- [ ] 0.6 (`PM-3`, `PM-4`, `PM-5`) Fechar no `design.md` as três pendências do pre-mortem antes do
+      `design.md` (`D2`). Cada um vira um caso de teste no bloco 2. **Feito 2026-12-12:** tabela em `D2`.
+- [x] 0.3 Medir o que a reabertura por prova escreve nos treinos da semana além do treino `PROVA`.
+      Se alterar outros treinos, **parar e apresentar** antes do bloco 2. **Feito 2026-12-12:** nenhum vizinho (`D2`).
+- [x] 0.6 (`PM-3`, `PM-4`, `PM-5`) Fechar no `design.md` as três pendências do pre-mortem antes do
       bloco 1: gate no processador de push, coordenação edição × aprovação, edição de prova. Se o
-      tamanho sair de `M`, **parar e apresentar**.
+      tamanho sair de `M`, **parar e apresentar**. **Feito 2026-12-12:** `D6`–`D10`; `M` depende do split de `D10`.
 - [ ] 0.4 Localizar no front a tela do plano do atleta e o ponto onde o selo entra; confirmar que
       nenhum outro consumidor do DTO do plano quebra com os campos novos.
-- [ ] 0.5 Questões abertas 1 e 2 do proposal respondidas pelo fundador ou mantidas na premissa, por
-      escrito.
+- [x] 0.5 Questões abertas 1 e 2 do proposal respondidas pelo fundador ou mantidas na premissa, por
+      escrito. **Feito 2026-12-12:** 1 selo sem conteúdo, 2 recusar exclusão, 3 destaque na fila.
 - **Validação:** resultados registrados no `proposal.md`/`design.md`; `./mvnw clean test`
 
 ## 1. Marcador (backend)
@@ -46,18 +46,32 @@ contra produção.
 - [ ] 2.2 Implementar a marcação (design `D2`).
 - [ ] 2.3 Teste (vermelho) em `PlanoReviewServiceImplTest`: aprovação limpa o marcador nos dois
       caminhos (`N7b`).
-- [ ] 2.4 Implementar a limpeza em lote (design `D3`).
+- [ ] 2.4 Implementar a limpeza por entidade na aprovação (design `D3`, sem `update` em lote).
+- [ ] 2.5 Teste (vermelho) e recusa de exclusão em plano reaberto (`D9`, `N7f`).
+- [ ] 2.6 Teste (vermelho): `atualizarTreinoVinculado` não liga o marcador (`D8`, `N7i`).
+- [ ] 2.7 Lock pessimista do plano (`findByIdAndTenantIdForUpdate`) em editar, adicionar, excluir,
+      aprovar e na reabertura por prova (`D7`); IT concorrente edição × aprovação nas duas ordens (`N7h`).
 - **Validação:** `./mvnw clean test`
 
 ## 3. Predicado por treino e plano do atleta (backend)
 
 - [ ] 3.1 Estender `TreinoPlanejadoVisibilidadeAtletaTest` (vermelho): `N6`, `N7`, `N7e`.
-- [ ] 3.2 Cláusula `tp.revisaoPendente = false` em `findVisiveisParaAtletaNoPeriodo` (design `D4`).
+- [ ] 3.2 Constante `TREINO_VISIVEL_AO_ATLETA` em `findVisiveisParaAtletaNoPeriodo`,
+      `existsVisivelParaAtleta` e `findFirstForManualMatch`; estender `VisibilidadeAtletaPredicadoUnicoTest`
+      (design `D4`, `N7j`).
 - [ ] 3.3 Teste (vermelho) em `PlanoServiceImplTest`: `emRevisao`, `diasEmRevisao` e omissão para
       `ATLETA`; `TECNICO` vê tudo.
 - [ ] 3.4 Campos no DTO e omissão em `buscarPlanoPorAtleta` (design `D5`).
 - [ ] 3.5 IT do ciclo completo: aprovar → reabrir → editar treino de hoje → `N7`, `N7a` → aprovar →
       `N7b`.
+- **Validação:** `./mvnw clean verify`
+
+## 3b. Push respeita o marcador (backend)
+
+- [ ] 3b.1 Testes (vermelho) em `IntervalsIcuPushProcessorTest` e `IntervalsIcuPushListenerTest`:
+      `EM_REVISAO` sem mutação, `externalId` mantido no conjunto, sem órfão (`D6`, `N7g`).
+- [ ] 3b.2 Resultado `EM_REVISAO` em `claimNaTx`; filtro `revisaoPendente = false` em
+      `findAllAguardandoRetryIntervalsIcu`.
 - **Validação:** `./mvnw clean verify`
 
 ## 4. Selo no plano do atleta (frontend)
