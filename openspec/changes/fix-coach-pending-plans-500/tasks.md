@@ -39,5 +39,7 @@ TDD. Em `apps/menthoros-backend`, no worktree da change
 
 ## Validação pós-deploy
 
+**Estado:** VALIDATION_PENDING — PR #287 mergeado em `develop` (2026-12-12, `8135f3d`); V1 aguarda o coach logado e um plano pendente na semana.
+
 - [ ] V1 Em `develop`, com o coach logado e ≥ 1 plano `AGUARDANDO_REVISAO` no tenant com `semanaFim >= hoje`:
       `GET /api/v1/coach/planos/pendentes` responde 200 com o plano. Registrar data, SHA e ambiente.
