@@ -66,12 +66,6 @@
 - [x] 3.6 Gate: `./mvnw clean verify`
 
 ## Fase 3 — Entrega e piloto
-- [ ] 4.1 PRs mergeados em `develop` (flag `false`). Ligar `APP_COACH_ATENCAO_DOR_ENABLED=true` no
-      Railway 7 dias depois do deploy do front no ambiente **e** depois de cada coach do piloto
-      confirmar que fechou e reabriu o app (o PWA só troca de versão no cold start). Mesma regra em `main`. Confirmar com o
-      usuário antes de mudar a variável
-      — 03/12: front #241 e backend #276 mergeados em `develop`; flag ligado no Railway `develop`.
-      Falta `main`: promoção `develop → main` e os 7 dias + confirmação dos coaches
 - [x] 4.2 `episodios-dor.sql` nesta pasta (D5): um episódio por (atleta, t0), mesmos filtros da
       fila, edição do plano em ≤ 24 h (`tb_planned_workout_post_approval_edit.edited_at` entre t0 e
       t0 + 24 h, em treino planejado do atleta; t0 = `feedback_registrado_em AT TIME ZONE 'UTC'`;
@@ -80,9 +74,25 @@
       episódio novo após 7 dias, intervalo de 8 dias, `CANCELADO`, feedback atrasado, sensação
       sem `DOR`). Fuso: sem `TZ`/`user.timezone` no Railway (develop e production), no `Dockerfile`
       e nos `application*.yml`, então a JVM roda no padrão UTC da imagem e o `AT TIME ZONE 'UTC'` vale
+      (4.1, 4.3, 4.4 e 4.5 movidas para "Validação pós-deploy" em 12-12: são operação em produção.)
+
+## Validação pós-deploy
+
+**Estado:** VALIDATION_PENDING
+
+- [ ] 4.1 PRs mergeados em `develop` (flag `false`). Ligar `APP_COACH_ATENCAO_DOR_ENABLED=true` no
+      Railway 7 dias depois do deploy do front no ambiente **e** depois de cada coach do piloto
+      confirmar que fechou e reabriu o app (o PWA só troca de versão no cold start). Mesma regra em `main`. Confirmar com o
+      usuário antes de mudar a variável
+      — 03/12: front #241 e backend #276 mergeados em `develop`; flag ligado no Railway `develop`.
+      Falta `main`: promoção `develop → main` e os 7 dias + confirmação dos coaches
+  - responsável: fundador · prazo: a partir de 2026-12-11 (7 dias do front em `main`) · evidência esperada: data da virada do flag em `main` e confirmação dos coaches
 - [ ] 4.3 Revisão semanal: rodar a 4.2 em produção, guardar o resultado no `proposal.md` e o coach
       marca cada episódio como "útil" ou "ruído"
+  - responsável: fundador (consulta só leitura no banco de produção) + coaches do piloto · prazo: semanal, até o gate da 4.4
 - [ ] 4.4 **Gate da fatia 2:** com ≥ 5 episódios (até 6 semanas), registrar no `proposal.md` a meta
       de ação e a taxa de "ruído". Com ≤ 30%, desbloquear `add-pain-adjust-suggestion`. Acima,
       revisar B1. Sem 5 episódios em 6 semanas, registrar "sinal raro" e não abrir a fatia 2
+  - responsável: fundador · prazo: 6 semanas após a virada do flag em `main` (ainda não registrada) · referência: `add-pain-adjust-suggestion` depende deste gate
 - [ ] 4.5 Atualizar a spec com o que divergiu
+  - responsável: sessão de engenharia, depois da 4.4
