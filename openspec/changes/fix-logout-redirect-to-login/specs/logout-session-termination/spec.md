@@ -15,8 +15,8 @@ ser igual ao `redirect_uri` de login.
 #### Scenario: A1 — destino do pós-logout é uma rota que serve login
 - **Given** a configuração OIDC do app
 - **When** a constante de pós-logout é lida
-- **Then** ela difere de `redirect_uri` e aponta para uma rota que existe no roteador e renderiza a
-  tela de login
+- **Then** ela é `${window.location.origin}/?logout=1` — difere de `redirect_uri` e carrega a marca
+  de retorno de logout
 
 #### Scenario: A2 — callback de login preservado
 - **Given** a configuração OIDC do app
@@ -35,32 +35,35 @@ O app NÃO DEVE disparar `signinRedirect({ prompt: 'none' })` quando a navegaç�
 logout. Nesse caso DEVE ir direto à tela de login.
 
 #### Scenario: A3 — retorno de logout vai direto ao login
-- **Given** a marca de retorno de logout presente no storage de sessão
-- **When** o `AuthProvider` inicializa
+- **Given** a URL de retorno com `logout=1` na query
+- **When** o `AuthProvider` inicializa (o ramo da marca é o primeiro do bootstrap, antes da troca de
+  código e da restauração)
 - **Then** nenhuma chamada `prompt=none` é feita
-- **And** a navegação resultante é a tela de login
+- **And** a marca sai da URL e a navegação resultante é `#/auth/login`, cujo `signinRedirect` vai ao
+  formulário do provedor sem `prompt=none` (o `login()` do `AuthProvider` não passa `prompt`)
 
 #### Scenario: A4 — fluxo de restauração existente não regride
-- **Given** ausência da marca de retorno de logout
-- **When** o `AuthProvider` inicializa com sessão do provedor potencialmente viva
-- **Then** o comportamento atual de restauração é preservado
+- **Given** ausência da marca de retorno de logout e nenhum usuário em memória
+- **When** o `AuthProvider` inicializa
+- **Then** `signinRedirect({ prompt: 'none' })` é disparado como hoje
 
 #### Scenario: N1 — storage indisponível
 - **Given** `sessionStorage` que lança na escrita
-- **When** o usuário faz logout
-- **Then** o retorno ainda leva à tela de login
+- **When** o usuário faz logout e volta com `logout=1`
+- **Then** o retorno ainda leva à tela de login (a marca não depende do storage)
 - **And** não há navegação em laço
 
 #### Scenario: N2 — logout repetido
 - **Given** que o usuário já saiu e a página já navegou
 - **When** o logout é disparado novamente
 - **Then** nenhuma navegação em laço ocorre
-- **And** nenhuma marca órfã permanece
+- **And** nenhuma marca órfã permanece (recarregar depois do retorno não repete o desvio)
 
 #### Scenario: N3 — provedor devolve autenticação no retorno de logout
 - **Given** a marca de retorno de logout
-- **When** a URL de retorno traz `code` em vez de encerramento
-- **Then** o app não aplica sessão a partir desse retorno
+- **When** a URL de retorno traz `code` e `state` junto da marca
+- **Then** o app não troca o código nem aplica sessão
+- **And** `logout`, `code`, `state`, `error` e `session_state` saem da URL
 
 #### Scenario: N5 — PWA reaberto sem rede após logout
 - **Given** a marca de retorno de logout e `navigator.onLine === false`
@@ -70,4 +73,5 @@ logout. Nesse caso DEVE ir direto à tela de login.
 #### Scenario: N6 — convite pendente não é sequestrado
 - **Given** um link de convite pendente e a marca de retorno de logout
 - **When** o app inicializa
-- **Then** o fluxo de convite não é interrompido pela marca
+- **Then** a marca sai da URL e a sessão fica anônima
+- **And** o app não navega para `#/auth/login` (o fluxo de convite segue na rota corrente)
