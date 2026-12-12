@@ -23,12 +23,12 @@ TDD (teste primeiro). Em `.worktrees/front-fix-coach-sidebar-tenant-duplicate`, 
 
 ## 1. RED (`CoachSidebar.test.tsx`)
 
-- [ ] 1.1 Nomes diferentes, expandida: `within` do bloco do coach, "Treinador" e o nome; `within` do
+- [x] 1.1 Nomes diferentes, expandida: `within` do bloco do coach, "Treinador" e o nome; `within` do
       gatilho do seletor, "Assessoria" e o nome da assessoria (A1, A2).
-- [ ] 1.2 Nomes iguais: o nome aparece duas vezes, uma sob cada rótulo (A1).
-- [ ] 1.3 Nome vazio: "—" sob o rótulo correspondente, para a assessoria (N1) e para o coach (N2).
-- [ ] 1.4 Colapsada: nenhum rótulo renderizado (N5).
-- [ ] 1.5 Seletor com opções por props (A3, N4): abre, escolher o outro tenant chama `onTenantSwitch`
+- [x] 1.2 Nomes iguais: o nome aparece duas vezes, uma sob cada rótulo (A1).
+- [x] 1.3 Nome vazio: "—" sob o rótulo correspondente, para a assessoria (N1) e para o coach (N2).
+- [x] 1.4 Colapsada: nenhum rótulo renderizado (N5).
+- [x] 1.5 Seletor com opções por props (A3, N4): abre, escolher o outro tenant chama `onTenantSwitch`
       com o id, e rerender com o novo `currentTenant` mostra o nome sob "Assessoria". Sair continua por
       último (A4).
       verify: 1.1–1.3 e a parte de rótulo da 1.5 falham no código atual; a 1.4 e a troca por props já
@@ -36,15 +36,15 @@ TDD (teste primeiro). Em `.worktrees/front-fix-coach-sidebar-tenant-duplicate`, 
 
 ## 2. GREEN
 
-- [ ] 2.1 Rótulo "Treinador" acima do nome do coach e "Assessoria" acima do nome no gatilho do
+- [x] 2.1 Rótulo "Treinador" acima do nome do coach e "Assessoria" acima do nome no gatilho do
       `TenantSwitcher`, só no modo expandido, na fonte da contagem de atletas (`0.6875rem`, `surface[500]`).
-- [ ] 2.2 Nome vazio vira "—", tudo dentro da `CoachSidebar` (o `useCurrentUser` não muda: também atende
+- [x] 2.2 Nome vazio vira "—", tudo dentro da `CoachSidebar` (o `useCurrentUser` não muda: também atende
       a `AthleteHomePage`). `TenantSwitcher` e `LogoutButton` sem outra mudança (A3, A4).
       verify: 1.1–1.5 verdes; `CoachSidebar.responsive.test.tsx` verde (N5).
 
 ## 2b. E2E
 
-- [ ] 2.3 Cenário novo em `tests/e2e/coach/` (A6, N6): viewport 1280×600, sidebar expandida, `/users/me`
+- [x] 2.3 Cenário novo em `tests/e2e/coach/` (A6, N6): viewport 1280×600, sidebar expandida, `/users/me`
       mockado com nome do coach e da assessoria de 60 caracteres. Asserções: "Treinador" e "Assessoria"
       visíveis; o topo do rodapé fica abaixo do último item de navegação (bounding boxes sem
       sobreposição); cada nome numa linha só (altura de uma linha) e contido na largura da sidebar
@@ -52,10 +52,18 @@ TDD (teste primeiro). Em `.worktrees/front-fix-coach-sidebar-tenant-duplicate`, 
 
 ## 3. Fechamento
 
-- [ ] 3.1 `npm run lint && npm run build && npm run test:run` verdes.
-- [ ] 3.2 `/qa` sem Critical.
-- [ ] 3.3 Apresentar ao fundador; **não** mergear, **não** fechar GAP-187. Se Q1 mudar depois, a mudança
+- [x] 3.1 `npm run lint && npm run build && npm run test:run` verdes.
+      feito (2026-12-12): lint ok, build ok, 3278/3278 unitários; E2E 210/210 (uma falha intermitente numa
+      rodada, fora deste spec; o spec novo passou 5/5 com `--repeat-each`).
+- [x] 3.2 `/qa` sem Critical.
+      feito (2026-12-12): frontend-reviewer e Codex apontaram, cada um por conta própria, o contraste
+      do rótulo (`surface[500]`, 3,6:1) — trocado por `surface[400]` (7:1). Frontend-reviewer: rótulo
+      não ligado ao nome para leitor de tela — cada nome agora fica em `role="group"` com
+      `aria-labelledby`, com teste. Não feito: E2E comparar com rolagem interna do `nav` (6 itens a
+      600 px não rolam; vira ajuste se a navegação crescer).
+- [x] 3.3 Apresentar ao fundador; **não** mergear, **não** fechar GAP-187. Se Q1 mudar depois, a mudança
       fica restrita ao rodapé, e a D2 já diz qual comparação usar.
+      - 2026-12-12: apresentado; fundador autorizou push e PR para `develop`.
 
 ## Validação pós-deploy
 
