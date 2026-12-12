@@ -1,99 +1,101 @@
 # Proposal: fix-logout-silent-reauth
 
-**Tamanho:** S · **Trilha:** Full — **não** por tamanho, mas por incerteza de desenho: a premissa
-central do gap é `CANDIDATE` e depende de um desfecho que ninguém mediu (a sessão do Keycloak
-sobrevive ao `end_session`?). Se o único critério fosse linhas de código, seria `XS · Fast`. A trilha
-Full existe para o DoR fechar a premissa antes de escrever, não depois.
+**Tamanho:** XS · **Trilha:** Fast (front-only, um arquivo de produção — `AuthProvider.tsx`. Sem
+contrato de API, sem migration, sem dependência nova. Reescopada em 2026-12-12: era S · Full por
+incerteza de desenho; a incerteza foi fechada pela medição em código descrita em "Achado")
 **Iniciativa:** nenhuma — fix corretivo, fora do portfólio ratificado do G5
-**Gaps:** GAP-186 (P2 · CANDIDATE · BROKEN · MEDIUM · `SINGLE_ROUTE_JUSTIFIED`)
+**Gaps:** nenhum
+**Gap relacionado (registro de front, posterior ao G5):** GAP-186 (P2 · CANDIDATE · BROKEN · MEDIUM ·
+`SINGLE_ROUTE_JUSTIFIED`)
 **Evidências:** EV-20261211-525
 **Fonte canônica do gap:** `menthoros-brain` ›
 `10-Product/Audits/menthoros-as-is/atleta/05-Gap Register.csv`
-**Change irmã:** `fix-logout-redirect-to-login` (GAP-185)
+**Change irmã:** `fix-logout-redirect-to-login` (GAP-185) — independente desta depois do reescopo
 
 ## Status
 
-- Proposta inicial (2026-12-11) — aguardando DoR em `/menthoros-workflow:implement init`.
-- **`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.**
-- **Declaração de acoplamento, para o DoR decidir e não descobrir no merge:** GAP-185 e GAP-186 são
-  o mesmo mecanismo visto de dois ângulos. O destino do logout é a raiz; a raiz dispara restauração
-  silenciosa. Corrigir só o destino resolve o sintoma visual e deixa a reabertura de pé. Corrigir só
-  a restauração deixa o usuário caindo na landing. Por isso esta change **depende** da irmã e existe
-  separada por decisão do fundador. Se o DoR concluir que devem ser uma só, esta proposal é absorvida
-  e os critérios de aceite migram — está dito aqui, em vez de aparecer como trabalho duplicado.
-- Gap **não** fecha no merge, e não fecha também sem a medição do bloco 0.
+- Reescopada e autorizada pelo fundador em 2026-12-12 ("pode seguir"), depois de relato direto:
+  "não consigo fazer logout". **`IMPLEMENTATION_AUTHORIZATION = GRANTED`** para o escopo abaixo.
+- Gap **não** fecha no merge: fechar GAP-186 exige a validação pós-deploy (clicar em Sair em
+  `develop` e observar que o próximo acesso pede credencial).
 
-## Problema
+## Achado (2026-12-12, medido em código em `develop` dc81c26)
 
-Depois do logout, o app volta para a raiz (`/`), e a raiz inicializa o `AuthProvider`, que tenta
-restaurar sessão silenciosamente com `userManager.signinRedirect({ prompt: 'none' })`
-(`AuthProvider.tsx:147-152`). A guarda contra laço é uma marca em `sessionStorage`
-(`userManager.ts:83`, `menthoros:restauracao-tentada`).
+A hipótese original — o logout chega ao Keycloak e a reautenticação acontece **no retorno**, pelo
+`prompt=none` na raiz — não é o mecanismo primário. Há uma corrida **antes** de o navegador sair da
+página:
 
-`limparUsuario()` (`session.ts:47`) apenas anula a referência em memória — **não** remove a marca do
-`sessionStorage` e **não** fala com o provedor. Então, se a sessão do Keycloak sobreviveu ao
-`end_session` (ou se o `end_session` não chegou a executar), o retorno para a raiz reautentica o
-usuário **sem pedir senha**.
+1. `AuthProvider.logout()` faz `setIsAuthenticated(false)` antes de `signoutRedirect()`
+   (`AuthProvider.tsx:262-266`).
+2. Independente disso, `UserManager._signoutStart` chama `removeUser()` antes de navegar
+   (`oidc-client-ts` 3.5, `_signoutStart`), o que dispara `userUnloaded` →
+   `aoDescarregarUsuario` → `aplicarUsuario(null)` → `setIsAuthenticated(false)`
+   (`AuthProvider.tsx:179`).
+3. Com `isAuthenticated=false` e `carregando=false`, o `ProtectedRoute` navega para `#/login`, e a
+   `LoginPage` dispara `signinRedirect()` sozinha (`LoginPage.tsx:79-90`).
+4. Dois redirects concorrentes, ambos atribuindo `window.location`. **Qual vence não está medido**
+   — é a hipótese que explica o relato ("não consigo fazer logout"): se o `signinRedirect` vence, o
+   `end_session` não chega ao Keycloak, a sessão do provedor segue viva e o usuário volta
+   autenticado. A prova é a task 1.1 (E2E vermelho em `develop`), não este parágrafo.
 
-É exatamente o sintoma relatado: "cliquei em Sair e continuei dentro".
+Outros caminhos que alteram o estado durante o logout, pelo mesmo `aplicarUsuario`: uma renovação
+silenciosa já em curso que falha (`aoFalharRenovacao`, `AuthProvider.tsx:230`) derruba para anônimo;
+uma que conclui (`aoRenovar`, `:218`) repõe o token que o logout acabou de descartar.
 
-O que está medido e o que não está: o **mecanismo** foi medido em código — `prompt=none` na raiz,
-marca em `sessionStorage`, `limparUsuario` que não limpa a marca. O **desfecho** não foi medido,
-porque exige sessão autenticada real e o teste de credencial não está autorizado. É por isso que o
-gap é `CANDIDATE` e não `CONFIRMED`.
+Efeito colateral do mesmo mecanismo: quando o `signoutRedirect` falha, o `LogoutButton` deveria
+manter o diálogo aberto com o erro, mas o guard já tirou o usuário da tela.
 
 ## Escopo
 
-- Medir o desfecho com conta sintética em `develop` (bloco 0). Sem essa medição, nada é implementado.
-- Limpar a marca de restauração no logout.
-- Impedir `prompt=none` no retorno de um logout que o próprio app iniciou.
-- Teste de fluxo como evidência, não apenas teste unitário da marca.
+- Enquanto o logout iniciado pelo app está em curso, **nenhum evento** do `UserManager`
+  (`userUnloaded`, `userLoaded`, `silentRenewError`) altera o estado de autenticação: a guarda fica
+  em `aplicarUsuario`, o ponto por onde todos passam. O `logout()` também deixa de chamar
+  `setIsAuthenticated(false)` por conta própria.
+- O token em memória (`limparUsuario`) continua sendo descartado no início do logout, depois de a
+  flag estar ligada.
+- Se o `signoutRedirect` rejeitar, a flag desliga e o estado é **reconstruído** a partir de
+  `userManager.getUser()`: com usuário válido, o app segue autenticado com o token de volta e o erro
+  propaga ao `LogoutButton` (diálogo aberto, nova tentativa possível); sem usuário (a biblioteca já o
+  removeu antes de falhar), cai para anônimo — coerente, já que o logout não chegou ao provedor.
 
 ## Fora de escopo
 
-- **Não** altera o destino do pós-logout (é a change irmã).
-- **Não** implementa `end_session` próprio nem revogação de token no provedor.
-- **Não** altera a renovação silenciosa de token (`signinSilent`), que é mecanismo diferente e
-  continua necessária enquanto a sessão for válida.
-- **Não** mexe no fluxo de convite nem no `ProtectedRoute`.
-- **Não** declara que o logout "falha": o que se investiga é se ele é **desfeito**.
-
-## Decisões de desenho a fechar no DoR
-
-- **D1 — Como impedir a reabertura.** Marca explícita de "retorno de logout" consumida uma vez, ou
-  checagem de referrer/`state` do provedor. A marca é o mecanismo que o código já usa; o `state` é
-  mais fiel ao provedor.
-- **D2 — Ciclo de vida da marca.** Quando a marca é criada, quando é consumida e quando é
-  descartada — incluindo o caso de logout que falha antes do redirect.
-- **D3 — Consolidar com GAP-185?** Decisão do DoR, com a consequência declarada acima.
+- Destino do pós-logout (change irmã, GAP-185).
+- Marca de `prompt=none` no retorno de logout — o escopo original desta change. **Adiado**:
+  só se justifica se a validação pós-deploy, com a corrida corrigida, ainda observar reabertura.
+- Provar que a sessão do Keycloak termina: o E2E prova ausência de login concorrente; o encerramento
+  real é a validação pós-deploy V1. No retorno, um `prompt=none` do bootstrap é legítimo.
+- Validação em produção (`main`): só `develop` nesta change.
+- Código de `ProtectedRoute`, `LoginPage`, `oidcConfig`, `signinSilent` e `LogoutButton` — o
+  `LogoutButton` mantém o comportamento atual na falha (diálogo aberto com erro); esta change só
+  impede que o guard o desmonte quando ainda há usuário.
 
 ## Critérios de aceite
 
-- **A1.** O bloco 0 mediu o desfecho e o resultado está registrado com commit, ambiente e data —
-  `REABRE` ou `NAO_REABRE`. Se `NAO_REABRE`, esta change é reescopada ou encerrada, e GAP-186 muda de
-  estado em vez de virar código sem defeito.
-- **A2.** Após logout, a marca de restauração não existe mais no `sessionStorage`.
-- **A3.** No retorno de logout, nenhuma chamada `prompt=none` é feita.
-- **A4.** A restauração silenciosa continua funcionando no primeiro carregamento normal do app —
-  nenhuma regressão para o usuário que apenas reabriu a aba.
-- **A5.** Teste de fluxo com conta sintética prova o comportamento ponta a ponta em `develop`.
-- **A6.** Nenhuma alteração em `signinSilent` nem no `ProtectedRoute`.
+- **A1.** Durante o logout, nenhum `signinRedirect` é disparado (teste do fluxo `AuthProvider` +
+  guard + `LoginPage`).
+- **A2.** Durante o logout, `userUnloaded`, `userLoaded` e `silentRenewError` não alteram
+  `isAuthenticated` nem repõem o token em memória.
+- **A3.** Fora do logout, os três eventos se comportam como hoje (regressão).
+- **A4.** `signoutRedirect` rejeitado com usuário ainda armazenado: `logout()` rejeita, o app segue
+  autenticado com o token reposto, e eventos posteriores voltam a ser tratados.
+- **A4b.** `signoutRedirect` rejeitado depois de a biblioteca remover o usuário: `logout()` rejeita e
+  o app cai para anônimo.
+- **A4c.** `signoutRedirect` que **resolve** (página restaurada do BFCache ao voltar pelo
+  histórico): a flag desliga e o estado é reconstruído por `getUser()`, como em A4/A4b.
+- **A5.** E2E, com o logout simulado respondendo de forma terminal (200, sem redirect de volta):
+  da confirmação de "Sair" até o carregamento do documento de logout, nenhuma navegação ao
+  endpoint de autorização, e o documento principal final é o `end_session_endpoint`.
 
-## Cenários negativos
+## Rollback
 
-- **N1.** Logout com falha de rede antes do redirect: a marca não fica presa impedindo restauração
-  legítima depois.
-- **N2.** Duas abas abertas, logout em uma: a outra não reautentica nem fica num estado ambíguo.
-- **N3.** Usuário faz logout e login de novo imediatamente: o login novo funciona na primeira
-  tentativa, sem consumir a marca de logout.
-- **N4.** Sessão do provedor já expirada no momento do logout: nenhum erro visível, destino correto.
-- **N5.** `sessionStorage` indisponível: sem laço de navegação, destino correto.
-- **N6.** PWA instalado reaberto offline depois do logout: cai no login.
+Front-only, sem migration, sem contrato de API, sem flag de ambiente: rollback é o revert do PR.
 
 ## Riscos
 
-- **R1.** O maior risco desta change é escrever código para um defeito que não existe. Mitigação: A1
-  bloqueia a implementação atrás da medição.
-- **R2.** Limpar a marca no lugar errado quebra a restauração legítima e transforma todo carregamento
-  em novo login — regressão pior que o defeito. Mitigação: A4.
-- **R3.** Consolidação tardia com a change irmã gera retrabalho. Mitigação: D3 decidida no DoR.
+- **R1.** Flag de "saindo" presa ignoraria eventos legítimos. Mitigação: só é ligada dentro de
+  `logout()` e desligada em todo desfecho que devolve o controle — rejeição ou resolução por BFCache
+  (a lib resolve a navegação no `pageshow`). A4/A4b/A4c.
+- **R2.** Manter `isAuthenticated=true` com o token já descartado: uma requisição disparada até a
+  navegação sai sem token e toma 401. Aceito: o intervalo termina na navegação (sucesso) ou na
+  reconstrução do estado (falha, A4/A4b); a alternativa (anônimo) é o que causa a corrida.
