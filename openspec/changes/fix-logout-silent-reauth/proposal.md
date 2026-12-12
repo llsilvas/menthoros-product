@@ -99,3 +99,10 @@ Front-only, sem migration, sem contrato de API, sem flag de ambiente: rollback �
 - **R2.** Manter `isAuthenticated=true` com o token já descartado: uma requisição disparada até a
   navegação sai sem token e toma 401. Aceito: o intervalo termina na navegação (sucesso) ou na
   reconstrução do estado (falha, A4/A4b); a alternativa (anônimo) é o que causa a corrida.
+- **R3. Aceito (QA, Codex, 2026-12-12).** Se o usuário cancela a navegação ao provedor (Esc ou
+  "Parar") antes de o documento trocar, a promessa do `signoutRedirect` não assenta — a lib só
+  resolve no `pageshow` e o cancelamento nativo não a rejeita. O diálogo fica carregando e os
+  eventos seguem ignorados até recarregar; recarregar restaura a sessão (o logout não aconteceu).
+  **Não** se recupera por prazo: um Keycloak lento (os cold starts de `develop` mostram que
+  acontece) dispararia a recuperação no meio de uma navegação legítima, caindo para anônimo e
+  reabrindo exatamente a corrida que esta change fecha.
