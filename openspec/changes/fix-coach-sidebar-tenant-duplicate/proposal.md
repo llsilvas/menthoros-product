@@ -13,8 +13,11 @@ a fonte canônica.
 
 ## Status
 
-- Proposta inicial (2026-12-11) — aguardando DoR em `/menthoros-workflow:implement init`.
-- **`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.**
+- Proposta em 2026-12-11; decisões e DoR em 2026-12-12.
+- **`IMPLEMENTATION_AUTHORIZATION = GRANTED`** (fundador, 2026-12-12), com Q1 = (c) e Q2 = normalizada.
+- Premissas conferidas em `develop` em 2026-12-12: o componente mudou de pasta e hoje está em
+  `src/features/coach/layout/CoachSidebar.tsx`. As linhas batem: coach em `:666`, assessoria em `:259`
+  (com "N atletas" em `:261-267`), `TenantSwitcher` em `:672` e `LogoutButton` em `:680`.
 - Gap **não** fecha no merge.
 
 ## Problema
@@ -45,12 +48,14 @@ assessoria deixam de ser distinguíveis justamente para quem tem os dois nomes i
 
 ## Escopo
 
-- Suprimir a linha redundante **quando as duas strings coincidirem**, preservando a informação de
-  assessoria em um único lugar.
-- Quando **diferirem**, manter as duas com rótulo que diga qual é qual — hoje nenhuma das duas linhas
-  é rotulada, e a ambigüidade existe mesmo com nomes diferentes.
-- Preservar o `TenantSwitcher` para quem tem mais de um tenant: a função de troca não pode ser
-  perdida junto com o texto duplicado.
+- Rotular as duas linhas do rodapé ("Treinador" e "Assessoria"), sempre, sem suprimir nenhuma (D1).
+  Hoje nenhuma é rotulada, e a ambiguidade existe mesmo com nomes diferentes.
+- Nome vazio vira "—" sob o rótulo.
+- Rótulos e fallback ficam **dentro da `CoachSidebar`**: o `useCurrentUser` também atende a
+  `AthleteHomePage`, e nada muda nele.
+- O `TenantSwitcher` mantém o comportamento atual. Hoje a troca **não está ligada em produção**: o
+  único consumidor, `CoachLayout.tsx:223`, não passa `availableTenants` nem `onTenantSwitch`, então o
+  seletor nunca tem opções. Ligar a troca está fora de escopo.
 
 ## Fora de escopo
 
@@ -60,7 +65,20 @@ assessoria deixam de ser distinguíveis justamente para quem tem os dois nomes i
 - **Não** muda nada no app do atleta.
 - **Não** normaliza dados no banco.
 
-## Decisão de produto a fechar no DoR
+## Decisões (fundador, 2026-12-12)
+
+- **D1 (Q1 = c).** O rodapé mostra **sempre** as duas linhas, cada uma com um rótulo curto acima do
+  valor: "Treinador" sobre o nome do coach e "Assessoria" sobre o nome da assessoria, no gatilho do
+  `TenantSwitcher`. Nada é suprimido. No caso medido (`Menthoros Run`), a string continua aparecendo
+  duas vezes, mas cada uma com o seu papel declarado. Isso resolve a ambiguidade de identidade, que é
+  o defeito do GAP-187, sem esconder informação.
+- **D2 (Q2 = normalizada).** Registrada para o caso de Q1 mudar: a igualdade, se um dia for usada,
+  ignora caixa, acentos, espaços nas pontas e espaços repetidos. **Com D1 ela não é usada nesta
+  change**, e nenhum código de comparação é escrito agora.
+- Sidebar colapsada: nada muda. Os rótulos só existem no modo expandido, e os tooltips seguem
+  mostrando o nome.
+
+## Histórico: as perguntas como estavam antes da decisão
 
 - **Q1 — O que fazer quando os nomes diferem.** (a) Suprimir a linha do coach e deixar o nome da
   assessoria, que é o que o seletor mostra; (b) suprimir a linha da assessoria quando idêntica e
@@ -74,28 +92,38 @@ assessoria deixam de ser distinguíveis justamente para quem tem os dois nomes i
 
 ## Critérios de aceite
 
-- **A1.** Sendo os dois nomes iguais sob o critério de `Q2`, o rodapé exibe a string **uma única vez**.
-- **A2.** Sendo os nomes diferentes, a assessoria **continua visível** — a correção não pode esconder
-  informação de quem não tem o defeito.
-- **A3.** O `TenantSwitcher` continua trocando de tenant para usuário com mais de um.
+- **A1.** No modo expandido, o nome do coach aparece sob o rótulo "Treinador" e o nome da assessoria
+  sob o rótulo "Assessoria", nomes iguais ou não. Com nomes iguais, cada ocorrência tem o seu rótulo.
+- **A2.** Nenhuma das duas linhas é suprimida: a assessoria continua visível em qualquer caso.
+- **A3.** Com `availableTenants` e `onTenantSwitch` passados por props (teste controlado), o seletor
+  continua abrindo, chama o callback com o id escolhido e exibe o nome do `currentTenant` recebido.
 - **A4.** `LogoutButton` inalterado e ainda o último elemento do rodapé.
-- **A5.** Teste cobre os quatro casos: iguais, diferentes, nome vazio/nulo em um dos dois, e usuário
-  com múltiplos tenants.
+- **A5.** Teste cobre: nomes iguais, nomes diferentes, nome vazio em um dos dois, seletor com opções
+  (A3) e sidebar colapsada (sem rótulos). A associação rótulo↔valor é asserida dentro do bloco de cada
+  um (`within` do bloco do coach e do gatilho do seletor).
+- **A6.** Layout em tela baixa: E2E com viewport desktop baixo (1280×600), sidebar expandida e nomes de
+  60 caracteres — o rodapé não se sobrepõe ao último item de navegação e os nomes seguem truncados
+  numa linha.
 
 ## Cenários negativos
 
-- **N1.** `me.assessoria.nome` nulo ou vazio: o rodapé não quebra e não fica em branco.
-- **N2.** `coach.name` vazio: idem.
-- **N3.** Nomes com acento/caixa divergentes que representam a mesma assessoria: tratados como iguais
-  se `Q2` for normalizada.
-- **N4.** Usuário com 2+ tenants e nome igual ao do tenant atual: o seletor continua funcional.
+- **N1.** Nome da assessoria vazio: o rodapé não quebra; o rótulo "Assessoria" aparece com "—" no
+  lugar do valor, em vez de uma linha em branco.
+- **N2.** Nome do coach vazio: idem, com "—" sob "Treinador".
+- **N3.** Não se aplica com D1 (nada é comparado).
+- **N4.** Seletor com opções e nome do coach igual ao do tenant atual: o seletor continua funcional
+  (teste controlado, como A3).
 - **N5.** Sidebar colapsada: nenhuma regressão de layout em modo ícone.
-- **N6.** Nome muito longo: sem overflow novo, truncamento preservado.
+- **N6.** Nome muito longo (60 caracteres): sem overflow novo, truncamento preservado (A6).
 
 ## Riscos
 
-- **R1.** Suprimir a linha errada remove a única indicação de qual assessoria o usuário está vendo,
-  justamente em conta multi-tenant. Mitigação: A2 e A3.
-- **R2.** Comparação exata deixa o defeito passar com diferença de caixa. Mitigação: Q2.
-- **R3.** Correção puramente visual em componente compartilhado pode afetar o layout mobile. Mitigação:
-  N5 e a suíte de responsividade existente (`CoachSidebar.responsive.test.tsx`).
+- **R1.** Correção visual no rodapé pode afetar o layout mobile/colapsado. Mitigação: N5 e a suíte
+  `CoachSidebar.responsive.test.tsx` (que cobre recolhimento, não overflow).
+- **R2.** O rótulo adiciona altura ao rodapé, que não encolhe (`flexShrink: 0`, `CoachSidebar.tsx:614`),
+  e pode encostar na navegação em telas baixas. Mitigação: fonte da contagem de atletas (`0.6875rem`)
+  e o E2E do A6.
+
+## Rollback
+
+Reverter o PR. É só front, sem contrato nem dado.
