@@ -5,7 +5,7 @@ do atleta; dois repositórios; risco de autorização; incerteza de design sobre
 treino em revisão)
 **Iniciativa:** INI-04
 **Gaps:** GAP-141
-**Decisões:** P-01 opção B com marcador novo (fundador, 2026-12-11), R86-D08, G7-D04 alternativa B
+**Decisões:** P-01 opção B com marcador novo (fundador, 2026-12-11), Q5 entra antes do pilot (fundador, 2026-12-12), R86-D08, G7-D04 alternativa B
 **Evidências:** HND-INI-04-20261210, EV-20261205-277, EV-20261205-278, EV-20261205-279, EV-20261205-280, EV-20261205-281
 
 ## Status
@@ -27,6 +27,10 @@ re-aprovação. A alteração é registrada em estado novo (migration aditiva). 
 semana.
 
 A decisão foi tomada conhecendo o achado abaixo, que corrige a premissa do handoff.
+
+**Questão aberta 5 (2026-12-12): entra antes do pilot.** O fundador decidiu não esperar o primeiro uso
+real de reabertura por prova, mesmo com 0 de 10 planos reabertos em produção. Isso não autoriza a
+implementação: as questões 1, 2, 3 e 6 continuam abertas, e o DoR só roda depois delas.
 
 ## Why
 
@@ -197,4 +201,5 @@ Premissas que o revisor apontou como não declaradas, agora registradas:
    edição e aprovação, e tratamento da edição de prova. Os três aumentam o esforço; `PM-3` tira `M8`
    dos Non-goals. Vale reavaliar se o tamanho continua `M` e se a opção `B` segue sendo a mais barata
    frente à `C`.
-5. **Prioridade:** entra antes do pilot ou espera o primeiro uso real de reabertura por prova?
+5. ~~**Prioridade:** entra antes do pilot ou espera o primeiro uso real de reabertura por prova?~~
+   **Respondida (fundador, 2026-12-12): entra antes do pilot.**
