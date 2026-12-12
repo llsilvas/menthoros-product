@@ -26,12 +26,12 @@ TDD (teste primeiro). Em `apps/menthoros-front`, no worktree da change
 
 ## 1. Teste que falha (RED)
 
-- [ ] 1.1 `oidcConfig`: `post_logout_redirect_uri === ${origin}/?logout=1` e `!== redirect_uri` (A1);
+- [x] 1.1 `oidcConfig`: `post_logout_redirect_uri === ${origin}/?logout=1` e `!== redirect_uri` (A1);
       `redirect_uri === ${origin}/` (A2).
       verify: falha no código atual pelo A1; o A2 já passa e protege a regressão.
-- [ ] 1.2 Helper `ehRetornoDeLogout(url)` em `userManager.ts`: `true` só com `logout=1`; `false` sem
+- [x] 1.2 Helper `ehRetornoDeLogout(url)` em `userManager.ts`: `true` só com `logout=1`; `false` sem
       marca, com `logout=0` e com retorno de autorização comum.
-- [ ] 1.3 Bootstrap do `AuthProvider` (harness de `logout.test.tsx`, `HashRouter`): com `?logout=1`
+- [x] 1.3 Bootstrap do `AuthProvider` (harness de `logout.test.tsx`, `HashRouter`): com `?logout=1`
       — nenhum `signinRedirect({prompt:'none'})`, a query sai da URL, a rota vira `#/auth/login`,
       sessão anônima (A3; N4 coberto aqui). Variantes: com `code`+`state` junto (N3: nenhum
       `signinCallback`, nenhuma sessão, `logout`/`code`/`state`/`error`/`session_state` fora da URL),
@@ -39,17 +39,19 @@ TDD (teste primeiro). Em `apps/menthoros-front`, no worktree da change
       anônimo, **sem** navegar ao login), `sessionStorage` lançando (N1), e um segundo bootstrap na
       URL já limpa segue o fluxo A4 (N2).
       verify: falha no código atual (hoje dispara `prompt=none`).
-- [ ] 1.4 Sem marca: restauração inalterada — `prompt=none` disparado como hoje (A4); os testes
+      feito: `src/context/auth/retornoDeLogout.test.tsx` — harness do `restauracaoOffline.test.tsx`
+      (sem router: o ramo só escreve `window.location.hash`, o router não participa).
+- [x] 1.4 Sem marca: restauração inalterada — `prompt=none` disparado como hoje (A4); os testes
       existentes de `src/context/auth` seguem verdes.
 
 ## 2. Implementação (GREEN)
 
-- [ ] 2.1 `oidcConfig.ts`: `post_logout_redirect_uri: ${window.location.origin}/?logout=1`, com
+- [x] 2.1 `oidcConfig.ts`: `post_logout_redirect_uri: ${window.location.origin}/?logout=1`, com
       comentário do porquê (query, não hash). `redirect_uri` intocado.
-- [ ] 2.2 `userManager.ts`: `ehRetornoDeLogout` e `limparRetornoDeLogout` — remove `logout`, `code`,
+- [x] 2.2 `userManager.ts`: `ehRetornoDeLogout` e `limparRetornoDeLogout` — remove `logout`, `code`,
       `state`, `error`, `error_description`, `session_state` e `iss` (o `limparParametrosDeAutorizacao` atual
       não remove `logout`), preservando o hash.
-- [ ] 2.3 `AuthProvider` (bootstrap): ramo da marca como **primeiro** ramo — antes de
+- [x] 2.3 `AuthProvider` (bootstrap): ramo da marca como **primeiro** ramo — antes de
       `ehRecusaDeLoginSilencioso` (`:86`) e de `ehRetornoDeAutorizacao` (`:104`) — limpa a query,
       aplica anônimo e, sem convite pendente, define `window.location.hash = '#/auth/login'`; não
       chama `signinRedirect` nem `signinCallback`.
@@ -57,18 +59,28 @@ TDD (teste primeiro). Em `apps/menthoros-front`, no worktree da change
 
 ## 3. E2E
 
-- [ ] 3.1 `tests/e2e/auth/logout.spec.ts`: novo cenário — o `end_session` simulado redireciona para o
+- [x] 3.1 `tests/e2e/auth/logout.spec.ts`: novo cenário — o `end_session` simulado redireciona para o
       `post_logout_redirect_uri` recebido; o endpoint de autorização, depois do Sair, responde página
       terminal "formulário do provedor". Asserções: há navegação a `/?logout=1`, nenhuma navegação de
       autorização com `prompt=none`, a autorização final é **sem** `prompt`, e a landing não é
       renderizada. O cenário existente (A5 da irmã) continua verde.
       verify: falha no código atual; verde depois do bloco 2.
-- [ ] 3.2 Login normal ponta a ponta continua verde na suíte de auth (A5).
+      feito: sem o bloco 2 falha em `prompt` = `"none"`; com ele, verde. A ida a `/?logout=1` é
+      observada por `framenavigated` (o destino do 302 do `route.fulfill` não emite `request`).
+- [x] 3.2 Login normal ponta a ponta continua verde na suíte de auth (A5).
 
 ## 4. Fechamento
 
-- [ ] 4.1 `npm run lint && npm run build && npm run test:run` e `npm run test:e2e` verdes.
-- [ ] 4.2 `/qa` sem Critical.
+- [x] 4.1 `npm run lint && npm run build && npm run test:run` e `npm run test:e2e` verdes.
+      feito (2026-12-12): lint ok, build ok, 3271/3271 unitários, 209/209 E2E.
+- [x] 4.2 `/qa` sem Critical.
+      feito (2026-12-12): frontend-reviewer e Codex acharam, cada um por conta própria, o mesmo defeito —
+      em StrictMode a 2ª execução do bootstrap via a URL limpa e disparava `prompt=none`; corrigido
+      lendo a marca uma vez por carga (`consumirRetornoDeLogout`), com teste em StrictMode. Codex
+      também: spy do N1 no protótipo não pegava (setup troca a instância) e a asserção "sem landing"
+      era fraca — ambos corrigidos. Clean-code: lista de parâmetros duplicada — reaproveita
+      `limparParametrosDeAutorizacao`. E2E: 2 falhas intermitentes numa rodada, não reproduzidas
+      nas duas seguintes (209/209).
 
 ## Validação pós-deploy
 
