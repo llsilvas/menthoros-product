@@ -108,9 +108,11 @@ Fixtures sintéticas. Nada roda contra produção nem lê log de produção.
 
 ## Validação pós-deploy
 
+**Estado:** VALIDATED
+
 Depende de autorização específica do fundador. Nenhum gap se encerra com o merge.
 
-- [ ] V1 — Critério `A1`/`A2`/`A3` · Ambiente: testes do Railway (`develop`) · Componente:
+- [x] V1 — Critério `A1`/`A2`/`A3` · Ambiente: testes do Railway (`develop`) · Componente:
       `menthoros-backend`. Com atleta e plano **sintéticos** em `AGUARDANDO_REVISAO` (sem
       `motivo_reabertura`) e treino na data de hoje: `GET /me/treinos/hoje` responde "dia sem treino",
       `GET /me/home` não traz o treino em `proximoTreino`, `POST /me/treinos/hoje/pular` falha e a
@@ -118,6 +120,22 @@ Depende de autorização específica do fundador. Nenhum gap se encerra com o me
       e token do atleta responde `404` (`A3b`); `POST /me/treinos` com a mesma data
       e tipo grava o realizado e deixa o planejado `PENDENTE` (`A3c`). Aprovar o plano e repetir a leitura: o treino
       aparece (`A4`).
+  - critério: A1, A2, A3, A3b, A3c, A4 · ambiente: testes do Railway (`develop`) · componente: `menthoros-backend`
+  - SHA ou versão: `c7dce3d` (merge do PR #286, o mesmo da V2) · data: 2026-12-12
+  - resultado: aprovado · evidência: atleta Leandro (`ab0480aa…`, develop), plano `0d22b4fe…` em
+    `AGUARDANDO_REVISAO` sem reabertura, planejado `2c6cb118…` REGENERATIVO em 2026-12-12.
+    A1 `GET /me/treinos/hoje` → 204; A2 `GET /me/home` → 200 sem `proximoTreino`;
+    A3 `POST /me/treinos/hoje/pular` (`SEM_TEMPO`) → 422 "Não há treino planejado para hoje";
+    A3b `PATCH /treinos/2c6cb118…/marcar-perdido` (token do atleta) → 404;
+    A3c `POST /me/treinos` REGENERATIVO 2026-12-12 → 201 (realizado `a1f60c1d…`); leitura do coach
+    (`GET /coach/planos/revisao?status=AGUARDANDO_REVISAO`) mostrou o planejado ainda `PENDENTE`
+    depois de A3 e A3c. A4: `POST /coach/planos/0d22b4fe…/aprovar` → 200 `APROVADO`; em seguida
+    `/me/treinos/hoje` → 200 com o `2c6cb118…` e `/me/home` com `proximoTreino` de 2026-12-12.
+  - responsável: Leandro (fundador, logins) + agente (chamadas pelo browser) · limitações: atleta e
+    plano são do ambiente de testes, não recém-criados (plano montado em 12-12 com dias de treino
+    alterados e restaurados); 1ª chamada do A3 deu 400 por motivo fora da lista, repetida com
+    `SEM_TEMPO`; o realizado sintético `a1f60c1d…` ficou no histórico do atleta em `develop`;
+    `GET /coach/planos/pendentes` respondeu 500 na sessão do coach (fora do escopo, não investigado).
 - [x] V2 — Premissa 1 · Ambiente: testes do Railway (`develop`), antes da promoção a `main` · Componente:
       banco do `menthoros-backend`. Com autorização do fundador, consulta somente leitura: nenhuma linha
       de `tb_treino_planejado` com `plano_semanal_id` nulo.
