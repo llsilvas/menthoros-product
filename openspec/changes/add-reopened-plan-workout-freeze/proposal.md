@@ -89,8 +89,8 @@ reenvio acontece na re-aprovação (`PlanoAprovadoEvent`). Isso é consistente c
 6. **Front do atleta:** selo "em revisão pelo treinador" no plano e no dia afetado.
 7. **Exclusão recusada:** excluir treino de plano reaberto responde erro de domínio pedindo que o
    treinador edite (questão 2).
-8. **Fila de atenção:** plano reaberto com treino em revisão para hoje ou amanhã aparece destacado
-   (questão 3). **Recomendado sair para change própria** (`design.md` `D10`); decisão pendente.
+8. ~~**Fila de atenção**~~: **saiu para `add-reopened-plan-attention-highlight`** (fundador, 2026-12-12;
+   `design.md` `D10`).
 9. **Push respeita o marcador:** treino em revisão não vai ao relógio por evento nem por retry
    (`D6`, `PM-3`).
 10. **Edição, aprovação e reabertura serializadas** por lock do plano (`D7`, `PM-4`).
@@ -106,6 +106,7 @@ reenvio acontece na re-aprovação (`PlanoAprovadoEvent`). Isso é consistente c
   visível.
 - Edição em plano `APROVADO` (`coach-editar-treino-aprovado`): continua publicando na hora — ali a
   edição é o ato de autoridade do treinador.
+- Destaque na fila de atenção (questão 3): change própria `add-reopened-plan-attention-highlight`.
 - `GAP-111`, `GAP-131`, `GAP-148`, `GAP-149`, `GAP-153`, `GAP-159`.
 
 ## Critérios de aceite
@@ -221,8 +222,8 @@ Premissas que o revisor apontou como não declaradas, agora registradas:
 3. ~~**Reabertura sem re-aprovação.**~~ **Respondida (2026-12-12): destaque na fila de atenção, sem publicação automática.** Vale um lembrete ao treinador além da fila de atenção atual?
 4. **Texto do selo** para o atleta — passa pelo skill de copy antes do front.
 6. ~~**Revisão do desenho por `PM-3`, `PM-4` e `PM-5`.**~~ **Revisado (2026-12-12)**: `D6`, `D7`, `D8`
-   no `design.md`. Tamanho continua `M` **se** o destaque na fila (`D10`) sair para change própria;
-   com ele, `L`. A opção `B` segue mais barata que a `C`. Falta o DoR.
+   no `design.md`. Destaque na fila saiu para change própria (fundador, 2026-12-12); tamanho
+   continua `M`. A opção `B` segue mais barata que a `C`. Falta o DoR.
    Texto original: Gate no processador de push, coordenação entre
    edição e aprovação, e tratamento da edição de prova. Os três aumentam o esforço; `PM-3` tira `M8`
    dos Non-goals. Vale reavaliar se o tamanho continua `M` e se a opção `B` segue sendo a mais barata

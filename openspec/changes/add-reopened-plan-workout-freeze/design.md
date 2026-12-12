@@ -163,12 +163,11 @@ exclusão. Texto final passa pelo skill de copy com o selo (questão 4).
 
 ## D10 — Destaque na fila de atenção (questão aberta 3)
 
-A fila de atenção do treinador é alimentada por `SugestaoCoach`, gerada por job
-(`SugestaoCoachGeneratorJob`) e lida por `CoachAttentionQueueServiceImpl`. Um tipo novo, "plano
-reaberto com treino em revisão para hoje ou amanhã", exige tipo de sugestão, regra no job, critério
-de expiração na re-aprovação e card no front. **Recomendação: change própria**
-(`add-reopened-plan-attention-highlight`), depois desta. Ela entrega valor sozinha, toca outro
-subsistema e não muda nada do gate de visibilidade. Decisão do fundador pendente.
+**Decidido (fundador, 2026-12-12): change própria, `add-reopened-plan-attention-highlight`**, depois
+desta. Ela entrega valor sozinha, toca outro subsistema (sinais da fila de atenção) e não muda nada
+do gate de visibilidade. Correção da medição feita antes da decisão: a fila calcula os sinais na hora
+(`CoachAttentionSignalEvaluator`, mesmo padrão de `PROVA_ATLETA`), sem job nem expiração. A change
+separada é pequena (S).
 
 ## Plano de teste
 
