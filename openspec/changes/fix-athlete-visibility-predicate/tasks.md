@@ -118,6 +118,9 @@ Depende de autorização específica do fundador. Nenhum gap se encerra com o me
       e token do atleta responde `404` (`A3b`); `POST /me/treinos` com a mesma data
       e tipo grava o realizado e deixa o planejado `PENDENTE` (`A3c`). Aprovar o plano e repetir a leitura: o treino
       aparece (`A4`).
-- [ ] V2 — Premissa 1 · Ambiente: testes do Railway (`develop`), antes da promoção a `main` · Componente:
+- [x] V2 — Premissa 1 · Ambiente: testes do Railway (`develop`), antes da promoção a `main` · Componente:
       banco do `menthoros-backend`. Com autorização do fundador, consulta somente leitura: nenhuma linha
       de `tb_treino_planejado` com `plano_semanal_id` nulo.
+      **Registro (2026-12-12 10:18 UTC, autorizado pelo fundador):** banco do ambiente de testes, sessão
+      `read_only = on`, backend em `c7dce3d` (merge do PR #286). `0` de `17` linhas com `plano_semanal_id`
+      nulo; a coluna é `NOT NULL` no schema (`is_nullable = NO`). Premissa 1 confirmada.
