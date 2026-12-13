@@ -24,8 +24,8 @@ treino em revisão)
 - **Depende de `fix-athlete-visibility-predicate`** — **satisfeita**: mergeada em `develop` no PR #286
   (`c7dce3d`, 2026-12-12); conferido na task 0.1. Esta change acrescenta uma cláusula à consulta e ao
   predicado único que aquela criou.
-- **`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.** Implementação, PR e deploy exigem autorização
-  separada do fundador. Nenhum gap é fechado por esta spec nem pelo merge.
+- **`IMPLEMENTATION_AUTHORIZATION = GRANTED`** (fundador, 2026-12-13, no `/implement init` depois do DoR
+  READY da rodada 3). Deploy em produção e fechamento de gap continuam exigindo decisão separada. Nenhum gap é fechado por esta spec nem pelo merge.
 - `GAP-141` é `CANDIDATE`: o ramo de reabertura nunca foi exercitado em produção (0 de 10 planos com
   `motivo_reabertura`). O mecanismo está provado por código; a consequência funcional não foi
   observada. Nenhum incidente é declarado.

@@ -80,7 +80,7 @@ O marcador **não** liga:
 
 ## D3 — Onde o marcador desliga
 
-Na aprovação, junto de `limparReabertura` (`PlanoReviewServiceImpl.aprovarTransicao`, `:116`; `:275` é a
+Na aprovação, junto de `limparReabertura` (`PlanoReviewServiceImpl.aprovarTransicao`, `:117`; `:275` é a
 rejeição), na mesma transação: percorrer `plano.getTreinosPlanejados()` e desligar o marcador em cada
 treino gerenciado. **Não** usar `update` em lote: ele não incrementa o `@Version` do treino
 (`TreinoPlanejado:32`) e deixa o contexto de persistência com valor velho — metade do `PM-4`. Uma

@@ -1,8 +1,7 @@
 # Tasks: add-reopened-plan-workout-freeze
 
-**`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.** Estas tasks só entram em execução com autorização
-separada do fundador (handoff `HND-INI-04-20261210` §5.3). `fix-athlete-visibility-predicate` já está
-mergeada (#286).
+**`IMPLEMENTATION_AUTHORIZATION = GRANTED`** (fundador, 2026-12-13, no `/implement init` depois do DoR
+READY da rodada 3). Deploy em produção e fechamento de gap continuam exigindo decisão separada. `fix-athlete-visibility-predicate` já está mergeada (#286).
 
 **Divisão (2026-12-13):** push em `add-reopened-plan-push-gate`; origem de treino movido, volume e
 análise em `add-reopened-plan-derived-views`. Promoção a `main` só com as três mergeadas.
@@ -12,8 +11,12 @@ TDD (teste primeiro). Um worktree por repositório.
 - **Backend:** `./mvnw clean test` (inner loop) · `./mvnw clean verify` (gate)
 - **Frontend:** `npm run lint && npm run build && npm run test:run`
 
-Branch: `feat/add-reopened-plan-workout-freeze` nos dois repositórios. Fixtures sintéticas. Nada roda
-contra produção.
+Branch: `feat/add-reopened-plan-workout-freeze` nos dois repositórios, base `origin/develop` `8135f3d`.
+Worktree do backend em `.worktrees/backend-add-reopened-plan-workout-freeze` (2026-12-13); o do front
+nasce no bloco 4. Fixtures sintéticas. Nada roda contra produção.
+
+Ordem: 1 → 3.1/3.2 (consulta, independente) → 2.7 (lock, antes de ler o estado do plano na marcação)
+→ 2.1–2.6 → 2.8 → 3.3–3.6 → 4.
 
 ---
 
@@ -37,8 +40,10 @@ contra produção.
       novos; campos aditivos não quebram.
 - [x] 0.5 Questões abertas 1 e 2 do proposal respondidas pelo fundador ou mantidas na premissa, por
       escrito. **Feito 2026-12-12:** 1 selo sem conteúdo, 2 recusar exclusão, 3 destaque na fila.
-- [ ] 0.7 Reconferir as linhas citadas no `design.md` (medidas em `d4ae47d`) contra o HEAD de
-      `develop` no init; corrigir as que mudaram. **Gate do bloco 2.**
+- [x] 0.7 Reconferir as linhas citadas no `design.md` (medidas em `d4ae47d`) contra o HEAD de
+      `develop` no init; corrigir as que mudaram. **Gate do bloco 2.** **Feito 2026-12-13** contra
+      `8135f3d`: todas conferem, exceto `limparReabertura` em `PlanoReviewServiceImpl:117` (era `:116`),
+      corrigida no `design.md`.
 - **Validação:** resultados registrados no `proposal.md`/`design.md`; `./mvnw clean test`
 
 ## 1. Marcador (backend)
@@ -46,22 +51,29 @@ contra produção.
 - [ ] 1.1 Migration `V123__add_revisao_pendente_to_treino_planejado.sql`, aditiva:
       `revisao_pendente boolean not null default false` em `tb_treino_planejado` (design `D1`). Sem `DROP`.
 - [ ] 1.2 Campo em `TreinoPlanejado`.
+      verify: `./mvnw clean test` aplica a `V123` no banco de teste; entidade lê e grava o campo.
 - **Validação:** `./mvnw clean test` (migrations aplicam no banco de teste)
 
 ## 2. Ligar e desligar (backend)
 
 - [ ] 2.1 Testes (vermelho) em `TreinoPlanejadoServiceImplTest`: liga em cada caminho de 0.2 com plano
       reaberto; não liga em `APROVADO` (`N7d`) nem em plano nunca aprovado.
+      verify: testes falham pelo motivo certo (marcador ausente), não por compilação.
 - [ ] 2.2 Implementar a marcação (design `D2`, com a exceção do treino vinculado de `D8`) e o contador
       `plano_treino_revisao_marcado_total` incrementado quando o marcador passa de `false` a `true`.
-- [ ] 2.3 Teste (vermelho) em `PlanoReviewServiceImplTest`: aprovação limpa o marcador nos dois
-      caminhos (`N7b`).
+      verify: 2.1 verde; contador incrementa uma vez por transição.
+- [ ] 2.3 Teste (vermelho) em `PlanoReviewServiceImplTest`: `aprovarTransicao` limpa o marcador de
+      todos os treinos do plano (`N7b`).
 - [ ] 2.4 Implementar a limpeza por entidade na aprovação (design `D3`, sem `update` em lote).
+      verify: 2.3 verde; `@Version` de cada treino limpo incrementa.
 - [ ] 2.5 Teste (vermelho) e implementar a recusa de exclusão em plano reaberto (`D9`, `N7f`).
+      verify: 422 em plano reaberto; plano `AGUARDANDO_REVISAO` nunca aprovado continua excluindo.
 - [ ] 2.6 Teste (vermelho): `atualizarTreinoVinculado` e `editarTreino` em treino vinculado não ligam o
       marcador; `PROVA` sem vínculo e vinculado convertido em outro tipo ligam (`D8`, `N7i`, `N7i'`, `N7i''`).
+      verify: verde depois de 2.2, sem código novo além da regra do `D8`.
 - [ ] 2.7 Lock pessimista do plano (`findByIdAndTenantIdForUpdate`) em editar, adicionar, excluir,
       aprovar e na reabertura por prova (`D7`); IT concorrente edição × aprovação nas duas ordens (`N7h`).
+      verify: IT com duas threads e banco real; nenhum treino com marcador em plano `APROVADO`.
 - [ ] 2.8 Troca de data da prova trava as duas semanas no início, em ordem crescente de
       `semanaInicio` (`D7`). verify: teste em `ProvaServiceImplTest` afirmando a ordem dos locks.
 - **Validação:** `./mvnw clean test`
@@ -69,12 +81,15 @@ contra produção.
 ## 3. Predicado por treino e plano do atleta (backend)
 
 - [ ] 3.1 Estender `TreinoPlanejadoVisibilidadeAtletaTest` (vermelho): `N6`, `N7`, `N7e`.
+      verify: falha pelo treino marcado ainda devolvido.
 - [ ] 3.2 Constante `TREINO_VISIVEL_AO_ATLETA` em `findVisiveisParaAtletaNoPeriodo`,
       `existsVisivelParaAtleta` e `findFirstForManualMatch`; estender `VisibilidadeAtletaPredicadoUnicoTest`
       (design `D4`, `N7j`).
+      verify: 3.1 verde; `VisibilidadeAtletaPredicadoUnicoTest` exige as duas constantes.
 - [ ] 3.3 Teste (vermelho) em `PlanoServiceImplTest`: `emRevisao`, `diasEmRevisao` e omissão para
       `ATLETA`; `TECNICO` vê tudo.
 - [ ] 3.4 Campos no DTO e omissão em `buscarPlanoPorAtleta` (design `D5`).
+      verify: 3.3 verde; OpenAPI exposto com `emRevisao` e `diasEmRevisao`.
 - [ ] 3.5 IT de comportamento do `N7j`: `marcar-perdido` por ID sobre treino em revisão responde 404
       igual ao de ID inexistente; registro manual da mesma data e tipo não vincula.
 - [ ] 3.6 IT do ciclo completo: aprovar → reabrir → editar treino de hoje → `N7`, `N7a` → aprovar →
