@@ -23,8 +23,9 @@ concorrência do push, coberto por `design.md`)
   separados.
 - **DoR rodada 3 (2026-12-13):** Codex NOT READY (1 crítico: envio concluído entre a carga do lote e
   o claim deixava o id velho decidir a remoção no Garmin); rodadas 2 e 3 confirmaram resolvidos os
-  demais. Revisão: `externalIdRelido` no resultado, usado pelo listener; `N7s` novo. Aguardando DoR
-  rodada 4.
+  demais. Revisão: `externalIdRelido` no resultado, usado pelo listener; `N7s` novo.
+- **DoR rodada 4 (2026-12-13): READY.** Codex READY, sem achado novo; spec-reviewer READY
+  condicionado na rodada 2, com os itens dele incorporados. Branch `feat/add-reopened-plan-push-gate`.
 - Dependência satisfeita: `add-reopened-plan-workout-freeze` mergeada em `develop` em 2026-12-13
   (backend #290, `18a7ea65`).
 - **Restrição de promoção:** o PR `develop → main` só sai com as três changes da divisão mergeadas
