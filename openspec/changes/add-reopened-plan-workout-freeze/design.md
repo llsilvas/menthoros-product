@@ -50,6 +50,8 @@ O marcador **não** liga:
 
 - em plano `APROVADO` (caminho de `PostApprovalEditCoordinator`, inalterado — `N7d`);
 - em plano `AGUARDANDO_REVISAO` nunca aprovado (o plano inteiro já é invisível);
+- no treino `PROVA`, por nenhum caminho, inclusive `editarTreino` do treinador (`D8`, decidido
+  2026-12-13);
 - no treino `PROVA` que a própria reabertura insere (D4 de `prova-no-plano-semanal`). Medido na task
   0.3: a reabertura remove os treinos `PENDENTE` da data da prova e insere o `PROVA`; não ajusta
   vizinhos nem aplica taper. A remoção da prova apaga só o `PROVA` vinculado e não restaura o que foi
@@ -115,6 +117,36 @@ que relê o treino por ID (`:165`) antes de converter. O Garmin usa o mesmo cami
 O atleta continua com a versão aprovada anterior no relógio até a re-aprovação. É a semântica da
 opção `B`, agora também no retry.
 
+## D6b — Envio em voo: versão conferida na marcação (achado do DoR, decidido 2026-12-13)
+
+O gate do `D6` só barra envio **novo**. O push roda em três tempos (`processar`): claim na TX-A,
+HTTP fora de transação, marcação na TX-B (`marcarNaTx`, `:244`). Se o treinador edita e aprova
+enquanto o HTTP está no ar, o push da aprovação encontra o treino em `SINCRONIZANDO` dentro da
+janela e sai com `CLAIM_PERDIDO` (`:174-179`); o push antigo termina e a TX-B grava `SINCRONIZADO`
+com o conteúdo anterior. O relógio fica sem a revisão aprovada, e nada a reenvia.
+
+O conteúdo que já estava no ar é a versão aprovada anterior (o claim converteu antes da edição), e
+mantê-la no relógio até a re-aprovação é a semântica desta change. O defeito é só a marcação.
+
+Decisão:
+
+- A TX-A guarda a `@Version` do treino depois do `saveAndFlush` do claim, no `ClaimResultado`.
+- A TX-B compara com a versão relida. Diferente, houve escrita durante o envio:
+  - sucesso: grava o `externalId` devolvido (o próximo envio atualiza o evento, sem duplicar) e
+    chama `reiniciarSincronizacao(agora)`, que leva a `AGUARDANDO_RETRY`, em vez de
+    `marcarComoSincronizado`;
+  - erro: segue a marcação de erro atual (o retry já reenvia o conteúdo vigente).
+- O scheduler varre `AGUARDANDO_RETRY` (`findAllAguardandoRetryIntervalsIcu`) e o claim só recusa
+  `SINCRONIZANDO`, então o reenvio passa. Treino ainda em revisão é barrado pelo `D6` (filtro do
+  scheduler e `EM_REVISAO` sem mutação, sem consumir tentativa) até a aprovação; aprovado, sai no
+  ciclo seguinte do scheduler, em até 15 min.
+- Lock pessimista durante o envio está descartado: prenderia conexão de banco durante a rede, que é o
+  que a separação em TX-A/TX-B evitou.
+
+Custo aceito: qualquer escrita no treino durante os segundos do HTTP (ex.: status de execução) muda a
+versão sem mudar o conteúdo, e gera um reenvio a mais — um upsert idempotente no mesmo evento. Um
+contador só de conteúdo eliminaria esse falso positivo a mais código, sem ganho que o justifique.
+
 ## D7 — Serialização entre edição, aprovação e reabertura (`PM-4`)
 
 Os dois lados têm `@Version` (`TreinoPlanejado:32`, `PlanoSemanal:134`), mas a edição de treino só
@@ -146,13 +178,37 @@ durante a reabertura. Então:
 
 - `atualizarTreinoVinculado` **não** liga o marcador, venha de `ATLETA`, `TECNICO` ou `ADMIN`. O
   atleta vê a própria prova atualizada.
-- Edição do treino `PROVA` pelo treinador via `editarTreino` segue a regra geral (`D2`): liga.
+- **O treino `PROVA` nunca recebe o marcador** (decidido pelo fundador, 2026-12-13, achado do DoR).
+  A versão anterior desta decisão fazia `editarTreino` do treinador ligar o marcador no `PROVA`, e
+  isso deixava a precedência indefinida: com o marcador ligado, a edição da prova atualizava um
+  treino que seguia oculto, contra o `N7i`; limpá-lo publicaria a edição do treinador ainda em
+  revisão. Sem marcador no `PROVA`, os dois caminhos convergem e o `N7i` vale sem exceção.
+  - `editarTreino` em treino `tipo == PROVA` de plano reaberto não liga o marcador; a edição do
+    treinador aparece ao atleta na hora, no app. O relógio recebe na re-aprovação, como hoje no
+    ramo `else` de plano reaberto.
+  - Custo aceito: o ajuste do treinador no dia da prova não passa pelo congelamento. O treino é
+    derivado da prova, e o atleta já vê a prova que ele mesmo cadastrou.
 - A premissa 3 do proposal é corrigida: o atleta escreve no treino `PROVA` por via indireta, e essa
   escrita é deliberadamente visível.
 
 Achado fora do escopo, a caminho do Hermes: em plano `APROVADO`, `atualizarTreinoVinculado` muda o
 treino `PROVA` sem reabrir o plano e sem push; o relógio fica com a versão antiga. Já era assim antes
 desta change.
+
+## D8b — Análise do treino executado em revisão (`PM-6`, decidido 2026-12-13)
+
+`AtletaWorkoutAnalysisServiceImpl.planejado(TreinoRealizado)` (`:155-162`) lê duração, distância e
+RPE direto de `treino.getTreinoPlanejado()`, sem passar pela visibilidade. Com o treino vinculado em
+revisão, a análise compararia o executado com a prescrição nova, ainda não aprovada.
+
+Decisão do fundador: **omitir a comparação enquanto o treino vinculado estiver em revisão.**
+
+- `planejado(...)` devolve vazio quando `treinoPlanejado.isRevisaoPendente()`; a análise mostra só o
+  executado, com o campo `prescricaoEmRevisao = true` no DTO para o front exibir o aviso.
+- Depois da re-aprovação o marcador cai (`D3`) e a comparação volta, contra a prescrição nova.
+- A versão anterior não é guardada: o marcador continua booleano (`D1`). Comparar com a prescrição
+  aprovada anterior exigiria snapshot por treino e foi descartado.
+- O treinador vê a comparação completa (`O treinador vê tudo`); a omissão vale só para o `ATLETA`.
 
 ## D9 — Exclusão recusada em plano reaberto (questão aberta 2)
 
@@ -180,8 +236,11 @@ Local, fixture sintética.
 | Service (`PlanoReviewServiceImplTest`) | aprovação limpa o marcador nos dois caminhos (`N7b`) |
 | Service (`TreinoPlanejadoServiceImplTest`) | exclusão recusada em plano reaberto, aceita em plano nunca aprovado (`D9`) |
 | Service (`IntervalsIcuPushProcessorTest`, `IntervalsIcuPushListenerTest`) | `EM_REVISAO` sem mutação; `externalId` mantido no conjunto (sem órfão); retry não seleciona treino marcado (`D6`) |
+| Service (`IntervalsIcuPushProcessorTest`) | escrita entre o claim e a marcação: sucesso termina em `AGUARDANDO_RETRY` com `externalId` gravado; sem escrita, `SINCRONIZADO` (`D6b`, `N7k`) |
 | Integração concorrente (banco real) | edição × aprovação nas duas ordens (`D7`) |
 | Service (`ProvaNoPlanoServiceTest`) | `atualizarTreinoVinculado` não liga o marcador (`D8`) |
+| Service (`TreinoPlanejadoServiceImplTest`) | `editarTreino` em treino `PROVA` de plano reaberto não liga o marcador (`D8`, `N7i`) |
+| Service (`AtletaWorkoutAnalysisServiceImplTest`) | treino vinculado em revisão: sem comparação e `prescricaoEmRevisao = true`; sem marcador, comparação normal (`D8b`, `N7l`) |
 | Integração (banco real) | ciclo completo: aprovar → reabrir → editar treino de hoje → `GET hoje`/`home`/plano e `POST pular` (`N7`, `N7a`) → aprovar → visível (`N7b`) |
 | Service (`PlanoServiceImplTest`) | `diasEmRevisao` e omissão só para `ATLETA`; `TECNICO` vê tudo |
 | Front | teste do componente do plano do atleta com `emRevisao` e `diasEmRevisao` |

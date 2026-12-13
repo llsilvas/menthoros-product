@@ -48,7 +48,8 @@ contra produção.
       caminhos (`N7b`).
 - [ ] 2.4 Implementar a limpeza por entidade na aprovação (design `D3`, sem `update` em lote).
 - [ ] 2.5 Teste (vermelho) e recusa de exclusão em plano reaberto (`D9`, `N7f`).
-- [ ] 2.6 Teste (vermelho): `atualizarTreinoVinculado` não liga o marcador (`D8`, `N7i`).
+- [ ] 2.6 Teste (vermelho): `atualizarTreinoVinculado` não liga o marcador, e `editarTreino` em treino
+      `PROVA` de plano reaberto também não (`D8`, `N7i`, `N7i'`).
 - [ ] 2.7 Lock pessimista do plano (`findByIdAndTenantIdForUpdate`) em editar, adicionar, excluir,
       aprovar e na reabertura por prova (`D7`); IT concorrente edição × aprovação nas duas ordens (`N7h`).
 - **Validação:** `./mvnw clean test`
@@ -62,7 +63,10 @@ contra produção.
 - [ ] 3.3 Teste (vermelho) em `PlanoServiceImplTest`: `emRevisao`, `diasEmRevisao` e omissão para
       `ATLETA`; `TECNICO` vê tudo.
 - [ ] 3.4 Campos no DTO e omissão em `buscarPlanoPorAtleta` (design `D5`).
-- [ ] 3.5 IT do ciclo completo: aprovar → reabrir → editar treino de hoje → `N7`, `N7a` → aprovar →
+- [ ] 3.5 Teste (vermelho) em `AtletaWorkoutAnalysisServiceImplTest` e omissão da comparação com
+      `prescricaoEmRevisao` no DTO quando o planejado está em revisão (`D8b`, `N7l`).
+      verify: teste verde; comparação inalterada sem marcador.
+- [ ] 3.6 IT do ciclo completo: aprovar → reabrir → editar treino de hoje → `N7`, `N7a` → aprovar →
       `N7b`.
 - **Validação:** `./mvnw clean verify`
 
@@ -72,6 +76,12 @@ contra produção.
       `EM_REVISAO` sem mutação, `externalId` mantido no conjunto, sem órfão (`D6`, `N7g`).
 - [ ] 3b.2 Resultado `EM_REVISAO` em `claimNaTx`; filtro `revisaoPendente = false` em
       `findAllAguardandoRetryIntervalsIcu`.
+- [ ] 3b.3 Teste (vermelho) em `IntervalsIcuPushProcessorTest`: escrita no treino entre o claim e a
+      marcação, push com sucesso → `AGUARDANDO_RETRY` com `externalId` gravado; sem escrita →
+      `SINCRONIZADO` (`D6b`, `N7k`).
+- [ ] 3b.4 Versão do claim no `ClaimResultado`; comparação em `marcarNaTx` com
+      `reiniciarSincronizacao` quando diverge (`D6b`).
+      verify: 3b.3 verde e `IntervalsIcuPushListenerTest` sem regressão.
 - **Validação:** `./mvnw clean verify`
 
 ## 4. Selo no plano do atleta (frontend)

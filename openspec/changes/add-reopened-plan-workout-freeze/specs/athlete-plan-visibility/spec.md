@@ -81,6 +81,15 @@ DEVE apagar do dispositivo a versão aprovada anterior.
 - **When** o treinador aprova o plano
 - **Then** o conteúdo novo é enviado
 
+#### Scenario: N7k — edição aprovada enquanto um envio está em andamento
+- **Given** um push do treino já em andamento, com o conteúdo aprovado anterior
+- **And** o treinador edita o treino e aprova o plano antes de o push terminar
+- **When** o push em andamento termina com sucesso
+- **Then** o treino NÃO fica marcado como sincronizado; fica aguardando reenvio, com o vínculo do
+  evento preservado
+- **When** o scheduler de retry roda
+- **Then** a versão aprovada nova é enviada, atualizando o mesmo evento no dispositivo, sem duplicar
+
 ## Requirement: Exclusão recusada em plano reaberto
 
 O treinador NÃO DEVE excluir treino de plano reaberto; DEVE editar.
@@ -104,6 +113,23 @@ O treinador NÃO DEVE excluir treino de plano reaberto; DEVE editar.
 - **Given** um plano reaberto com treino `PROVA` vinculado
 - **When** o atleta ou o treinador edita a prova sem mudar a data
 - **Then** o treino `PROVA` é atualizado e continua visível ao atleta
+
+#### Scenario: N7i' — treinador edita o treino `PROVA` e depois a prova é editada
+- **Given** um plano reaberto com treino `PROVA` vinculado
+- **When** o treinador edita o treino `PROVA`
+- **Then** o treino NÃO entra em revisão e a edição aparece ao atleta
+- **When** a prova é editada em seguida
+- **Then** o treino `PROVA` é atualizado e continua visível ao atleta
+
+## Requirement: Análise do treino executado não revela prescrição em revisão
+
+#### Scenario: N7l — análise de treino executado cujo planejado está em revisão
+- **Given** um treino executado vinculado a um treino planejado em revisão
+- **When** o atleta abre a análise do treino executado
+- **Then** a análise mostra só os dados executados, sem comparação com a prescrição, e indica que a
+  prescrição está em revisão
+- **When** o treinador aprova o plano
+- **Then** a análise volta a comparar com a prescrição aprovada
 
 ## Requirement: Treino em revisão fora da escrita do atleta
 
