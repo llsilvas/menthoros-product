@@ -98,10 +98,10 @@ Ordem: 1 → 3.1/3.2 (consulta, independente) → 2.7 (lock, antes de ler o esta
 
 ## 4. Selo no plano do atleta (frontend)
 
-- [ ] 4.1 Regenerar o cliente OpenAPI com os campos novos.
-- [ ] 4.2 Teste do componente do plano do atleta: selo no plano com `emRevisao`; selo no dia para cada
+- [x] 4.1 Regenerar o cliente OpenAPI com os campos novos.
+- [x] 4.2 Teste do componente do plano do atleta: selo no plano com `emRevisao`; selo no dia para cada
       data de `diasEmRevisao`.
-- [ ] 4.3 Implementar o selo com o texto aprovado (questão aberta 4).
+- [x] 4.3 Implementar o selo com o texto aprovado (questão aberta 4).
 - **Validação:** `npm run lint && npm run build && npm run test:run`
 
 ## Validação pós-deploy

@@ -238,8 +238,11 @@ Premissas que o revisor apontou como não declaradas, agora registradas:
 2. ~~**Exclusão durante a reabertura.**~~ **Respondida (2026-12-12): recusar.** Assumido antes: fora do escopo, com a limitação declarada. Alternativa
    barata: recusar exclusão em plano reaberto e pedir que o treinador edite. Muda o fluxo do treinador.
 3. ~~**Reabertura sem re-aprovação.**~~ **Respondida (2026-12-12): destaque na fila de atenção, sem publicação automática.** Vale um lembrete ao treinador além da fila de atenção atual?
-4. **Texto do selo** para o atleta e da mensagem de recusa de `D9` — fecha pelo skill de copy
-   (`ux-copy`) antes da task 4.3; não bloqueia o init.
+4. ~~**Texto do selo** para o atleta e da mensagem de recusa de `D9`.~~ **Respondida (fundador, 2026-12-13,
+   via `ux-copy`):** topo do plano "Seu coach está ajustando este plano. Os dias marcados voltam assim que
+   ele aprovar."; dia "Treino em ajuste / Seu coach está mudando este treino. Ele aparece aqui quando for
+   aprovado."; recusa "Não dá para excluir treinos enquanto o plano está em revisão. Edite o treino (para
+   tirar a carga, troque por descanso); o atleta vê a mudança quando você aprovar."
 6. ~~**Revisão do desenho por `PM-3`, `PM-4` e `PM-5`.**~~ **Revisado (2026-12-12)**: `D6`, `D7`, `D8`
    no `design.md`. Destaque na fila saiu para change própria (fundador, 2026-12-12); tamanho
    continua `M`. A opção `B` segue mais barata que a `C`. Falta o DoR.
