@@ -106,6 +106,13 @@ Ordem: 1 → 3.1/3.2 (consulta, independente) → 2.7 (lock, antes de ler o esta
 
 ## Validação pós-deploy
 
+**Estado:** VALIDATION_PENDING
+
+Engenharia concluída · validação pendente. PRs mergeados em `develop` em 2026-12-13: backend #290
+(`18a7ea65`) e front #250 (`8a5d89f6`). O deploy no ambiente de testes ainda não foi observado. A V1
+espera autorização do fundador. A V2 conta 30 dias a partir da promoção `develop → main`, que espera
+`add-reopened-plan-push-gate` e `add-reopened-plan-derived-views` entrarem em `develop`.
+
 Depende de autorização específica do fundador. Nenhum gap se encerra com o merge.
 
 - [ ] V1 — Critério `A5` (`N7`, `N7b`) · Ambiente: testes do Railway (`develop`) · Componentes:
