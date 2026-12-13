@@ -140,7 +140,8 @@ reenvio acontece na re-aprovação (`PlanoAprovadoEvent`). Isso é consistente c
 | `N7i` | **Given** plano reaberto, **When** a prova vinculada é editada (atleta ou treinador), **Then** o treino `PROVA` é atualizado e continua visível | teste com fixture |
 | `N7i'` | **Given** plano reaberto, **When** o treinador edita o treino vinculado à prova e depois a prova é editada, **Then** o treino não entra em revisão e continua visível | teste com fixture |
 | `N7i''` | **Given** plano reaberto, **When** o treinador converte treino comum em `PROVA`, cria `PROVA` sem vínculo, ou converte o vinculado em outro tipo, **Then** o treino entra em revisão | teste com fixture |
-| `N7j` | **Given** treino em revisão, **When** o atleta usa escrita por ID ou registro manual, **Then** mesmo 404 de ID inexistente e nenhum vínculo | IT de comportamento (task 3.5) |
+| `N7h'` | Fluxo com mais de um plano (troca de data da prova) trava as semanas no início, em ordem crescente de `semanaInicio` (`D7`) | teste da ordem dos locks (task 2.8) |
+| `N7j` | **Given** treino em revisão, **When** o atleta usa escrita por ID ou registro manual, **Then** mesmo 404 de ID inexistente, com o mesmo corpo, e nenhum vínculo | IT de comportamento (task 3.5) |
 | — | Suíte dos dois repositórios verde; isolamento por tenant preservado | `./mvnw clean verify`; `npm run lint && npm run build && npm run test:run` |
 
 ## Métrica de sucesso
@@ -188,7 +189,7 @@ Veredito `needs-attention`: **o desenho não está pronto para implementação.*
 | — | `PlanoReviewServiceImpl:275` é **rejeição**, não um segundo caminho de aprovação | Erro meu, corrigido em `D3` e na tabela de riscos. Conferido |
 
 `PM-3` e `PM-4` são defeitos de desenho, não lacunas de teste. **Revisão do desenho em 2026-12-12**:
-`PM-3` → `D6` (gate em `claimNaTx` e no filtro do retry), `PM-4` → `D7` (lock pessimista do plano em
+`PM-3` → `D6` (gate em `claimNaTx` e no filtro do retry; desde 2026-12-13 em `add-reopened-plan-push-gate`), `PM-4` → `D7` (lock pessimista do plano em
 edição, aprovação e reabertura; limpeza por entidade, sem `update` em lote), `PM-5` → `D8` (treino
 `PROVA` editado pela prova não liga o marcador), `PM-6` → `D4` (constante de treino também na escrita
 por ID e no registro manual). O DoR com nova passada do Codex ainda não rodou.
@@ -237,7 +238,8 @@ Premissas que o revisor apontou como não declaradas, agora registradas:
 2. ~~**Exclusão durante a reabertura.**~~ **Respondida (2026-12-12): recusar.** Assumido antes: fora do escopo, com a limitação declarada. Alternativa
    barata: recusar exclusão em plano reaberto e pedir que o treinador edite. Muda o fluxo do treinador.
 3. ~~**Reabertura sem re-aprovação.**~~ **Respondida (2026-12-12): destaque na fila de atenção, sem publicação automática.** Vale um lembrete ao treinador além da fila de atenção atual?
-4. **Texto do selo** para o atleta — passa pelo skill de copy antes do front.
+4. **Texto do selo** para o atleta e da mensagem de recusa de `D9` — fecha pelo skill de copy
+   (`ux-copy`) antes da task 4.3; não bloqueia o init.
 6. ~~**Revisão do desenho por `PM-3`, `PM-4` e `PM-5`.**~~ **Revisado (2026-12-12)**: `D6`, `D7`, `D8`
    no `design.md`. Destaque na fila saiu para change própria (fundador, 2026-12-12); tamanho
    continua `M`. A opção `B` segue mais barata que a `C`. Falta o DoR.

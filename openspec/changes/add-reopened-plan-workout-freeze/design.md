@@ -136,7 +136,11 @@ padrão de `ProvaRepository.findByIdAndTenantIdForUpdate`), usado por:
 
 - `editarTreino`, `adicionarTreino` e `excluirTreino`: trocam o `findByIdAndTenantId` do plano pelo
   lock **antes** de ler o estado de revisão;
-- a aprovação: o carregamento do plano em `PlanoReviewServiceImpl` (`:376`) passa ao lock;
+- a aprovação: `PlanoReviewServiceImpl.aprovarPlano` (`:96`) troca `buscarPlanoDoTenant` por uma
+  busca com lock — no próprio método, não no helper `buscarPlanoDoTenant` (`:376`), que outros fluxos
+  usam. `aprovarTransicao` roda na mesma transação e sobre a mesma instância, então a limpeza do `D3`
+  fica coberta. A aprovação automática de `PlanGenerationPersister` (`:318`) não precisa: só aprova
+  plano recém-gerado, que nunca foi reaberto;
 - a reabertura por prova: `findSemanaAbertaParaProva` ganha variante com lock no fluxo de
   `ProvaNoPlanoService`.
 

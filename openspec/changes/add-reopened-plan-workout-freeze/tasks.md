@@ -38,7 +38,7 @@ contra produção.
 - [x] 0.5 Questões abertas 1 e 2 do proposal respondidas pelo fundador ou mantidas na premissa, por
       escrito. **Feito 2026-12-12:** 1 selo sem conteúdo, 2 recusar exclusão, 3 destaque na fila.
 - [ ] 0.7 Reconferir as linhas citadas no `design.md` (medidas em `d4ae47d`) contra o HEAD de
-      `develop` no init; corrigir as que mudaram.
+      `develop` no init; corrigir as que mudaram. **Gate do bloco 2.**
 - **Validação:** resultados registrados no `proposal.md`/`design.md`; `./mvnw clean test`
 
 ## 1. Marcador (backend)
@@ -57,7 +57,7 @@ contra produção.
 - [ ] 2.3 Teste (vermelho) em `PlanoReviewServiceImplTest`: aprovação limpa o marcador nos dois
       caminhos (`N7b`).
 - [ ] 2.4 Implementar a limpeza por entidade na aprovação (design `D3`, sem `update` em lote).
-- [ ] 2.5 Teste (vermelho) e recusa de exclusão em plano reaberto (`D9`, `N7f`).
+- [ ] 2.5 Teste (vermelho) e implementar a recusa de exclusão em plano reaberto (`D9`, `N7f`).
 - [ ] 2.6 Teste (vermelho): `atualizarTreinoVinculado` e `editarTreino` em treino vinculado não ligam o
       marcador; `PROVA` sem vínculo e vinculado convertido em outro tipo ligam (`D8`, `N7i`, `N7i'`, `N7i''`).
 - [ ] 2.7 Lock pessimista do plano (`findByIdAndTenantIdForUpdate`) em editar, adicionar, excluir,

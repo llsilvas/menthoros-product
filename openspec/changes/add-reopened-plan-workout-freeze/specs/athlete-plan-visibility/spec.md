@@ -57,7 +57,7 @@ Aprovar um plano reaberto DEVE tornar visíveis, de uma vez, todos os treinos qu
 
 O estado "em revisão" NÃO DEVE se aplicar a edição feita com o plano `APROVADO`.
 
-#### Scenario: N7d — não regressão de `coach-approved-plan-edit`
+#### Scenario: N7d — não regressão de `coach-editar-treino-aprovado`
 - **Given** um plano `APROVADO`, não reaberto
 - **When** o treinador edita um treino futuro
 - **Then** o treino continua visível ao atleta com o conteúdo novo
@@ -104,7 +104,7 @@ O treinador NÃO DEVE excluir treino de plano reaberto; DEVE editar.
 - **Then** o treino `PROVA` é atualizado e continua visível ao atleta
 
 #### Scenario: N7i'' — a exceção é do treino vinculado à prova
-- **Given** um plano reaberto
+- **Given** um plano reaberto e um treino ainda sem marcador
 - **When** o treinador converte um treino comum em `PROVA`, ou cria um treino `PROVA` sem prova vinculada
 - **Then** o treino entra em revisão
 - **When** o treinador converte o treino vinculado à prova em outro tipo
@@ -115,4 +115,4 @@ O treinador NÃO DEVE excluir treino de plano reaberto; DEVE editar.
 #### Scenario: N7j — escrita por ID e registro manual
 - **Given** um treino em revisão
 - **When** o atleta marca o treino como perdido por ID, ou registra manualmente um treino da mesma data e tipo
-- **Then** a escrita por ID responde o mesmo 404 de ID inexistente, e o registro manual não vincula o treino
+- **Then** a escrita por ID responde o mesmo 404 de ID inexistente, com o mesmo corpo, e o registro manual não vincula o treino
