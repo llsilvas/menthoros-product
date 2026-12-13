@@ -34,9 +34,11 @@ contra produção.
 
 ## 1. Marcador (backend)
 
-- [ ] 1.1 Migration Flyway aditiva: `revisao_pendente boolean not null default false` em
-      `tb_treino_planejado`. Sem `DROP`, sem backfill.
-- [ ] 1.2 Campo em `TreinoPlanejado`.
+- [ ] 1.1 Migration `V123__add_revisao_pendente_to_treino_planejado.sql`, aditiva:
+      `revisao_pendente boolean not null default false` e `data_origem_revisao date null` em
+      `tb_treino_planejado`; `volume_aprovado_km` em `tb_plano_semanal`, com backfill
+      `= volume_planejado_km` para plano `APROVADO` (design `D1`, `D5`, `D5b`). Sem `DROP`.
+- [ ] 1.2 Campos em `TreinoPlanejado` e `PlanoSemanal`.
 - **Validação:** `./mvnw clean test` (migrations aplicam no banco de teste)
 
 ## 2. Ligar e desligar (backend)
@@ -46,12 +48,17 @@ contra produção.
 - [ ] 2.2 Implementar a marcação (design `D2`).
 - [ ] 2.3 Teste (vermelho) em `PlanoReviewServiceImplTest`: aprovação limpa o marcador nos dois
       caminhos (`N7b`).
-- [ ] 2.4 Implementar a limpeza por entidade na aprovação (design `D3`, sem `update` em lote).
+- [ ] 2.4 Implementar a limpeza por entidade na aprovação (design `D3`, sem `update` em lote),
+      zerando `data_origem_revisao` e gravando `volumeAprovadoKm`.
 - [ ] 2.5 Teste (vermelho) e recusa de exclusão em plano reaberto (`D9`, `N7f`).
 - [ ] 2.6 Teste (vermelho): `atualizarTreinoVinculado` não liga o marcador, e `editarTreino` em treino
       `PROVA` de plano reaberto também não (`D8`, `N7i`, `N7i'`).
 - [ ] 2.7 Lock pessimista do plano (`findByIdAndTenantIdForUpdate`) em editar, adicionar, excluir,
       aprovar e na reabertura por prova (`D7`); IT concorrente edição × aprovação nas duas ordens (`N7h`).
+- [ ] 2.8 Troca de data da prova trava as duas semanas no início, em ordem crescente de
+      `semanaInicio` (`D7`). verify: teste em `ProvaServiceImplTest` afirmando a ordem dos locks.
+- [ ] 2.9 Teste (vermelho) e gravação de `data_origem_revisao` em `moverTreinoParaData` só quando
+      nula, em plano reaberto (`D5`, `N7c'`).
 - **Validação:** `./mvnw clean test`
 
 ## 3. Predicado por treino e plano do atleta (backend)
@@ -60,9 +67,10 @@ contra produção.
 - [ ] 3.2 Constante `TREINO_VISIVEL_AO_ATLETA` em `findVisiveisParaAtletaNoPeriodo`,
       `existsVisivelParaAtleta` e `findFirstForManualMatch`; estender `VisibilidadeAtletaPredicadoUnicoTest`
       (design `D4`, `N7j`).
-- [ ] 3.3 Teste (vermelho) em `PlanoServiceImplTest`: `emRevisao`, `diasEmRevisao` e omissão para
-      `ATLETA`; `TECNICO` vê tudo.
-- [ ] 3.4 Campos no DTO e omissão em `buscarPlanoPorAtleta` (design `D5`).
+- [ ] 3.3 Teste (vermelho) em `PlanoServiceImplTest`: `emRevisao`, `diasEmRevisao` (com a origem de
+      treino movido) e omissão para `ATLETA`; volume aprovado em revisão; `TECNICO` vê tudo.
+- [ ] 3.4 Campos no DTO e omissão em `buscarPlanoPorAtleta` (design `D5`): `diasEmRevisao` com
+      destino e origem; `volumePlanejadoKm = volumeAprovadoKm` para `ATLETA` em revisão (`D5b`, `N7m`).
 - [ ] 3.5 Teste (vermelho) em `AtletaWorkoutAnalysisServiceImplTest` e omissão da comparação com
       `prescricaoEmRevisao` no DTO quando o planejado está em revisão (`D8b`, `N7l`).
       verify: teste verde; comparação inalterada sem marcador.

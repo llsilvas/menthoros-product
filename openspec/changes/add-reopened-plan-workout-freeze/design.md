@@ -7,6 +7,11 @@ Referências de linha são de `develop` do backend em `d4ae47d`. Pressupõe
 
 `tb_treino_planejado.revisao_pendente boolean not null default false`, mapeado em `TreinoPlanejado`.
 
+Migration única, `V123__add_revisao_pendente_to_treino_planejado.sql` (última em `develop` é a
+`V122`, conferido 2026-12-13), aditiva, com as três colunas desta change: `revisao_pendente`,
+`tb_treino_planejado.data_origem_revisao date null` (`D5`) e `tb_plano_semanal.volume_aprovado_km`
+(`D5b`, com backfill). Sem `DROP`.
+
 Alternativas descartadas:
 
 - **Reusar `edited_after_approval_at`** (sem migration) e comparar com `reaberto_em`: o primeiro é
@@ -66,6 +71,10 @@ treino gerenciado. **Não** usar `update` em lote: ele não incrementa o `@Versi
 semana tem poucas linhas; o custo é irrelevante. Rejeição não precisa limpar: plano `REJEITADO` é
 invisível por inteiro.
 
+No mesmo laço, a aprovação zera `data_origem_revisao` (`D5`) e grava
+`plano.volumeAprovadoKm = plano.volumePlanejadoKm` (`D5b`). Vale para toda aprovação, inclusive a
+primeira.
+
 ## D4 — A cláusula entra na consulta única
 
 Uma segunda constante, `TreinoPlanejadoRepository.TREINO_VISIVEL_AO_ATLETA` (`tp.revisaoPendente =
@@ -89,7 +98,30 @@ opção `A` no futuro continua sendo editar só aquela constante.
 
 - omitir do resultado os treinos com `revisaoPendente`;
 - preencher dois campos novos no DTO: `emRevisao` (plano reaberto) e `diasEmRevisao` (datas dos
-  treinos omitidos).
+  treinos omitidos, **mais a data de origem** dos treinos movidos).
+
+**Treino movido (achado do DoR, decidido pelo fundador 2026-12-13).** Sem a origem, o treino movido
+some do dia em que o atleta o esperava sem selo nenhum: o selo iria só para o destino. Então
+`moverTreinoParaData`, em plano reaberto, grava `data_origem_revisao = dataTreino` **só se ainda for
+nula** (a origem é a data aprovada; um segundo movimento não a sobrescreve). `diasEmRevisao` é a
+união de `dataTreino` e `data_origem_revisao` dos treinos omitidos. Treino movido de volta à origem
+continua em revisão (o marcador não desliga por edição) e a união dá um dia só. A aprovação zera a
+coluna (`D3`).
+
+## D5b — Volume aprovado (achado do DoR, decidido pelo fundador 2026-12-13)
+
+`editarTreino` ajusta `volumePlanejadoKm` do plano na hora (`TreinoPlanejadoServiceImpl:174-179`), e
+o atleta vê o total em `AthletePlanPage.tsx:86`: a distância editada vaza pelo agregado.
+
+- Coluna `tb_plano_semanal.volume_aprovado_km`, mesmo tipo de `volume_planejado_km`, gravada a cada
+  aprovação (`D3`).
+- `buscarPlanoPorAtleta` para `ATLETA`, com `emRevisao`, devolve `volumePlanejadoKm =
+  volumeAprovadoKm`; fora da revisão, o valor de sempre. O campo do DTO não muda: o front não sabe da
+  troca. `volumeRealizadoKm` não muda (é execução, não prescrição).
+- Backfill na `V123`: `volume_aprovado_km = volume_planejado_km` para plano `APROVADO`. Plano que
+  estiver reaberto no deploy fica `null` e cai no `volumePlanejadoKm` atual — limitação aceita, a
+  janela é a de planos reabertos no dia do deploy.
+- Adição de treino em plano reaberto também altera `volumePlanejadoKm`; o mesmo campo cobre.
 
 Com `apenasAprovados = false` (treinador) nada é omitido e os campos vêm `false`/vazio — o treinador
 já tem o status de revisão no DTO.
@@ -162,6 +194,13 @@ padrão de `ProvaRepository.findByIdAndTenantIdForUpdate`), usado por:
 - a reabertura por prova: `findSemanaAbertaParaProva` ganha variante com lock no fluxo de
   `ProvaNoPlanoService`.
 
+**Ordem dos locks (achado do DoR, 2026-12-13).** Mudar a data da prova chama
+`removerProvaDeSemanaExistente` (semana antiga) e depois `aplicarProvaEmSemanaExistente` (semana
+nova) na mesma transação (`ProvaServiceImpl:259-262`). Travando cada semana na hora, duas provas do
+mesmo atleta movidas em sentidos opostos ao mesmo tempo travam em ciclo. Regra: quando um fluxo
+precisa de mais de um plano, trava **todos no início, em ordem crescente de `semanaInicio`**, antes
+de qualquer escrita. Hoje só a troca de data da prova cai nesse caso.
+
 Com o lock, a edição que chega depois da aprovação lê `APROVADO` e segue o caminho de
 `PostApprovalEditCoordinator` (publica na hora). A que chega antes liga o marcador e a aprovação, que
 espera o lock, o limpa. Não sobra o estado "plano `APROVADO` com treino oculto". O lock dura uma
@@ -217,6 +256,10 @@ pode ser excluído. Edite o treino; o atleta recebe a mudança na aprovação.")
 existente para `APROVADO` (`:201`). Plano `AGUARDANDO_REVISAO` nunca aprovado continua aceitando
 exclusão. Texto final passa pelo skill de copy com o selo (questão 4).
 
+Fora do escopo, registrado no DoR (2026-12-13): `PlanoServiceImpl.deletePlanoSemanal` (`:326`) apaga
+o plano inteiro com só `status == PLANEJADO`, sem olhar revisão — já hoje vale para plano `APROVADO`.
+É ação explícita do treinador de descartar a semana, não uma edição que o congelamento deva segurar.
+
 ## D10 — Destaque na fila de atenção (questão aberta 3)
 
 **Decidido (fundador, 2026-12-12): change própria, `add-reopened-plan-attention-highlight`**, depois
@@ -243,10 +286,14 @@ Local, fixture sintética.
 | Service (`AtletaWorkoutAnalysisServiceImplTest`) | treino vinculado em revisão: sem comparação e `prescricaoEmRevisao = true`; sem marcador, comparação normal (`D8b`, `N7l`) |
 | Integração (banco real) | ciclo completo: aprovar → reabrir → editar treino de hoje → `GET hoje`/`home`/plano e `POST pular` (`N7`, `N7a`) → aprovar → visível (`N7b`) |
 | Service (`PlanoServiceImplTest`) | `diasEmRevisao` e omissão só para `ATLETA`; `TECNICO` vê tudo |
+| Service (`PlanoServiceImplTest`, `TreinoPlanejadoServiceImplTest`) | treino movido: origem e destino em `diasEmRevisao`; segundo movimento preserva a origem (`D5`, `N7c'`) |
+| Service (`PlanoServiceImplTest`, `PlanoReviewServiceImplTest`) | atleta vê `volumeAprovadoKm` em revisão; aprovação grava o valor (`D5b`, `N7m`) |
+| Service (`ProvaServiceImplTest`) | troca de data trava as duas semanas em ordem crescente (`D7`) |
 | Front | teste do componente do plano do atleta com `emRevisao` e `diasEmRevisao` |
 
 ## Rollback
 
-Reverter os merges de backend e front. A coluna `revisao_pendente` pode ficar: tem default, não é lida
-pelo código anterior e não bloqueia escrita. Nenhuma migration de reversão é necessária. Depois do
+Reverter os merges de backend e front. As colunas da `V123` (`revisao_pendente`,
+`data_origem_revisao`, `volume_aprovado_km`) podem ficar: são nulas ou têm default, não são lidas
+pelo código anterior e não bloqueiam escrita. Nenhuma migration de reversão é necessária. Depois do
 rollback, treinos marcados voltam a ser visíveis — o comportamento de antes da change.

@@ -20,7 +20,8 @@ continuar visíveis.
 #### Scenario: N7 — treino editado durante a reabertura
 - **Given** um plano reaberto e o treino de hoje editado pelo treinador depois da reabertura
 - **When** o atleta consulta treino do dia, home e plano
-- **Then** o treino do dia responde como dia sem treino
+- **Then** o treino do dia não é esse treino: responde como dia sem treino, ou com outro treino
+  visível da mesma data, se houver
 - **And** `proximoTreino` da home não é esse treino
 - **And** o plano lista a data como em revisão, sem o conteúdo do treino
 - **And** os outros treinos do plano continuam visíveis
@@ -28,12 +29,27 @@ continuar visíveis.
 #### Scenario: N7a — pular treino em revisão
 - **Given** o treino de `N7`
 - **When** o atleta envia o pulo
-- **Then** a resposta é o erro de domínio de dia sem treino
-- **And** `status_treino`, `motivo_pulo` e `pulado_em` permanecem inalterados
+- **Then** se não há outro treino visível na data, a resposta é o erro de domínio de dia sem treino;
+  se há, o pulo vale para o treino visível
+- **And** `status_treino`, `motivo_pulo` e `pulado_em` do treino em revisão permanecem inalterados
 
 #### Scenario: N7c — treino criado ou movido durante a reabertura
 - **Given** um plano reaberto e um treino criado, ou movido de data, pelo treinador depois da reabertura
 - **Then** o treino é tratado como em `N7`
+
+#### Scenario: N7c' — treino movido marca as duas datas
+- **Given** um plano reaberto e um treino aprovado movido pelo treinador de uma data para outra
+- **When** o atleta consulta o plano
+- **Then** a data de origem e a data de destino aparecem como em revisão
+- **When** o treinador move o mesmo treino de novo
+- **Then** a data de origem continua sendo a data aprovada
+
+#### Scenario: N7m — volume semanal durante a revisão
+- **Given** um plano reaberto e a distância de um treino alterada pelo treinador
+- **When** o atleta consulta o plano
+- **Then** o volume planejado exibido é o da última aprovação
+- **When** o treinador aprova o plano
+- **Then** o volume planejado exibido passa a ser o novo
 
 ## Requirement: Re-aprovação publica a revisão inteira
 

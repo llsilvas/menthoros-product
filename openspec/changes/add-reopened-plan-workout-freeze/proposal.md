@@ -141,7 +141,9 @@ tiveram treino com `revisao_pendente` ligado. Hoje a base é zero (ramo nunca ex
 ## Impact
 
 - **Repositórios:** `menthoros-backend` (principal) e `menthoros-front` (selo no plano do atleta).
-- **Schema:** uma coluna nova em `tb_treino_planejado`, com default — migration aditiva, sem `DROP`.
+- **Schema:** migration aditiva `V123`, sem `DROP`: `revisao_pendente` (default `false`) e
+  `data_origem_revisao` (nula) em `tb_treino_planejado`; `volume_aprovado_km` em `tb_plano_semanal`,
+  com backfill (design `D1`, `D5`, `D5b`).
 - **Contrato de API:** a resposta do plano com papel `ATLETA` ganha campos (aditivo). Cliente OpenAPI
   do front regenerado.
 - **Specs:** `athlete-plan-visibility` ganha o requisito de treino em revisão.
