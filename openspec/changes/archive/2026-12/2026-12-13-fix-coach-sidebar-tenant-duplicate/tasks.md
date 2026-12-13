@@ -67,7 +67,7 @@ TDD (teste primeiro). Em `.worktrees/front-fix-coach-sidebar-tenant-duplicate`, 
 
 ## Validação pós-deploy
 
-**Estado:** VALIDATED — PR #248 mergeado em `develop` (`ecf3c6f`) em 2026-12-13; V1 aprovada em 2026-12-13.
+**Estado:** GAP_CLOSURE_PROPOSED (FD-10 no G5, 2026-12-13) — PR #248 mergeado em `develop` (`ecf3c6f`) em 2026-12-13; V1 aprovada em 2026-12-13.
 
 - [x] V1 Em `develop`, logado como coach: o rodapé mostra "Treinador" e "Assessoria" com os nomes
       corretos, e a sidebar colapsada fica sem rótulo. Registrar data e bundle. Só então avaliar fechar

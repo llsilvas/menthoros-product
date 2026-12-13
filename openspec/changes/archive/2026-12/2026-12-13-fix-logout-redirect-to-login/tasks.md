@@ -84,7 +84,7 @@ TDD (teste primeiro). Em `apps/menthoros-front`, no worktree da change
 
 ## Validação pós-deploy
 
-**Estado:** VALIDATED — PR #247 mergeado em `develop` (`8f99f54`) em 2026-12-12; V1 aprovada em 2026-12-13.
+**Estado:** GAP_CLOSURE_PROPOSED (FD-10 no G5, 2026-12-13) — PR #247 mergeado em `develop` (`8f99f54`) em 2026-12-12; V1 aprovada em 2026-12-13.
 
 - [x] V1 Em `develop`, conta de teste: clicar em Sair e confirmar → a tela entregue é o formulário de
       login do Keycloak (não a landing), sem ida `prompt=none` antes. Confirma também R4 (o Keycloak
