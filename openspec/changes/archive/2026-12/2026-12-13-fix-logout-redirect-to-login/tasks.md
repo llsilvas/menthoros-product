@@ -84,8 +84,12 @@ TDD (teste primeiro). Em `apps/menthoros-front`, no worktree da change
 
 ## Validação pós-deploy
 
-**Estado:** VALIDATION_PENDING — PR #247 mergeado em `develop` (`8f99f54`) em 2026-12-12; V1 ainda sem resultado observado.
+**Estado:** VALIDATED — PR #247 mergeado em `develop` (`8f99f54`) em 2026-12-12; V1 aprovada em 2026-12-13.
 
-- [ ] V1 Em `develop`, conta de teste: clicar em Sair e confirmar → a tela entregue é o formulário de
+- [x] V1 Em `develop`, conta de teste: clicar em Sair e confirmar → a tela entregue é o formulário de
       login do Keycloak (não a landing), sem ida `prompt=none` antes. Confirma também R4 (o Keycloak
       aceita `/?logout=1`). Registrar data, bundle e ambiente. Só então avaliar fechar o GAP-185.
+  - critério: A1 (Sair → tela de login, sem `prompt=none`) e R4 · ambiente: testes (`develop`) · componente: front
+  - SHA ou versão: merge `8f99f54` em `develop` · data: 2026-12-13
+  - resultado: aprovado · evidência: confirmação do fundador no chat ("funcionando em develop", ratificada para este item)
+  - responsável: fundador · limitações: bundle servido não registrado; ausência de `prompt=none` não observada pelo agente

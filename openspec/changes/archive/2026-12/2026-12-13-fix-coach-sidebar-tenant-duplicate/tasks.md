@@ -67,6 +67,12 @@ TDD (teste primeiro). Em `.worktrees/front-fix-coach-sidebar-tenant-duplicate`, 
 
 ## Validação pós-deploy
 
-- [ ] V1 Em `develop`, logado como coach: o rodapé mostra "Treinador" e "Assessoria" com os nomes
+**Estado:** VALIDATED — PR #248 mergeado em `develop` (`ecf3c6f`) em 2026-12-13; V1 aprovada em 2026-12-13.
+
+- [x] V1 Em `develop`, logado como coach: o rodapé mostra "Treinador" e "Assessoria" com os nomes
       corretos, e a sidebar colapsada fica sem rótulo. Registrar data e bundle. Só então avaliar fechar
       o GAP-187.
+  - critério: A1/A2 e N5 · ambiente: testes (`develop`) · componente: front
+  - SHA ou versão: merge `ecf3c6f` em `develop` · data: 2026-12-13
+  - resultado: aprovado · evidência: confirmação do fundador no chat ("funcionando em develop", ratificada para este item)
+  - responsável: fundador · limitações: bundle servido não registrado; observado pelo fundador, não pelo agente
