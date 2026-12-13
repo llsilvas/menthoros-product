@@ -10,13 +10,18 @@ concorrência do push, coberto por `design.md`)
 ## Status
 
 - Nascida da divisão de `add-reopened-plan-workout-freeze` (2026-12-13), com `D6` e `D6b` já decididos
-  lá. Aguardando DoR em `/menthoros-workflow:implement init`.
-- **Depende de `add-reopened-plan-workout-freeze` mergeada em `develop`**: o gate lê o marcador
-  `revisao_pendente` que aquela cria.
+  lá.
+- **DoR rodada 1 (2026-12-13):** spec-reviewer READY condicionado; Codex NOT READY (2 críticos, 4
+  importantes, todos conferidos no código). Revisão: `D6d` refeito (reprocessa o plano pelo
+  listener), `D6e` novo (claim perdido suspende a reconciliação), `D6c` estendido ao claim e com o
+  limite do segundo conflito declarado, prazo de entrega corrigido para 5–20 min. Aguardando DoR
+  rodada 2.
+- Dependência satisfeita: `add-reopened-plan-workout-freeze` mergeada em `develop` em 2026-12-13
+  (backend #290, `18a7ea65`).
 - **Restrição de promoção:** o PR `develop → main` só sai com as três changes da divisão mergeadas
   (`add-reopened-plan-workout-freeze`, esta e `add-reopened-plan-derived-views`).
-- **`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.** Implementação, PR e deploy exigem autorização
-  separada do fundador. Nenhum gap é fechado por esta spec nem pelo merge.
+- **Implementação autorizada pelo fundador (2026-12-13).** PR e deploy seguem o fluxo normal; nenhum
+  gap é fechado por esta spec nem pelo merge.
 
 ## Why
 
@@ -35,10 +40,14 @@ marcando `SINCRONIZADO` com o conteúdo anterior, e a revisão aprovada nunca ch
    vira órfão.
 2. **Envio em voo** (`D6b`): a marcação confere a versão do treino guardada no claim; se mudou, o treino
    volta a `AGUARDANDO_RETRY` com tentativas zeradas, em vez de `SINCRONIZADO` ou `ERRO_PERMANENTE`.
-3. **Marcação resiliente a conflito** (`D6c`): conflito otimista na marcação é refeito uma vez com
-   releitura, em vez de deixar o treino preso em `SINCRONIZANDO`.
+3. **Claim e marcação resilientes a conflito** (`D6c`): conflito otimista no claim ou na marcação é
+   refeito uma vez com releitura, em vez de perder o envio ou deixar o treino preso em
+   `SINCRONIZANDO`.
 4. **Revisão que torna o treino não exportável** (`D6d`): o retry que encontra treino não exportável
-   com vínculo externo remove o evento antigo do dispositivo.
+   com vínculo externo reprocessa o plano pelo caminho do listener, que remove o evento antigo e
+   preserva os treinos em revisão.
+5. **Claim perdido suspende a reconciliação** (`D6e`): um lote com claim perdido não remove órfãos,
+   para não apagar do Garmin um treino que o envio em voo acabou de criar.
 
 ## Non-goals
 
@@ -47,22 +56,28 @@ marcando `SINCRONIZADO` com o conteúdo anterior, e a revisão aprovada nunca ch
   como risco).
 - O caso pré-existente de `atualizarTreinoVinculado` em plano `APROVADO` não reenviar ao relógio
   (`D8` da mãe; a caminho do Hermes).
+- Recuperação automática de claim expirado em `SINCRONIZANDO` (follow-up; mexe na invariante do
+  retry). Limite declarado no `N7o`.
+- Remoção pendente persistida para quando `removerOrfaos` falha (exigiria schema; limite em `D6d`).
+- Coordenação entre envio em voo e reconciliação além de suspendê-la (`D6e`).
 
 ## Critérios de aceite
 
 | # | Critério | Verificação |
 |---|---|---|
 | `N7g` | **Given** treino em revisão com retry pendente, **When** o scheduler roda, **Then** nada é enviado, o estado de sincronização não muda e a versão aprovada no dispositivo não é apagada; na re-aprovação o conteúdo novo é enviado | teste de service |
-| `N7k` | **Given** envio em andamento com o conteúdo aprovado anterior, **When** o treinador edita e aprova antes do fim e o envio termina com sucesso, **Then** o treino fica em `AGUARDANDO_RETRY` com o vínculo preservado, e o retry seguinte envia a versão nova no mesmo evento | teste de service |
+| `N7k` | **Given** envio em andamento com o conteúdo aprovado anterior, **When** o treinador edita e aprova antes do fim e o envio termina com sucesso, **Then** o treino fica em `AGUARDANDO_RETRY` com o vínculo preservado, e um retry seguinte (5 a 20 min) envia a versão nova no mesmo evento | teste de service |
 | `N7n` | **Given** o cenário de `N7k`, **When** o envio antigo falha na última tentativa, **Then** o treino não vai a `ERRO_PERMANENTE`: volta a `AGUARDANDO_RETRY` com tentativas zeradas | teste de service |
-| `N7o` | **Given** conflito de versão durante a marcação, **Then** a marcação é refeita e o treino não fica em `SINCRONIZANDO` | teste de service |
-| `N7p` | **Given** revisão aprovada que transforma o treino em `DESCANSO` enquanto um envio estava no ar, **When** o retry processa o treino, **Then** o evento antigo é removido do dispositivo | teste de service |
+| `N7o` | **Given** um conflito de versão no claim ou na marcação, **Then** a operação é refeita uma vez com releitura e o treino não fica em `SINCRONIZANDO`. Dois conflitos seguidos não relançam; o treino fica em `SINCRONIZANDO` até o próximo evento depois da janela (limite declarado) | teste de service |
+| `N7p` | **Given** revisão aprovada que transforma o treino em `DESCANSO` enquanto um envio estava no ar, **When** o retry processa o treino, **Then** o plano é reprocessado e o evento antigo é removido do dispositivo | teste de service |
+| `N7q` | **Given** dois treinos do plano no dispositivo, um em revisão já transformado em `DESCANSO`, **When** o plano é reprocessado, **Then** o evento aprovado do treino em revisão não é removido | teste de service |
+| `N7r` | **Given** um lote em que algum treino sai com claim perdido, **When** o lote termina, **Then** nenhum órfão é removido naquele lote | teste de service |
 | — | Suíte verde | `./mvnw clean verify` |
 
 ## Métrica de sucesso
 
 Zero envio de treino em revisão ao dispositivo, e zero revisão aprovada que não chega ao dispositivo,
-medidos pelos testes `N7g`, `N7k`, `N7n`–`N7p`.
+medidos pelos testes `N7g`, `N7k`, `N7n`–`N7r`.
 
 ## Impact
 
@@ -75,9 +90,14 @@ medidos pelos testes `N7g`, `N7k`, `N7n`–`N7p`.
 |---|---|
 | Falso positivo de versão (escrita de execução durante o HTTP) gera reenvio | Upsert idempotente no mesmo evento; custo aceito em `D6b` |
 | `AGUARDANDO_RETRY` cresce sem alerta | Fora do escopo; acompanhar no V1 |
-| Remoção do evento antigo apaga evento errado | `removerOrfaos` já filtra pelo prefixo do canal e recebe o conjunto dos treinos atuais da data (`D6d`) |
+| Remoção do evento antigo apaga evento errado | Reconciliação só pelo caminho do listener, com treino em revisão no conjunto (`D6d`, `N7q`); lote com claim perdido não reconcilia (`D6e`, `N7r`) |
+| Órfão fica no dispositivo (remoção falhou, ou lote com claim perdido) | Limite aceito; sai na próxima reconciliação do plano (`D6d`, `D6e`) |
+| Reprocessar o plano no retry reenvia os demais treinos | Upsert idempotente; só no caso `D6d` |
 
 ## Open Questions & Assumptions
 
-1. `D6c` e `D6d` vêm da segunda rodada do Codex sobre a mãe (2026-12-13) e não passaram pelo DoR.
-   Confirmar no DoR desta change.
+1. ~~`D6c` e `D6d` não passaram pelo DoR.~~ Passaram na rodada 1 (2026-12-13): mecanismos
+   confirmados no código; `D6d` refeito e `D6c` estendido.
+2. **Escolha do agente, reversível pelo fundador:** `D6e` suspende a reconciliação num lote com claim
+   perdido, em vez de coordenar o envio em voo com a limpeza. O DoR perguntou ao fundador e a resposta
+   foi "siga". Preferi o erro que deixa um órfão por mais tempo ao que apaga um treino válido.

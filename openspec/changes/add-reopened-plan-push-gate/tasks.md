@@ -1,7 +1,7 @@
 # Tasks: add-reopened-plan-push-gate
 
-**`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.** Só entra em execução com autorização separada do
-fundador **e** depois de `add-reopened-plan-workout-freeze` mergeada em `develop`.
+**Implementação autorizada pelo fundador (2026-12-13).** `add-reopened-plan-workout-freeze`
+mergeada em `develop` (backend #290, `18a7ea65`).
 
 TDD (teste primeiro). Só backend.
 
@@ -13,28 +13,49 @@ Branch: `feat/add-reopened-plan-push-gate`. Fixtures sintéticas. Nada roda cont
 
 ## 0. Verificar as premissas
 
-- [ ] 0.1 Confirmar em `develop` o campo `revisaoPendente` em `TreinoPlanejado` (mãe mergeada). Se não,
-      parar.
-- [ ] 0.2 Reconferir as linhas citadas no `design.md` contra o HEAD de `develop`.
+- [x] 0.1 Confirmar em `develop` o campo `revisaoPendente` em `TreinoPlanejado` (mãe mergeada).
+      Confirmado no DoR em `18a7ea6`: `TreinoPlanejado.java:86`.
+- [x] 0.2 Reconferir as linhas citadas no `design.md` contra o HEAD de `develop`. Remedidas em
+      `18a7ea6` na revisão do DoR rodada 1.
 
 ## 1. Gate (backend)
 
-- [ ] 1.1 Testes (vermelho) em `IntervalsIcuPushProcessorTest` e `IntervalsIcuPushListenerTest`:
-      `EM_REVISAO` sem mutação e sem tentativa; `externalId` mantido no conjunto, sem órfão (`D6`, `N7g`).
-- [ ] 1.2 Resultado `EM_REVISAO` em `claimNaTx`, antes de `registrarTentativaSincronizacao`; filtro
-      `revisaoPendente = false` em `findAllAguardandoRetryIntervalsIcu`.
+- [ ] 1.1 Testes (vermelho) em `IntervalsIcuPushProcessorTest`: `EM_REVISAO` sem mutação e sem
+      tentativa; treino em revisão que virou `DESCANSO` sai `EM_REVISAO` sem resetar vínculo (`D6`,
+      `N7g`). Em `IntervalsIcuPushListenerTest`: `externalId` do treino em revisão mantido no conjunto,
+      sem órfão (`D6`, `N7q`). Em `WorkoutEditedPushListenerTest`: `EM_REVISAO` não atualiza
+      `ultimaSincronizacao`.
+      verify: os testes novos falham pelo motivo esperado (resultado inexistente / reset de vínculo).
+- [ ] 1.2 Resultado `EM_REVISAO` em `claimNaTx` logo depois do reload, antes da checagem de envio em
+      andamento e da conversão; filtro `revisaoPendente = false` em
+      `findAllAguardandoRetryIntervalsIcu`, com teste de repositório.
+      verify: testes da 1.1 verdes.
 - **Validação:** `./mvnw clean test`
 
-## 2. Envio em voo (backend)
+## 2. Envio em voo e conflito (backend)
 
 - [ ] 2.1 Teste (vermelho): versão divergente com sucesso → `AGUARDANDO_RETRY` com `externalId`
       gravado; com erro na quinta tentativa → `AGUARDANDO_RETRY` com tentativas zeradas; versão igual →
-      comportamento atual (`D6b`, `N7k`, `N7n`).
-- [ ] 2.2 Versão do claim no `ClaimResultado`; comparação em `marcarNaTx` com
+      comportamento atual; resultado devolvido continua o do HTTP (`D6b`, `N7k`, `N7n`).
+- [ ] 2.2 Versão do claim no `ClaimResultado` (só no `reclamado`); comparação em `marcarNaTx` com
       `reiniciarSincronizacao` em qualquer desfecho quando diverge (`D6b`).
-- [ ] 2.3 Teste (vermelho) e recuperação do conflito otimista da TX-B com uma nova marcação (`D6c`, `N7o`).
-- [ ] 2.4 Teste (vermelho) em `IntervalsIcuRetrySchedulerImplTest` e chamada de `removerOrfaos` da data
-      quando o retry recebe `NAO_EXPORTAVEL` de treino com vínculo anterior (`D6d`, `N7p`).
+      verify: testes da 2.1 verdes.
+- [ ] 2.3 Teste (vermelho) e recuperação do conflito otimista na TX-A e na TX-B, refeito uma vez com
+      releitura; segundo conflito seguido loga e retorna sem relançar (`D6c`, `N7o`).
+      verify: teste do segundo conflito confirma que nenhuma exceção sai de `processar`.
+- **Validação:** `./mvnw clean test`
+
+## 3. Reconciliação (backend)
+
+- [ ] 3.1 Extrair o corpo de `IntervalsIcuPushListener.onPlanoAprovado` para o método público
+      síncrono `reprocessarPlano(planoId, atletaId, tenantId)`; `onPlanoAprovado` só delega. Sem
+      mudança de comportamento (refactor coberto pelos testes existentes do listener).
+      verify: `IntervalsIcuPushListenerTest` verde sem alteração de asserção.
+- [ ] 3.2 Teste (vermelho) e suspensão de `removerOrfaos` em lote com algum `CLAIM_PERDIDO`, com log
+      `info` (`D6e`, `N7r`).
+- [ ] 3.3 Teste (vermelho) em `IntervalsIcuRetrySchedulerImplTest`: `NAO_EXPORTAVEL` de treino com
+      `externalId` no candidato chama `reprocessarPlano` com o plano do treino; sem `externalId`, não
+      chama (`D6d`, `N7p`). Implementação no `processarRetry`.
 - **Validação:** `./mvnw clean verify`
 
 ## Validação pós-deploy
