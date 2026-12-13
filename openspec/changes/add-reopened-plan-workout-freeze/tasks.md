@@ -48,51 +48,51 @@ Ordem: 1 → 3.1/3.2 (consulta, independente) → 2.7 (lock, antes de ler o esta
 
 ## 1. Marcador (backend)
 
-- [ ] 1.1 Migration `V123__add_revisao_pendente_to_treino_planejado.sql`, aditiva:
+- [x] 1.1 Migration `V123__add_revisao_pendente_to_treino_planejado.sql`, aditiva:
       `revisao_pendente boolean not null default false` em `tb_treino_planejado` (design `D1`). Sem `DROP`.
-- [ ] 1.2 Campo em `TreinoPlanejado`.
+- [x] 1.2 Campo em `TreinoPlanejado`.
       verify: `./mvnw clean test` aplica a `V123` no banco de teste; entidade lê e grava o campo.
 - **Validação:** `./mvnw clean test` (migrations aplicam no banco de teste)
 
 ## 2. Ligar e desligar (backend)
 
-- [ ] 2.1 Testes (vermelho) em `TreinoPlanejadoServiceImplTest`: liga em cada caminho de 0.2 com plano
+- [x] 2.1 Testes (vermelho) em `TreinoPlanejadoServiceImplTest`: liga em cada caminho de 0.2 com plano
       reaberto; não liga em `APROVADO` (`N7d`) nem em plano nunca aprovado.
       verify: testes falham pelo motivo certo (marcador ausente), não por compilação.
-- [ ] 2.2 Implementar a marcação (design `D2`, com a exceção do treino vinculado de `D8`) e o contador
+- [x] 2.2 Implementar a marcação (design `D2`, com a exceção do treino vinculado de `D8`) e o contador
       `plano_treino_revisao_marcado_total` incrementado quando o marcador passa de `false` a `true`.
       verify: 2.1 verde; contador incrementa uma vez por transição.
-- [ ] 2.3 Teste (vermelho) em `PlanoReviewServiceImplTest`: `aprovarTransicao` limpa o marcador de
+- [x] 2.3 Teste (vermelho) em `PlanoReviewServiceImplTest`: `aprovarTransicao` limpa o marcador de
       todos os treinos do plano (`N7b`).
-- [ ] 2.4 Implementar a limpeza por entidade na aprovação (design `D3`, sem `update` em lote).
+- [x] 2.4 Implementar a limpeza por entidade na aprovação (design `D3`, sem `update` em lote).
       verify: 2.3 verde; `@Version` de cada treino limpo incrementa.
-- [ ] 2.5 Teste (vermelho) e implementar a recusa de exclusão em plano reaberto (`D9`, `N7f`).
+- [x] 2.5 Teste (vermelho) e implementar a recusa de exclusão em plano reaberto (`D9`, `N7f`).
       verify: 422 em plano reaberto; plano `AGUARDANDO_REVISAO` nunca aprovado continua excluindo.
-- [ ] 2.6 Teste (vermelho): `atualizarTreinoVinculado` e `editarTreino` em treino vinculado não ligam o
+- [x] 2.6 Teste (vermelho): `atualizarTreinoVinculado` e `editarTreino` em treino vinculado não ligam o
       marcador; `PROVA` sem vínculo e vinculado convertido em outro tipo ligam (`D8`, `N7i`, `N7i'`, `N7i''`).
       verify: verde depois de 2.2, sem código novo além da regra do `D8`.
-- [ ] 2.7 Lock pessimista do plano (`findByIdAndTenantIdForUpdate`) em editar, adicionar, excluir,
+- [x] 2.7 Lock pessimista do plano (`findByIdAndTenantIdForUpdate`) em editar, adicionar, excluir,
       aprovar e na reabertura por prova (`D7`); IT concorrente edição × aprovação nas duas ordens (`N7h`).
       verify: IT com duas threads e banco real; nenhum treino com marcador em plano `APROVADO`.
-- [ ] 2.8 Troca de data da prova trava as duas semanas no início, em ordem crescente de
+- [x] 2.8 Troca de data da prova trava as duas semanas no início, em ordem crescente de
       `semanaInicio` (`D7`). verify: teste em `ProvaServiceImplTest` afirmando a ordem dos locks.
 - **Validação:** `./mvnw clean test`
 
 ## 3. Predicado por treino e plano do atleta (backend)
 
-- [ ] 3.1 Estender `TreinoPlanejadoVisibilidadeAtletaTest` (vermelho): `N6`, `N7`, `N7e`.
+- [x] 3.1 Estender `TreinoPlanejadoVisibilidadeAtletaTest` (vermelho): `N6`, `N7`, `N7e`.
       verify: falha pelo treino marcado ainda devolvido.
-- [ ] 3.2 Constante `TREINO_VISIVEL_AO_ATLETA` em `findVisiveisParaAtletaNoPeriodo`,
+- [x] 3.2 Constante `TREINO_VISIVEL_AO_ATLETA` em `findVisiveisParaAtletaNoPeriodo`,
       `existsVisivelParaAtleta` e `findFirstForManualMatch`; estender `VisibilidadeAtletaPredicadoUnicoTest`
       (design `D4`, `N7j`).
       verify: 3.1 verde; `VisibilidadeAtletaPredicadoUnicoTest` exige as duas constantes.
-- [ ] 3.3 Teste (vermelho) em `PlanoServiceImplTest`: `emRevisao`, `diasEmRevisao` e omissão para
+- [x] 3.3 Teste (vermelho) em `PlanoServiceImplTest`: `emRevisao`, `diasEmRevisao` e omissão para
       `ATLETA`; `TECNICO` vê tudo.
-- [ ] 3.4 Campos no DTO e omissão em `buscarPlanoPorAtleta` (design `D5`).
+- [x] 3.4 Campos no DTO e omissão em `buscarPlanoPorAtleta` (design `D5`).
       verify: 3.3 verde; OpenAPI exposto com `emRevisao` e `diasEmRevisao`.
-- [ ] 3.5 IT de comportamento do `N7j`: `marcar-perdido` por ID sobre treino em revisão responde 404
+- [x] 3.5 IT de comportamento do `N7j`: `marcar-perdido` por ID sobre treino em revisão responde 404
       igual ao de ID inexistente; registro manual da mesma data e tipo não vincula.
-- [ ] 3.6 IT do ciclo completo: aprovar → reabrir → editar treino de hoje → `N7`, `N7a` → aprovar →
+- [x] 3.6 IT do ciclo completo: aprovar → reabrir → editar treino de hoje → `N7`, `N7a` → aprovar →
       `N7b`.
 - **Validação:** `./mvnw clean verify`
 
