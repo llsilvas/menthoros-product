@@ -12,12 +12,17 @@ Os três gatilhos de push (`IntervalsIcuPushListener.onPlanoAprovado`, `WorkoutE
 `IntervalsIcuRetrySchedulerImpl`, a cada 15 min) terminam em `IntervalsIcuPushProcessor.claimNaTx`,
 que relê o treino por ID antes de converter. O Garmin usa o mesmo caminho. É o ponto único.
 
-- Logo depois do reload (`IntervalsIcuPushProcessor.java:165`), antes da checagem de envio em
-  andamento, da conversão e do claim: treino com `revisaoPendente` sai com um resultado novo,
+- Depois do reload e da checagem de envio em andamento (`IntervalsIcuPushProcessor.java:174-178`),
+  antes da conversão e do claim: treino com `revisaoPendente` sai com um resultado novo,
   `ProcessamentoResultado.EM_REVISAO`, **sem mutar** o estado de sincronização (o gate fica antes de
-  `registrarTentativaSincronizacao`, então não consome tentativa). Ficar antes da conversão importa:
-  um treino em revisão que virou `DESCANSO` não pode cair no ramo `NAO_EXPORTAVEL`, que reseta o
-  vínculo e o tira do conjunto da reconciliação.
+  `registrarTentativaSincronizacao`, então não consome tentativa).
+  - **Antes da conversão:** um treino em revisão que virou `DESCANSO` não pode cair no ramo
+    `NAO_EXPORTAVEL`, que reseta o vínculo e o tira do conjunto da reconciliação.
+  - **Depois da checagem de envio em andamento** (achado crítico do Codex, DoR rodada 2): um treino
+    em revisão com envio no ar sai `CLAIM_PERDIDO`, não `EM_REVISAO`, e com isso o lote suspende a
+    reconciliação (`D6e`). Se saísse `EM_REVISAO`, o lote reconciliaria com o id anterior ao envio
+    (nulo numa criação), e o Garmin apagaria o treino recém-criado. A checagem só olha
+    `SINCRONIZANDO` dentro da janela de 10 min, então não captura treino em `AGUARDANDO_RETRY`.
 - `EM_REVISAO` **não** entra na lista de saída antecipada de `IntervalsIcuPushListener.processarTreino`
   (hoje `NAO_EXPORTAVEL` e `NAO_ENCONTRADO`). Se entrasse, o `externalId` atual sairia do conjunto e
   `removerOrfaos` apagaria do relógio a versão aprovada que o atleta tem.
@@ -37,7 +42,9 @@ o treino em `SINCRONIZANDO` dentro da janela e sai com `CLAIM_PERDIDO`; o push a
 grava `SINCRONIZADO` com o conteúdo anterior. O conteúdo no ar é a versão aprovada anterior (o claim
 converteu antes da edição); o defeito é só a marcação.
 
-- A TX-A guarda a `@Version` do treino depois do `saveAndFlush` do claim, no `ClaimResultado`.
+- A TX-A guarda a versão do treino (`getVersao()`, `TreinoPlanejado.java:32`), lida depois do
+  `saveAndFlush` do claim (:197), quando já está incrementada, no `ClaimResultado.reclamado`. Os
+  desfechos `encerrado` não têm versão.
 - A TX-B compara com a versão relida. **Diferente, houve escrita durante o envio**, e o resultado do
   envio antigo não descreve o conteúdo atual:
   - sucesso: grava o `externalId` devolvido (o próximo envio atualiza o evento, sem duplicar);
@@ -76,13 +83,20 @@ push da re-aprovação se perde. O claim também é refeito **uma vez** com rele
 `SINCRONIZANDO` na janela se outro worker de fato assumiu (sai `CLAIM_PERDIDO` pelo caminho normal),
 ou reclama se foi outra escrita.
 
-Segundo conflito seguido, em qualquer das duas TXs: log `warn` e retorno sem relançar —
-`CLAIM_PERDIDO` na TX-A; na TX-B, o resultado do HTTP, com o treino deixado em `SINCRONIZANDO`.
-**Limite aceito e declarado no `N7o`:** o scheduler não varre `SINCRONIZANDO`
-(`TreinoPlanejadoRepository.java:235`), então esse treino espera o próximo evento de aprovação ou
-edição depois da janela de 10 min. É o mesmo destino de um claim preso por queda do processo durante
-o HTTP, que já existe hoje. Recuperação automática de claim expirado fica como follow-up fora desta
-change, por mexer na invariante do retry (`spec 3.3 + 8.2` do hardening).
+Segundo conflito seguido, em qualquer das duas TXs: log `warn` e retorno sem relançar. O estado
+residual difere, e os dois são **limites aceitos, declarados no `N7o`**:
+
+- **TX-A:** retorna `CLAIM_PERDIDO`. As duas tentativas foram revertidas, então o treino fica no
+  estado que a escrita concorrente gravou. Se esse estado não é varrido pelo retry (ex.:
+  `SINCRONIZADO`), o conteúdo aprovado novo espera o próximo evento de aprovação ou edição.
+- **TX-B:** retorna o resultado do HTTP e o treino fica em `SINCRONIZANDO`. O scheduler não varre esse
+  estado (`TreinoPlanejadoRepository.java:235`), então o treino espera o próximo evento depois da
+  janela de 10 min. É o mesmo destino de um claim preso por queda do processo durante o HTTP, que já
+  existe hoje.
+
+Os dois exigem dois conflitos otimistas seguidos no mesmo treino, em milissegundos. Recuperação
+automática fica como follow-up fora desta change, por mexer na invariante do retry
+(`spec 3.3 + 8.2` do hardening).
 
 ## D6d — Revisão que torna o treino não exportável (achado do Codex, 2026-12-13; revisto no DoR)
 
@@ -103,9 +117,18 @@ conjuntos próprios.
 - O corpo de `IntervalsIcuPushListener.onPlanoAprovado` vira um método público síncrono,
   `reprocessarPlano(planoId, atletaId, tenantId)`. `onPlanoAprovado` (assíncrono, AFTER_COMMIT)
   passa a só delegar.
-- Quando `processarRetry` recebe `NAO_EXPORTAVEL` de um treino cujo `externalId` era não nulo no
-  candidato carregado pela query (`IntervalsIcuRetrySchedulerImpl.java:79`, antes do claim), chama
-  `reprocessarPlano` com o plano do treino.
+- O sinal vem do próprio claim, não do candidato (achado do Codex, DoR rodada 2): a lista do
+  scheduler é carregada no início do ciclo e pode estar velha, porque outro worker pode ter gravado
+  um vínculo depois. `ResultadoPush` ganha `vinculoRemovido`, verdadeiro só quando `claimNaTx`
+  executa `resetarSincronizacao` no ramo não exportável (:185-191), sobre o treino relido.
+- Quando `processarRetry` recebe `NAO_EXPORTAVEL` com `vinculoRemovido`, chama `reprocessarPlano`
+  com o plano do treino. Para ler o id do plano fora de sessão,
+  `findAllAguardandoRetryIntervalsIcu` passa a fazer `JOIN FETCH t.planoSemanal`
+  (`planoSemanal` é `LAZY`, `TreinoPlanejado.java:54-56`).
+- Custo aceito: outros candidatos do mesmo plano que ainda estão na lista do ciclo são processados de
+  novo depois do `reprocessarPlano`. O claim relê o treino, então é só mais um upsert idempotente.
+  A conexão também recebe `ultimaSincronizacao` duas vezes, uma pelo listener e outra pelo
+  scheduler. É uma escrita redundante, sem dano.
 - A regra 7 do listener vale como está: todo treino que não sai `NAO_EXPORTAVEL`/`NAO_ENCONTRADO`
   entra no conjunto, e `EM_REVISAO` não sai antes (`D6`). O par em revisão mantém o vínculo, e a
   reconciliação cobre `semanaInicio..semanaFim`. A mudança de data é validada dentro da semana do
@@ -155,9 +178,12 @@ mesmo tempo: concorrência no mesmo treino e outro treino virando não exportáv
 | Service (`IntervalsIcuPushProcessorTest`) | versão divergente: sucesso → `AGUARDANDO_RETRY` com `externalId`; erro na quinta tentativa → `AGUARDANDO_RETRY`, não `ERRO_PERMANENTE`; versão igual → comportamento atual (`D6b`, `N7k`, `N7n`) |
 | Service (`IntervalsIcuPushProcessorTest`) | conflito otimista na TX-B e na TX-A refeito uma vez; segundo conflito seguido não relança (`D6c`, `N7o`) |
 | Service (`IntervalsIcuPushProcessorTest`) | treino em revisão que virou `DESCANSO` sai `EM_REVISAO`, sem resetar vínculo (`D6`) |
-| Service (`IntervalsIcuRetrySchedulerImplTest`) | `NAO_EXPORTAVEL` com vínculo anterior chama `reprocessarPlano`; sem vínculo anterior, não chama (`D6d`, `N7p`) |
+| Service (`IntervalsIcuPushProcessorTest`) | treino em revisão com `SINCRONIZANDO` na janela sai `CLAIM_PERDIDO`, não `EM_REVISAO` (`D6`, `D6e`) |
+| Service (`IntervalsIcuPushProcessorTest`) | `vinculoRemovido` verdadeiro só quando o claim reseta o vínculo (`D6d`) |
+| Service (`IntervalsIcuRetrySchedulerImplTest`) | `NAO_EXPORTAVEL` com `vinculoRemovido` chama `reprocessarPlano`, mesmo com candidato sem `externalId`; sem `vinculoRemovido`, não chama (`D6d`, `N7p`) |
+| Repositório | `findAllAguardandoRetryIntervalsIcu` traz o plano carregado e exclui treino em revisão (`D6`, `D6d`) |
 | Service (`IntervalsIcuPushListenerTest`) | par em revisão que virou `DESCANSO` fica no conjunto e não é removido (`D6`, `D6d`, `N7q`) |
-| Service (`IntervalsIcuPushListenerTest`) | lote com `CLAIM_PERDIDO` não chama `removerOrfaos` (`D6e`, `N7r`) |
+| Service (`IntervalsIcuPushListenerTest`) | lote com `CLAIM_PERDIDO`, inclusive de treino em revisão com envio no ar, não chama `removerOrfaos` (`D6e`, `N7r`) |
 | Service (`WorkoutEditedPushListenerTest`) | `EM_REVISAO` não atualiza `ultimaSincronizacao` (`D6`) |
 
 ## Rollback

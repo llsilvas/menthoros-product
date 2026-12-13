@@ -14,8 +14,13 @@ concorrência do push, coberto por `design.md`)
 - **DoR rodada 1 (2026-12-13):** spec-reviewer READY condicionado; Codex NOT READY (2 críticos, 4
   importantes, todos conferidos no código). Revisão: `D6d` refeito (reprocessa o plano pelo
   listener), `D6e` novo (claim perdido suspende a reconciliação), `D6c` estendido ao claim e com o
-  limite do segundo conflito declarado, prazo de entrega corrigido para 5–20 min. Aguardando DoR
-  rodada 2.
+  limite do segundo conflito declarado, prazo de entrega corrigido para 5–20 min.
+- **DoR rodada 2 (2026-12-13):** spec-reviewer READY condicionado (plano sem `JOIN FETCH` na query do
+  retry); Codex NOT READY (1 crítico: treino em revisão com envio no ar escapava do `D6e`; 1
+  importante: `D6d` decidia pelo candidato velho; 1 menor: estado residual do segundo conflito no
+  claim). Os três procedem no código. Revisão: gate depois da checagem de envio em andamento,
+  `vinculoRemovido` vindo do claim, `JOIN FETCH t.planoSemanal`, estados residuais do `N7o`
+  separados. Aguardando DoR rodada 3.
 - Dependência satisfeita: `add-reopened-plan-workout-freeze` mergeada em `develop` em 2026-12-13
   (backend #290, `18a7ea65`).
 - **Restrição de promoção:** o PR `develop → main` só sai com as três changes da divisão mergeadas
@@ -68,7 +73,7 @@ marcando `SINCRONIZADO` com o conteúdo anterior, e a revisão aprovada nunca ch
 | `N7g` | **Given** treino em revisão com retry pendente, **When** o scheduler roda, **Then** nada é enviado, o estado de sincronização não muda e a versão aprovada no dispositivo não é apagada; na re-aprovação o conteúdo novo é enviado | teste de service |
 | `N7k` | **Given** envio em andamento com o conteúdo aprovado anterior, **When** o treinador edita e aprova antes do fim e o envio termina com sucesso, **Then** o treino fica em `AGUARDANDO_RETRY` com o vínculo preservado, e um retry seguinte (5 a 20 min) envia a versão nova no mesmo evento | teste de service |
 | `N7n` | **Given** o cenário de `N7k`, **When** o envio antigo falha na última tentativa, **Then** o treino não vai a `ERRO_PERMANENTE`: volta a `AGUARDANDO_RETRY` com tentativas zeradas | teste de service |
-| `N7o` | **Given** um conflito de versão no claim ou na marcação, **Then** a operação é refeita uma vez com releitura e o treino não fica em `SINCRONIZANDO`. Dois conflitos seguidos não relançam; o treino fica em `SINCRONIZANDO` até o próximo evento depois da janela (limite declarado) | teste de service |
+| `N7o` | **Given** um conflito de versão no claim ou na marcação, **Then** a operação é refeita uma vez com releitura e o treino não fica em `SINCRONIZANDO`. Dois conflitos seguidos não relançam (limite declarado): no claim, o treino fica no estado da escrita concorrente; na marcação, em `SINCRONIZANDO`; nos dois casos até o próximo evento | teste de service |
 | `N7p` | **Given** revisão aprovada que transforma o treino em `DESCANSO` enquanto um envio estava no ar, **When** o retry processa o treino, **Then** o plano é reprocessado e o evento antigo é removido do dispositivo | teste de service |
 | `N7q` | **Given** dois treinos do plano no dispositivo, um em revisão já transformado em `DESCANSO`, **When** o plano é reprocessado, **Then** o evento aprovado do treino em revisão não é removido | teste de service |
 | `N7r` | **Given** um lote em que algum treino sai com claim perdido, **When** o lote termina, **Then** nenhum órfão é removido naquele lote | teste de service |

@@ -35,8 +35,9 @@ re-aprovação, mesmo que um envio anterior estivesse em andamento.
 - **Given** um push que começa ou termina enquanto outra escrita no treino é gravada
 - **When** o claim ou a marcação do resultado encontra conflito de versão
 - **Then** a operação é refeita uma vez e o treino não fica preso em sincronização
-- **And** dois conflitos seguidos não interrompem o lote; o treino fica em sincronização até o
-  próximo evento de push depois da janela (limite declarado)
+- **And** dois conflitos seguidos não interrompem o lote (limite declarado): no claim, o treino fica
+  no estado gravado pela escrita concorrente; na marcação, fica em sincronização; nos dois casos, até
+  o próximo evento de push
 
 #### Scenario: N7p — revisão que tira o treino do dispositivo
 - **Given** o cenário de `N7k`, com a revisão aprovada transformando o treino em descanso
@@ -49,6 +50,7 @@ re-aprovação, mesmo que um envio anterior estivesse em andamento.
 - **Then** a versão aprovada do treino em revisão continua no dispositivo
 
 #### Scenario: N7r — envio concorrente suspende a reconciliação
-- **Given** um lote de push em que algum treino tem outro envio em andamento
+- **Given** um lote de push em que algum treino tem outro envio em andamento, esteja ele em revisão ou
+  não
 - **When** o lote termina
 - **Then** nenhum evento é removido do dispositivo naquele lote

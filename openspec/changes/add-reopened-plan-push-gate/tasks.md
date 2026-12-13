@@ -21,14 +21,14 @@ Branch: `feat/add-reopened-plan-push-gate`. Fixtures sintéticas. Nada roda cont
 ## 1. Gate (backend)
 
 - [ ] 1.1 Testes (vermelho) em `IntervalsIcuPushProcessorTest`: `EM_REVISAO` sem mutação e sem
-      tentativa; treino em revisão que virou `DESCANSO` sai `EM_REVISAO` sem resetar vínculo (`D6`,
-      `N7g`). Em `IntervalsIcuPushListenerTest`: `externalId` do treino em revisão mantido no conjunto,
+      tentativa; treino em revisão que virou `DESCANSO` sai `EM_REVISAO` sem resetar vínculo; treino em
+      revisão com `SINCRONIZANDO` na janela sai `CLAIM_PERDIDO` (`D6`, `N7g`). Em `IntervalsIcuPushListenerTest`: `externalId` do treino em revisão mantido no conjunto,
       sem órfão (`D6`, `N7q`). Em `WorkoutEditedPushListenerTest`: `EM_REVISAO` não atualiza
       `ultimaSincronizacao`.
       verify: os testes novos falham pelo motivo esperado (resultado inexistente / reset de vínculo).
-- [ ] 1.2 Resultado `EM_REVISAO` em `claimNaTx` logo depois do reload, antes da checagem de envio em
-      andamento e da conversão; filtro `revisaoPendente = false` em
-      `findAllAguardandoRetryIntervalsIcu`, com teste de repositório.
+- [ ] 1.2 Resultado `EM_REVISAO` em `claimNaTx` depois da checagem de envio em andamento e antes da
+      conversão; em `findAllAguardandoRetryIntervalsIcu`, filtro `revisaoPendente = false` e
+      `JOIN FETCH t.planoSemanal`, com teste de repositório.
       verify: testes da 1.1 verdes.
 - **Validação:** `./mvnw clean test`
 
@@ -37,8 +37,9 @@ Branch: `feat/add-reopened-plan-push-gate`. Fixtures sintéticas. Nada roda cont
 - [ ] 2.1 Teste (vermelho): versão divergente com sucesso → `AGUARDANDO_RETRY` com `externalId`
       gravado; com erro na quinta tentativa → `AGUARDANDO_RETRY` com tentativas zeradas; versão igual →
       comportamento atual; resultado devolvido continua o do HTTP (`D6b`, `N7k`, `N7n`).
-- [ ] 2.2 Versão do claim no `ClaimResultado` (só no `reclamado`); comparação em `marcarNaTx` com
-      `reiniciarSincronizacao` em qualquer desfecho quando diverge (`D6b`).
+- [ ] 2.2 Versão do claim (`getVersao()` depois do `saveAndFlush`) no `ClaimResultado` (só no
+      `reclamado`); comparação em `marcarNaTx` com `reiniciarSincronizacao` em qualquer desfecho
+      quando diverge (`D6b`).
       verify: testes da 2.1 verdes.
 - [ ] 2.3 Teste (vermelho) e recuperação do conflito otimista na TX-A e na TX-B, refeito uma vez com
       releitura; segundo conflito seguido loga e retorna sem relançar (`D6c`, `N7o`).
@@ -53,9 +54,11 @@ Branch: `feat/add-reopened-plan-push-gate`. Fixtures sintéticas. Nada roda cont
       verify: `IntervalsIcuPushListenerTest` verde sem alteração de asserção.
 - [ ] 3.2 Teste (vermelho) e suspensão de `removerOrfaos` em lote com algum `CLAIM_PERDIDO`, com log
       `info` (`D6e`, `N7r`).
-- [ ] 3.3 Teste (vermelho) em `IntervalsIcuRetrySchedulerImplTest`: `NAO_EXPORTAVEL` de treino com
-      `externalId` no candidato chama `reprocessarPlano` com o plano do treino; sem `externalId`, não
-      chama (`D6d`, `N7p`). Implementação no `processarRetry`.
+- [ ] 3.3 `ResultadoPush.vinculoRemovido`, verdadeiro só quando `claimNaTx` reseta o vínculo (teste em
+      `IntervalsIcuPushProcessorTest`). Teste (vermelho) em `IntervalsIcuRetrySchedulerImplTest`:
+      `NAO_EXPORTAVEL` com `vinculoRemovido` chama `reprocessarPlano` com o plano do treino, mesmo com
+      candidato sem `externalId`; sem `vinculoRemovido`, não chama (`D6d`, `N7p`). Implementação no
+      `processarRetry`; os testes existentes do scheduler ganham o mock do listener (construtor).
 - **Validação:** `./mvnw clean verify`
 
 ## Validação pós-deploy
