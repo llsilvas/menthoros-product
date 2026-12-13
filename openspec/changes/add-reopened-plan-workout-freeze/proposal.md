@@ -11,6 +11,16 @@ treino em revisão)
 ## Status
 
 - Proposta inicial (2026-12-11) — aguardando DoR em `/menthoros-workflow:implement init`.
+- **Dividida em 2026-12-13 (fundador), depois da segunda rodada do DoR.** Esta change fica com o
+  marcador e o gate de leitura. Saíram:
+  - `add-reopened-plan-push-gate` — push ao dispositivo respeita o marcador (`D6`, `D6b`);
+  - `add-reopened-plan-derived-views` — origem de treino movido, volume aprovado e análise do
+    realizado (`D5` origem, `D5b`, `D8b`).
+
+  As duas dependem desta e podem correr em paralelo depois dela. **Restrição de promoção:** o PR
+  `develop → main` só sai com as três mergeadas em `develop`. Sozinha, esta change deixa a edição em
+  revisão vazar pelo retry de push, pelo volume semanal, pela análise e pelo dia de origem de treino
+  movido. Em `develop` (testes) cada uma entra sozinha.
 - **Depende de `fix-athlete-visibility-predicate`** — **satisfeita**: mergeada em `develop` no PR #286
   (`c7dce3d`, 2026-12-12); conferido na task 0.1. Esta change acrescenta uma cláusula à consulta e ao
   predicado único que aquela criou.
@@ -92,9 +102,10 @@ reenvio acontece na re-aprovação (`PlanoAprovadoEvent`). Isso é consistente c
    treinador edite (questão 2).
 8. ~~**Fila de atenção**~~: **saiu para `add-reopened-plan-attention-highlight`** (fundador, 2026-12-12;
    `design.md` `D10`).
-9. **Push respeita o marcador:** treino em revisão não vai ao relógio por evento nem por retry
-   (`D6`, `PM-3`).
+9. ~~**Push respeita o marcador**~~: **saiu para `add-reopened-plan-push-gate`** (divisão, 2026-12-13).
 10. **Edição, aprovação e reabertura serializadas** por lock do plano (`D7`, `PM-4`).
+11. ~~**Origem de treino movido, volume aprovado e análise do realizado**~~: **saíram para
+    `add-reopened-plan-derived-views`** (divisão, 2026-12-13).
 
 ## Non-goals
 
@@ -108,25 +119,28 @@ reenvio acontece na re-aprovação (`PlanoAprovadoEvent`). Isso é consistente c
 - Edição em plano `APROVADO` (`coach-editar-treino-aprovado`): continua publicando na hora — ali a
   edição é o ato de autoridade do treinador.
 - Destaque na fila de atenção (questão 3): change própria `add-reopened-plan-attention-highlight`.
+- Push ao dispositivo (`add-reopened-plan-push-gate`) e agregados/derivados do plano e do realizado
+  (`add-reopened-plan-derived-views`).
 - `GAP-111`, `GAP-131`, `GAP-148`, `GAP-149`, `GAP-153`, `GAP-159`.
 
 ## Critérios de aceite
 
 | # | Critério | Verificação |
 |---|---|---|
-| `A5` | Comportamento de plano reaberto segue a opção `B`, com asserção própria | cenários `N6`, `N7`, `N7a`–`N7e` |
+| `A5` | Comportamento de plano reaberto segue a opção `B`, com asserção própria | cenários `N6`, `N7`, `N7a`–`N7f`, `N7h`–`N7j` |
 | `N6` | **Given** plano reaberto sem treino alterado, **Then** todos os treinos visíveis ao atleta e o plano marcado como em revisão | teste com fixture |
-| `N7` | **Given** plano reaberto e treino de hoje editado pelo treinador depois da reabertura, **Then** treino do dia responde "dia sem treino", home não o traz, e o plano do atleta lista o dia como em revisão sem o conteúdo | teste com fixture |
-| `N7a` | **Given** o treino de `N7`, **When** o atleta tenta pular, **Then** erro de domínio e linha inalterada | teste com fixture |
+| `N7` | **Given** plano reaberto e treino de hoje editado pelo treinador depois da reabertura, **Then** o treino do dia não é esse treino (dia sem treino, ou outro treino visível da data), home não o traz, e o plano do atleta lista o dia como em revisão sem o conteúdo | teste com fixture |
+| `N7a` | **Given** o treino de `N7`, **When** o atleta tenta pular, **Then** erro de domínio se não há outro treino visível na data (senão o pulo vale para o visível), e a linha em revisão inalterada | teste com fixture |
 | `N7b` | **Given** o treino de `N7`, **When** o treinador aprova o plano, **Then** o treino editado volta a ser visível e o marcador está desligado em todos os treinos do plano | teste com fixture |
 | `N7c` | **Given** treino criado ou movido de data durante a reabertura, **Then** tratado como `N7` | teste com fixture |
 | `N7d` | **Given** plano `APROVADO` (não reaberto) e treino editado pelo treinador, **Then** o marcador não liga e o treino continua visível (não regressão de `coach-editar-treino-aprovado`) | teste de não regressão |
 | `N7e` | **Given** plano reaberto, aprovado e reaberto de novo sem nova edição, **Then** nenhum treino está em revisão | teste com fixture |
 | `N7f` | **Given** plano reaberto, **When** o treinador exclui um treino, **Then** erro de domínio pedindo edição e treino inalterado; em plano nunca aprovado a exclusão continua | teste com fixture |
-| `N7g` | **Given** treino em revisão com push pendente de retry, **When** o scheduler roda, **Then** nada é enviado, o estado de sincronização não muda e a versão aprovada no relógio não é apagada; na re-aprovação o conteúdo novo é enviado | teste de service |
 | `N7h` | **Given** edição de treino e aprovação do mesmo plano concorrentes, em qualquer ordem, **Then** nenhum treino termina em revisão com o plano `APROVADO` | teste concorrente com banco real |
 | `N7i` | **Given** plano reaberto, **When** a prova vinculada é editada (atleta ou treinador), **Then** o treino `PROVA` é atualizado e continua visível | teste com fixture |
-| `N7j` | **Given** treino em revisão, **When** o atleta usa escrita por ID ou registro manual, **Then** mesmo 404 de ID inexistente e nenhum vínculo | teste com fixture |
+| `N7i'` | **Given** plano reaberto, **When** o treinador edita o treino vinculado à prova e depois a prova é editada, **Then** o treino não entra em revisão e continua visível | teste com fixture |
+| `N7i''` | **Given** plano reaberto, **When** o treinador converte treino comum em `PROVA`, cria `PROVA` sem vínculo, ou converte o vinculado em outro tipo, **Then** o treino entra em revisão | teste com fixture |
+| `N7j` | **Given** treino em revisão, **When** o atleta usa escrita por ID ou registro manual, **Then** mesmo 404 de ID inexistente e nenhum vínculo | IT de comportamento (task 3.5) |
 | — | Suíte dos dois repositórios verde; isolamento por tenant preservado | `./mvnw clean verify`; `npm run lint && npm run build && npm run test:run` |
 
 ## Métrica de sucesso
@@ -136,20 +150,17 @@ pelos testes `N7`–`N7c`. Para a rotina do treinador: ele edita a semana reaber
 precisar e o atleta só recebe o resultado quando ele aprova — um ato de publicação por revisão, em vez
 de um por salvamento.
 
-Em produção, acompanhar depois do deploy: número de planos com `motivo_reabertura` e, deles, quantos
-tiveram treino com `revisao_pendente` ligado. Hoje a base é zero (ramo nunca exercitado).
+Em produção, acompanhar depois do deploy pelo contador `plano_treino_revisao_marcado_total`
+(transições de treino para revisão; `V2`). Hoje a base é zero (ramo nunca exercitado).
 
 ## Impact
 
 - **Repositórios:** `menthoros-backend` (principal) e `menthoros-front` (selo no plano do atleta).
-- **Schema:** migration aditiva `V123`, sem `DROP`: `revisao_pendente` (default `false`) e
-  `data_origem_revisao` (nula) em `tb_treino_planejado`; `volume_aprovado_km` em `tb_plano_semanal`,
-  com backfill (design `D1`, `D5`, `D5b`).
+- **Schema:** migration aditiva `V123`, sem `DROP`: `revisao_pendente` (default `false`) em
+  `tb_treino_planejado` (design `D1`).
 - **Contrato de API (aditivo):** `PlanoSemanalOutputDto` ganha `emRevisao` (boolean) e
-  `diasEmRevisao` (lista de datas), preenchidos só para `ATLETA`; `volumePlanejadoKm` passa a trazer o
-  volume aprovado durante a revisão (`D5`, `D5b`). O DTO da análise do realizado
-  (`GET /api/v1/atletas/me/realizados/{id}/analise`) ganha `prescricaoEmRevisao` (`D8b`). Cliente
-  OpenAPI do front regenerado.
+  `diasEmRevisao` (lista de datas), preenchidos só para `ATLETA` (`D5`). Cliente OpenAPI do front
+  regenerado.
 - **Specs:** `athlete-plan-visibility` ganha o requisito de treino em revisão.
 
 ## Riscos e mitigações
@@ -157,7 +168,7 @@ tiveram treino com `revisao_pendente` ligado. Hoje a base é zero (ramo nunca ex
 | Risco | Mitigação |
 |---|---|
 | Caminho de escrita do treinador que não liga o marcador (edição em lote, regeneração, drag-and-drop de data) | Task 0 lista todos os pontos de escrita em treino planejado; teste por caminho. Caminho não coberto = rascunho vazando, que é o defeito original |
-| Treinador reabre, edita e esquece de aprovar: atleta fica com buraco no dia indefinidamente | A fila de atenção já lista plano aguardando revisão; o selo informa o atleta. Prazo ou lembrete é decisão de produto (questão aberta 3) |
+| Treinador reabre, edita e esquece de aprovar: atleta fica com buraco no dia indefinidamente | O selo informa o atleta; o destaque na fila de atenção vem em `add-reopened-plan-attention-highlight` (`D10`). Nunca publica sozinho por prazo |
 | Marcador não limpo na aprovação deixa treino aprovado oculto | Limpeza na mesma transação da aprovação, no caminho de aprovação (`:116`; `:275` é rejeição e não precisa limpar); `N7b` e `N7e` |
 | O que a própria reabertura escreve além do treino `PROVA` (ex.: ajuste automático de treinos vizinhos) não foi medido | Task 0 mede. Se o sistema altera outros treinos ao reabrir, decidir se ligam o marcador antes de implementar |
 | Atleta executa o treino antigo que já está no relógio enquanto o novo está em revisão | Comportamento atual do canal (o push só acontece na re-aprovação); fora do escopo, registrado |
@@ -173,7 +184,7 @@ Veredito `needs-attention`: **o desenho não está pronto para implementação.*
 | `PM-3` | **O retry de push envia o rascunho ao relógio.** Aprovação com push falho deixa o treino em `AGUARDANDO_RETRY`/`ERRO_TEMPORARIO`; reaberto o plano e editado o treino, `IntervalsIcuRetrySchedulerImpl` reprocessa e `IntervalsIcuPushProcessor` converte o conteúdo atual sem olhar revisão | Contradiz a frase "edição durante a reabertura não dispara push" da verificação acima — vale para evento novo, não para retry pendente. Conferido nesta sessão: o scheduler não tem filtro de `reviewStatus`. O gate precisa entrar no processador (`M8`), que estava em Non-goals |
 | `PM-4` | **Corrida entre edição e aprovação.** Uma edição lê o plano reaberto, a aprovação limpa os marcadores em lote, a edição grava `revisao_pendente = true` depois. O `update` em lote não incrementa `@Version` do treino e a edição só de descrição não toca o plano. Resultado: plano `APROVADO` com treino oculto para sempre | `D3` precisa de coordenação (lock do plano antes de ler o estado, ou limpeza que respeite versionamento) e de teste concorrente |
 | `PM-5` | **Edição de prova reescreve a prescrição por outro caminho.** `PUT` de prova (`ATLETA`/`TECNICO`/`ADMIN`) chama `ProvaNoPlanoService.atualizarTreinoVinculado`, que sobrescreve descrição, ritmo, duração e distância do treino `PROVA` | `D2` não alcança esse caminho; e a premissa 3 ("o atleta não edita treino") é falsa por via indireta |
-| `PM-6` | **Escrita por ID e análise do realizado** (`PM-1`, `PM-2` da change irmã) valem aqui também: treino com `revisao_pendente` continua alterável por ID e visível na análise | escrita por ID: `D4`/`N7j`; análise: **decidido 2026-12-13** — comparação omitida enquanto em revisão (`D8b`, `N7l`) |
+| `PM-6` | **Escrita por ID e análise do realizado** (`PM-1`, `PM-2` da change irmã) valem aqui também: treino com `revisao_pendente` continua alterável por ID e visível na análise | escrita por ID: `D4`/`N7j`; análise: decidido 2026-12-13 (comparação omitida), movida para `add-reopened-plan-derived-views` |
 | — | `PlanoReviewServiceImpl:275` é **rejeição**, não um segundo caminho de aprovação | Erro meu, corrigido em `D3` e na tabela de riscos. Conferido |
 
 `PM-3` e `PM-4` são defeitos de desenho, não lacunas de teste. **Revisão do desenho em 2026-12-12**:

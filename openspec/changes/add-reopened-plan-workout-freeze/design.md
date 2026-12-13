@@ -1,16 +1,26 @@
 # Design: add-reopened-plan-workout-freeze
 
-Referências de linha são de `develop` do backend em `d4ae47d`. Pressupõe
-`fix-athlete-visibility-predicate` mergeada.
+Referências de linha medidas em `develop` do backend em `d4ae47d`; reconferir contra o HEAD no init
+(task 0.7). `fix-athlete-visibility-predicate` mergeada (#286).
+
+**Divisão (fundador, 2026-12-13).** O desenho original foi dividido em três changes. Esta fica com o
+marcador e o gate de leitura. Saíram, com as decisões já tomadas:
+
+- `add-reopened-plan-push-gate`: `D6` (gate no push) e `D6b` (envio em voo);
+- `add-reopened-plan-derived-views`: origem do treino movido (antigo `D5`), volume aprovado (`D5b`) e
+  análise do realizado (`D8b`).
+
+As duas dependem desta. **Promoção a `main` só com as três mergeadas em `develop`**: sozinha, esta
+change ainda deixa a edição em revisão vazar pelo retry de push, pelo volume semanal, pela análise e
+pelo dia de origem de treino movido.
 
 ## D1 — Marcador booleano no treino, não timestamp nem tabela
 
 `tb_treino_planejado.revisao_pendente boolean not null default false`, mapeado em `TreinoPlanejado`.
 
-Migration única, `V123__add_revisao_pendente_to_treino_planejado.sql` (última em `develop` é a
-`V122`, conferido 2026-12-13), aditiva, com as três colunas desta change: `revisao_pendente`,
-`tb_treino_planejado.data_origem_revisao date null` (`D5`) e `tb_plano_semanal.volume_aprovado_km`
-(`D5b`, com backfill). Sem `DROP`.
+Migration `V123__add_revisao_pendente_to_treino_planejado.sql` (última em `develop` é a `V122`,
+conferido 2026-12-13), aditiva, só com `revisao_pendente`. Sem `DROP`. As colunas de
+`add-reopened-plan-derived-views` vão na migration dela.
 
 Alternativas descartadas:
 
@@ -44,8 +54,10 @@ Pontos de escrita medidos em 2026-12-12 (task 0.2, leitura de `develop` em `d4ae
 | `PlanoServiceImpl.deletePlanoSemanal` | treinador | exige `status == PLANEJADO`, apaga o plano inteiro | fora do escopo |
 
 Métrica (`V2`): contador Micrometer `plano_treino_revisao_marcado_total`, incrementado quando o
-marcador passa de `false` a `true` — mesmo padrão de `atleta_treino_pulo_total`. O banco não serve:
-a aprovação zera o marcador e `motivo_reabertura`, então não sobra histórico para contar depois.
+marcador passa de `false` a `true` — mesmo padrão de `atleta_treino_pulo_total`. Mede **transições
+para revisão** (um treino reaberto e editado duas vezes conta duas), não treinos distintos. O banco
+não serve: a aprovação zera o marcador e `motivo_reabertura`. O contador zera a cada restart; o número
+vale o que o coletor de métricas do ambiente acumular.
 
 Escritas de execução e sincronização (realizado, perdido, pulo, reconciliação, push) não mudam a
 prescrição e não ligam o marcador. Não há endpoint em lote, drag-and-drop próprio nem regeneração
@@ -59,8 +71,8 @@ O marcador **não** liga:
 
 - em plano `APROVADO` (caminho de `PostApprovalEditCoordinator`, inalterado — `N7d`);
 - em plano `AGUARDANDO_REVISAO` nunca aprovado (o plano inteiro já é invisível);
-- no treino `PROVA`, por nenhum caminho, inclusive `editarTreino` do treinador (`D8`, decidido
-  2026-12-13);
+- no treino vinculado a uma prova (`prova != null` e `tipoTreino == PROVA` depois da escrita), por
+  nenhum caminho, inclusive `editarTreino` do treinador (`D8`);
 - no treino `PROVA` que a própria reabertura insere (D4 de `prova-no-plano-semanal`). Medido na task
   0.3: a reabertura remove os treinos `PENDENTE` da data da prova e insere o `PROVA`; não ajusta
   vizinhos nem aplica taper. A remoção da prova apaga só o `PROVA` vinculado e não restaura o que foi
@@ -74,10 +86,6 @@ treino gerenciado. **Não** usar `update` em lote: ele não incrementa o `@Versi
 (`TreinoPlanejado:32`) e deixa o contexto de persistência com valor velho — metade do `PM-4`. Uma
 semana tem poucas linhas; o custo é irrelevante. Rejeição não precisa limpar: plano `REJEITADO` é
 invisível por inteiro.
-
-No mesmo laço, a aprovação zera `data_origem_revisao` (`D5`) e grava
-`plano.volumeAprovadoKm = plano.volumePlanejadoKm` (`D5b`). Vale para toda aprovação, inclusive a
-primeira.
 
 ## D4 — A cláusula entra na consulta única
 
@@ -101,31 +109,9 @@ opção `A` no futuro continua sendo editar só aquela constante.
 `PlanoServiceImpl.buscarPlanoPorAtleta(atletaId, apenasAprovados = true)` passa a:
 
 - omitir do resultado os treinos com `revisaoPendente`;
-- preencher dois campos novos no DTO: `emRevisao` (plano reaberto) e `diasEmRevisao` (datas dos
-  treinos omitidos, **mais a data de origem** dos treinos movidos).
-
-**Treino movido (achado do DoR, decidido pelo fundador 2026-12-13).** Sem a origem, o treino movido
-some do dia em que o atleta o esperava sem selo nenhum: o selo iria só para o destino. Então
-`moverTreinoParaData`, em plano reaberto, grava `data_origem_revisao = dataTreino` **só se ainda for
-nula** (a origem é a data aprovada; um segundo movimento não a sobrescreve). `diasEmRevisao` é a
-união de `dataTreino` e `data_origem_revisao` dos treinos omitidos. Treino movido de volta à origem
-continua em revisão (o marcador não desliga por edição) e a união dá um dia só. A aprovação zera a
-coluna (`D3`).
-
-## D5b — Volume aprovado (achado do DoR, decidido pelo fundador 2026-12-13)
-
-`editarTreino` ajusta `volumePlanejadoKm` do plano na hora (`TreinoPlanejadoServiceImpl:174-179`), e
-o atleta vê o total em `AthletePlanPage.tsx:86`: a distância editada vaza pelo agregado.
-
-- Coluna `tb_plano_semanal.volume_aprovado_km`, mesmo tipo de `volume_planejado_km`, gravada a cada
-  aprovação (`D3`).
-- `buscarPlanoPorAtleta` para `ATLETA`, com `emRevisao`, devolve `volumePlanejadoKm =
-  volumeAprovadoKm`; fora da revisão, o valor de sempre. O campo do DTO não muda: o front não sabe da
-  troca. `volumeRealizadoKm` não muda (é execução, não prescrição).
-- Backfill na `V123`: `volume_aprovado_km = volume_planejado_km` para plano `APROVADO`. Plano que
-  estiver reaberto no deploy fica `null` e cai no `volumePlanejadoKm` atual — limitação aceita, a
-  janela é a de planos reabertos no dia do deploy.
-- Adição de treino em plano reaberto também altera `volumePlanejadoKm`; o mesmo campo cobre.
+- preencher dois campos novos no DTO: `emRevisao` (plano reaberto) e `diasEmRevisao` (datas atuais
+  dos treinos omitidos). A data de origem de treino movido entra em
+  `add-reopened-plan-derived-views`.
 
 Com `apenasAprovados = false` (treinador) nada é omitido e os campos vêm `false`/vazio — o treinador
 já tem o status de revisão no DTO.
@@ -134,54 +120,10 @@ Campos aditivos; o cliente OpenAPI do front é regenerado. O front do atleta mos
 quando `emRevisao` e no dia quando a data está em `diasEmRevisao`. Sem lógica de visibilidade no
 cliente: ele renderiza o que a API entrega.
 
-## D6 — Gate no processador de push (`PM-3`)
+## D6 / D6b — Push
 
-Os três gatilhos de push (`IntervalsIcuPushListener.onPlanoAprovado`, `WorkoutEditedPushListener` e
-`IntervalsIcuRetrySchedulerImpl`, a cada 15 min) terminam em `IntervalsIcuPushProcessor.claimNaTx`,
-que relê o treino por ID (`:165`) antes de converter. O Garmin usa o mesmo caminho. É o ponto único.
-
-- Logo depois do reload e antes do claim: treino com `revisaoPendente` sai com um resultado novo,
-  `ProcessamentoResultado.EM_REVISAO`, **sem mutar** o estado de sincronização.
-- `EM_REVISAO` **não** entra na lista de saída antecipada de `IntervalsIcuPushListener.processarTreino`
-  (`:158`, hoje `NAO_EXPORTAVEL` e `NAO_ENCONTRADO`). Se entrasse, o `externalId` atual sairia do
-  conjunto e `removerOrfaos` apagaria do relógio a versão aprovada que o atleta tem.
-- `findAllAguardandoRetryIntervalsIcu` ganha `and tp.revisaoPendente = false`. Sem isso o scheduler
-  pega o mesmo treino a cada ciclo até a aprovação.
-- Na re-aprovação o marcador é limpo (`D3`) antes do commit, e o `PlanoAprovadoEvent` (AFTER_COMMIT)
-  reenvia a semana com o conteúdo novo. O retry pendente volta à fila sozinho.
-
-O atleta continua com a versão aprovada anterior no relógio até a re-aprovação. É a semântica da
-opção `B`, agora também no retry.
-
-## D6b — Envio em voo: versão conferida na marcação (achado do DoR, decidido 2026-12-13)
-
-O gate do `D6` só barra envio **novo**. O push roda em três tempos (`processar`): claim na TX-A,
-HTTP fora de transação, marcação na TX-B (`marcarNaTx`, `:244`). Se o treinador edita e aprova
-enquanto o HTTP está no ar, o push da aprovação encontra o treino em `SINCRONIZANDO` dentro da
-janela e sai com `CLAIM_PERDIDO` (`:174-179`); o push antigo termina e a TX-B grava `SINCRONIZADO`
-com o conteúdo anterior. O relógio fica sem a revisão aprovada, e nada a reenvia.
-
-O conteúdo que já estava no ar é a versão aprovada anterior (o claim converteu antes da edição), e
-mantê-la no relógio até a re-aprovação é a semântica desta change. O defeito é só a marcação.
-
-Decisão:
-
-- A TX-A guarda a `@Version` do treino depois do `saveAndFlush` do claim, no `ClaimResultado`.
-- A TX-B compara com a versão relida. Diferente, houve escrita durante o envio:
-  - sucesso: grava o `externalId` devolvido (o próximo envio atualiza o evento, sem duplicar) e
-    chama `reiniciarSincronizacao(agora)`, que leva a `AGUARDANDO_RETRY`, em vez de
-    `marcarComoSincronizado`;
-  - erro: segue a marcação de erro atual (o retry já reenvia o conteúdo vigente).
-- O scheduler varre `AGUARDANDO_RETRY` (`findAllAguardandoRetryIntervalsIcu`) e o claim só recusa
-  `SINCRONIZANDO`, então o reenvio passa. Treino ainda em revisão é barrado pelo `D6` (filtro do
-  scheduler e `EM_REVISAO` sem mutação, sem consumir tentativa) até a aprovação; aprovado, sai no
-  ciclo seguinte do scheduler, em até 15 min.
-- Lock pessimista durante o envio está descartado: prenderia conexão de banco durante a rede, que é o
-  que a separação em TX-A/TX-B evitou.
-
-Custo aceito: qualquer escrita no treino durante os segundos do HTTP (ex.: status de execução) muda a
-versão sem mudar o conteúdo, e gera um reenvio a mais — um upsert idempotente no mesmo evento. Um
-contador só de conteúdo eliminaria esse falso positivo a mais código, sem ganho que o justifique.
+Movidos para `add-reopened-plan-push-gate`. Até ela entrar, um treino com retry de push pendente
+pode levar a edição em revisão ao relógio (`PM-3`) — um dos motivos da restrição de promoção.
 
 ## D7 — Serialização entre edição, aprovação e reabertura (`PM-4`)
 
@@ -226,8 +168,14 @@ durante a reabertura. Então:
   isso deixava a precedência indefinida: com o marcador ligado, a edição da prova atualizava um
   treino que seguia oculto, contra o `N7i`; limpá-lo publicaria a edição do treinador ainda em
   revisão. Sem marcador no `PROVA`, os dois caminhos convergem e o `N7i` vale sem exceção.
-  - `editarTreino` em treino `tipo == PROVA` de plano reaberto não liga o marcador; a edição do
-    treinador aparece ao atleta na hora, no app. O relógio recebe na re-aprovação, como hoje no
+  - **A exceção é pelo vínculo, não pelo tipo** (achado do Codex, DoR 2026-12-13): `aplicarPatch`
+    deixa o treinador trocar o `tipoTreino` (`TreinoPlanejadoServiceImpl:414`), e `adicionarTreino`
+    aceita `PROVA` sem vínculo. Regra, avaliada depois do patch: treino com `prova != null` **e**
+    `tipoTreino == PROVA` não liga o marcador. Treino comum convertido em `PROVA` (sem vínculo) liga;
+    treino vinculado convertido em outro tipo liga. O marcador já ligado nunca é limpo por edição — só
+    pela aprovação (`D3`) —, então nenhuma transição publica rascunho.
+  - `editarTreino` em treino vinculado de plano reaberto não liga o marcador; a edição do treinador
+    aparece ao atleta na hora, no app. O relógio recebe na re-aprovação, como hoje no
     ramo `else` de plano reaberto.
   - Custo aceito: o ajuste do treinador no dia da prova não passa pelo congelamento. O treino é
     derivado da prova, e o atleta já vê a prova que ele mesmo cadastrou.
@@ -238,21 +186,9 @@ Achado fora do escopo, a caminho do Hermes: em plano `APROVADO`, `atualizarTrein
 treino `PROVA` sem reabrir o plano e sem push; o relógio fica com a versão antiga. Já era assim antes
 desta change.
 
-## D8b — Análise do treino executado em revisão (`PM-6`, decidido 2026-12-13)
+## D8b — Análise do realizado
 
-`AtletaWorkoutAnalysisServiceImpl.planejado(TreinoRealizado)` (`:155-162`) lê duração, distância e
-RPE direto de `treino.getTreinoPlanejado()`, sem passar pela visibilidade. Com o treino vinculado em
-revisão, a análise compararia o executado com a prescrição nova, ainda não aprovada.
-
-Decisão do fundador: **omitir a comparação enquanto o treino vinculado estiver em revisão.**
-
-- `planejado(...)` devolve vazio quando `treinoPlanejado.isRevisaoPendente()`; a análise mostra só o
-  executado, com o campo `prescricaoEmRevisao = true` no DTO para o front exibir o aviso.
-- Depois da re-aprovação o marcador cai (`D3`) e a comparação volta, contra a prescrição nova.
-- A versão anterior não é guardada: o marcador continua booleano (`D1`). Comparar com a prescrição
-  aprovada anterior exigiria snapshot por treino e foi descartado.
-- O serviço só é servido em `GET /api/v1/atletas/me/realizados/{id}/analise` (`ATLETA`/`ADMIN`,
-  `AtletaTreinoController:143`): a omissão é incondicional ali. O treinador não usa esse endpoint.
+Movida para `add-reopened-plan-derived-views` (`PM-6`).
 
 ## D9 — Exclusão recusada em plano reaberto (questão aberta 2)
 
@@ -283,22 +219,18 @@ Local, fixture sintética.
 | Service (`TreinoPlanejadoServiceImplTest`) | marcador liga em editar, mover e criar com plano reaberto; não liga em `APROVADO` (`N7d`) nem em plano nunca aprovado |
 | Service (`PlanoReviewServiceImplTest`) | aprovação limpa o marcador nos dois caminhos (`N7b`) |
 | Service (`TreinoPlanejadoServiceImplTest`) | exclusão recusada em plano reaberto, aceita em plano nunca aprovado (`D9`) |
-| Service (`IntervalsIcuPushProcessorTest`, `IntervalsIcuPushListenerTest`) | `EM_REVISAO` sem mutação; `externalId` mantido no conjunto (sem órfão); retry não seleciona treino marcado (`D6`) |
-| Service (`IntervalsIcuPushProcessorTest`) | escrita entre o claim e a marcação: sucesso termina em `AGUARDANDO_RETRY` com `externalId` gravado; sem escrita, `SINCRONIZADO` (`D6b`, `N7k`) |
 | Integração concorrente (banco real) | edição × aprovação nas duas ordens (`D7`) |
+| Integração (banco real) | escrita por ID e registro manual sobre treino em revisão: 404 e nenhum vínculo (`N7j`) |
 | Service (`ProvaNoPlanoServiceTest`) | `atualizarTreinoVinculado` não liga o marcador (`D8`) |
-| Service (`TreinoPlanejadoServiceImplTest`) | `editarTreino` em treino `PROVA` de plano reaberto não liga o marcador (`D8`, `N7i`) |
-| Service (`AtletaWorkoutAnalysisServiceImplTest`) | treino vinculado em revisão: sem comparação e `prescricaoEmRevisao = true`; sem marcador, comparação normal (`D8b`, `N7l`) |
+| Service (`TreinoPlanejadoServiceImplTest`) | treino vinculado não liga o marcador; `PROVA` sem vínculo e vinculado convertido em outro tipo ligam (`D8`, `N7i'`, `N7i''`) |
 | Integração (banco real) | ciclo completo: aprovar → reabrir → editar treino de hoje → `GET hoje`/`home`/plano e `POST pular` (`N7`, `N7a`) → aprovar → visível (`N7b`) |
 | Service (`PlanoServiceImplTest`) | `diasEmRevisao` e omissão só para `ATLETA`; `TECNICO` vê tudo |
-| Service (`PlanoServiceImplTest`, `TreinoPlanejadoServiceImplTest`) | treino movido: origem e destino em `diasEmRevisao`; segundo movimento preserva a origem (`D5`, `N7c'`) |
-| Service (`PlanoServiceImplTest`, `PlanoReviewServiceImplTest`) | atleta vê `volumeAprovadoKm` em revisão; aprovação grava o valor (`D5b`, `N7m`) |
 | Service (`ProvaServiceImplTest`) | troca de data trava as duas semanas em ordem crescente (`D7`) |
 | Front | teste do componente do plano do atleta com `emRevisao` e `diasEmRevisao` |
 
 ## Rollback
 
-Reverter os merges de backend e front. As colunas da `V123` (`revisao_pendente`,
-`data_origem_revisao`, `volume_aprovado_km`) podem ficar: são nulas ou têm default, não são lidas
+Reverter os merges de backend e front. A coluna `revisao_pendente` da `V123` pode ficar: tem default, não são lidas
 pelo código anterior e não bloqueiam escrita. Nenhuma migration de reversão é necessária. Depois do
-rollback, treinos marcados voltam a ser visíveis — o comportamento de antes da change.
+rollback, treinos marcados voltam a ser visíveis — o comportamento de antes da change. Reverter esta
+change exige reverter antes as duas dependentes.

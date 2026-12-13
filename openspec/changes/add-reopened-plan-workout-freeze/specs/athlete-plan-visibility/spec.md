@@ -4,7 +4,9 @@
 > reaberto, sob a opção `B` de `P-01` (fundador, 2026-12-11). "Plano reaberto" = `AGUARDANDO_REVISAO`
 > com `motivo_reabertura` preenchido. "Treino em revisão" = treino de plano reaberto criado, editado
 > ou movido pelo treinador depois da reabertura e ainda não re-aprovado. `N6` e `N7` são os do
-> Engineering Handoff `HND-INI-04-20261210` §7.3; `N7a`–`N7e` são desta change.
+> Engineering Handoff `HND-INI-04-20261210` §7.3; `N7a`–`N7j` são desta change. Push ao dispositivo
+> (`N7g`, `N7k`) está em `add-reopened-plan-push-gate`; origem de treino movido, volume e análise
+> (`N7c'`, `N7m`, `N7l`) em `add-reopened-plan-derived-views`.
 
 ## Requirement: Treino em revisão não é entregue ao atleta
 
@@ -36,20 +38,6 @@ continuar visíveis.
 #### Scenario: N7c — treino criado ou movido durante a reabertura
 - **Given** um plano reaberto e um treino criado, ou movido de data, pelo treinador depois da reabertura
 - **Then** o treino é tratado como em `N7`
-
-#### Scenario: N7c' — treino movido marca as duas datas
-- **Given** um plano reaberto e um treino aprovado movido pelo treinador de uma data para outra
-- **When** o atleta consulta o plano
-- **Then** a data de origem e a data de destino aparecem como em revisão
-- **When** o treinador move o mesmo treino de novo
-- **Then** a data de origem continua sendo a data aprovada
-
-#### Scenario: N7m — volume semanal durante a revisão
-- **Given** um plano reaberto e a distância de um treino alterada pelo treinador
-- **When** o atleta consulta o plano
-- **Then** o volume planejado exibido é o da última aprovação
-- **When** o treinador aprova o plano
-- **Then** o volume planejado exibido passa a ser o novo
 
 ## Requirement: Re-aprovação publica a revisão inteira
 
@@ -84,28 +72,6 @@ A resposta do plano para `TECNICO`/`ADMIN` NÃO DEVE omitir treino em revisão.
 - **When** o treinador consulta o plano do atleta
 - **Then** o treino editado vem com o conteúdo novo
 
-## Requirement: Treino em revisão não vai ao dispositivo
-
-O push ao dispositivo (evento de aprovação, edição ou retry) NÃO DEVE enviar treino em revisão, e NÃO
-DEVE apagar do dispositivo a versão aprovada anterior.
-
-#### Scenario: N7g — retry pendente durante a reabertura
-- **Given** um treino com push pendente de retry, e o plano reaberto com esse treino editado
-- **When** o scheduler de retry roda
-- **Then** nada é enviado e o estado de sincronização não muda
-- **And** a versão aprovada anterior continua no dispositivo
-- **When** o treinador aprova o plano
-- **Then** o conteúdo novo é enviado
-
-#### Scenario: N7k — edição aprovada enquanto um envio está em andamento
-- **Given** um push do treino já em andamento, com o conteúdo aprovado anterior
-- **And** o treinador edita o treino e aprova o plano antes de o push terminar
-- **When** o push em andamento termina com sucesso
-- **Then** o treino NÃO fica marcado como sincronizado; fica aguardando reenvio, com o vínculo do
-  evento preservado
-- **When** o scheduler de retry roda
-- **Then** a versão aprovada nova é enviada, atualizando o mesmo evento no dispositivo, sem duplicar
-
 ## Requirement: Exclusão recusada em plano reaberto
 
 O treinador NÃO DEVE excluir treino de plano reaberto; DEVE editar.
@@ -137,15 +103,12 @@ O treinador NÃO DEVE excluir treino de plano reaberto; DEVE editar.
 - **When** a prova é editada em seguida
 - **Then** o treino `PROVA` é atualizado e continua visível ao atleta
 
-## Requirement: Análise do treino executado não revela prescrição em revisão
-
-#### Scenario: N7l — análise de treino executado cujo planejado está em revisão
-- **Given** um treino executado vinculado a um treino planejado em revisão
-- **When** o atleta abre a análise do treino executado
-- **Then** a análise mostra só os dados executados, sem comparação com a prescrição, e indica que a
-  prescrição está em revisão
-- **When** o treinador aprova o plano
-- **Then** a análise volta a comparar com a prescrição aprovada
+#### Scenario: N7i'' — a exceção é do treino vinculado à prova
+- **Given** um plano reaberto
+- **When** o treinador converte um treino comum em `PROVA`, ou cria um treino `PROVA` sem prova vinculada
+- **Then** o treino entra em revisão
+- **When** o treinador converte o treino vinculado à prova em outro tipo
+- **Then** o treino entra em revisão
 
 ## Requirement: Treino em revisão fora da escrita do atleta
 
