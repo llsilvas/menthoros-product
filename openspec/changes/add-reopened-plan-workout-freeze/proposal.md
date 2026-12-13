@@ -11,8 +11,9 @@ treino em revisão)
 ## Status
 
 - Proposta inicial (2026-12-11) — aguardando DoR em `/menthoros-workflow:implement init`.
-- **Depende de `fix-athlete-visibility-predicate` mergeada em `develop`**: esta change acrescenta uma
-  cláusula à consulta e ao predicado único que aquela cria.
+- **Depende de `fix-athlete-visibility-predicate`** — **satisfeita**: mergeada em `develop` no PR #286
+  (`c7dce3d`, 2026-12-12); conferido na task 0.1. Esta change acrescenta uma cláusula à consulta e ao
+  predicado único que aquela criou.
 - **`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.** Implementação, PR e deploy exigem autorização
   separada do fundador. Nenhum gap é fechado por esta spec nem pelo merge.
 - `GAP-141` é `CANDIDATE`: o ramo de reabertura nunca foi exercitado em produção (0 de 10 planos com
@@ -126,7 +127,7 @@ reenvio acontece na re-aprovação (`PlanoAprovadoEvent`). Isso é consistente c
 | `N7h` | **Given** edição de treino e aprovação do mesmo plano concorrentes, em qualquer ordem, **Then** nenhum treino termina em revisão com o plano `APROVADO` | teste concorrente com banco real |
 | `N7i` | **Given** plano reaberto, **When** a prova vinculada é editada (atleta ou treinador), **Then** o treino `PROVA` é atualizado e continua visível | teste com fixture |
 | `N7j` | **Given** treino em revisão, **When** o atleta usa escrita por ID ou registro manual, **Then** mesmo 404 de ID inexistente e nenhum vínculo | teste com fixture |
-| — | Suíte dos dois repositórios verde; isolamento por tenant preservado | `./mvnw clean verify`; `npm run lint && npm run build` |
+| — | Suíte dos dois repositórios verde; isolamento por tenant preservado | `./mvnw clean verify`; `npm run lint && npm run build && npm run test:run` |
 
 ## Métrica de sucesso
 
@@ -144,8 +145,11 @@ tiveram treino com `revisao_pendente` ligado. Hoje a base é zero (ramo nunca ex
 - **Schema:** migration aditiva `V123`, sem `DROP`: `revisao_pendente` (default `false`) e
   `data_origem_revisao` (nula) em `tb_treino_planejado`; `volume_aprovado_km` em `tb_plano_semanal`,
   com backfill (design `D1`, `D5`, `D5b`).
-- **Contrato de API:** a resposta do plano com papel `ATLETA` ganha campos (aditivo). Cliente OpenAPI
-  do front regenerado.
+- **Contrato de API (aditivo):** `PlanoSemanalOutputDto` ganha `emRevisao` (boolean) e
+  `diasEmRevisao` (lista de datas), preenchidos só para `ATLETA`; `volumePlanejadoKm` passa a trazer o
+  volume aprovado durante a revisão (`D5`, `D5b`). O DTO da análise do realizado
+  (`GET /api/v1/atletas/me/realizados/{id}/analise`) ganha `prescricaoEmRevisao` (`D8b`). Cliente
+  OpenAPI do front regenerado.
 - **Specs:** `athlete-plan-visibility` ganha o requisito de treino em revisão.
 
 ## Riscos e mitigações

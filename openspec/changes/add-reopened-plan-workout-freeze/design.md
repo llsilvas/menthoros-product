@@ -43,6 +43,10 @@ Pontos de escrita medidos em 2026-12-12 (task 0.2, leitura de `develop` em `d4ae
 | `PlanGenerationPersister.persist` | sistema (IA) | não alcança: recusa semana com plano ativo (`:140`) | — |
 | `PlanoServiceImpl.deletePlanoSemanal` | treinador | exige `status == PLANEJADO`, apaga o plano inteiro | fora do escopo |
 
+Métrica (`V2`): contador Micrometer `plano_treino_revisao_marcado_total`, incrementado quando o
+marcador passa de `false` a `true` — mesmo padrão de `atleta_treino_pulo_total`. O banco não serve:
+a aprovação zera o marcador e `motivo_reabertura`, então não sobra histórico para contar depois.
+
 Escritas de execução e sincronização (realizado, perdido, pulo, reconciliação, push) não mudam a
 prescrição e não ligam o marcador. Não há endpoint em lote, drag-and-drop próprio nem regeneração
 sobre plano existente.
@@ -247,7 +251,8 @@ Decisão do fundador: **omitir a comparação enquanto o treino vinculado estive
 - Depois da re-aprovação o marcador cai (`D3`) e a comparação volta, contra a prescrição nova.
 - A versão anterior não é guardada: o marcador continua booleano (`D1`). Comparar com a prescrição
   aprovada anterior exigiria snapshot por treino e foi descartado.
-- O treinador vê a comparação completa (`O treinador vê tudo`); a omissão vale só para o `ATLETA`.
+- O serviço só é servido em `GET /api/v1/atletas/me/realizados/{id}/analise` (`ATLETA`/`ADMIN`,
+  `AtletaTreinoController:143`): a omissão é incondicional ali. O treinador não usa esse endpoint.
 
 ## D9 — Exclusão recusada em plano reaberto (questão aberta 2)
 

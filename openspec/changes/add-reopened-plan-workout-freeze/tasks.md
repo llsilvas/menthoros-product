@@ -7,7 +7,7 @@ separada do fundador (handoff `HND-INI-04-20261210` §5.3) **e** depois de
 TDD (teste primeiro). Um worktree por repositório.
 
 - **Backend:** `./mvnw clean test` (inner loop) · `./mvnw clean verify` (gate)
-- **Frontend:** `npm run lint && npm run build`
+- **Frontend:** `npm run lint && npm run build && npm run test:run`
 
 Branch: `feat/add-reopened-plan-workout-freeze` nos dois repositórios. Fixtures sintéticas. Nada roda
 contra produção.
@@ -16,8 +16,9 @@ contra produção.
 
 ## 0. Verificar as premissas antes de escrever
 
-- [ ] 0.1 Confirmar que `findVisiveisParaAtletaNoPeriodo` e `VISIVEL_AO_ATLETA` existem em `develop`.
-      Se não, parar: a dependência não foi entregue.
+- [x] 0.1 Confirmar que `findVisiveisParaAtletaNoPeriodo` e `VISIVEL_AO_ATLETA` existem em `develop`.
+      Se não, parar: a dependência não foi entregue. **Feito 2026-12-13** em `origin/develop` `8135f3d`:
+      `PlanoSemanalRepository:26` e `TreinoPlanejadoRepository:77`; PR #286 mergeado (`c7dce3d`).
 - [x] 0.2 Listar **todo** ponto de escrita em `TreinoPlanejado` alcançável pelo treinador com o plano
       em `AGUARDANDO_REVISAO` (editar, mover data, criar, excluir, lote, regeneração). Registrar no
       `design.md` (`D2`). Cada um vira um caso de teste no bloco 2. **Feito 2026-12-12:** tabela em `D2`.
@@ -26,8 +27,12 @@ contra produção.
 - [x] 0.6 (`PM-3`, `PM-4`, `PM-5`) Fechar no `design.md` as três pendências do pre-mortem antes do
       bloco 1: gate no processador de push, coordenação edição × aprovação, edição de prova. Se o
       tamanho sair de `M`, **parar e apresentar**. **Feito 2026-12-12:** `D6`–`D10`; `M` depende do split de `D10`.
-- [ ] 0.4 Localizar no front a tela do plano do atleta e o ponto onde o selo entra; confirmar que
-      nenhum outro consumidor do DTO do plano quebra com os campos novos.
+- [x] 0.4 Localizar no front a tela do plano do atleta e o ponto onde o selo entra; confirmar que
+      nenhum outro consumidor do DTO do plano quebra com os campos novos. **Feito 2026-12-13:** selo em
+      `features/athlete/pages/AthletePlanPage.tsx`. Outros consumidores do DTO (`buildWeekOverview`,
+      `WeekOverviewCard`, `PlanoSemanaPanel`, `PlanoDetalhePanel`, `PlanoPendenteItem`) não leem campos
+      novos; campos aditivos não quebram. `buildWeekOverview` lê `volumePlanejadoKm` e recebe o volume
+      aprovado sem mudança (`D5b`). Análise: `WorkoutAnalysisCard` + `buildWorkoutAnalysisView`.
 - [x] 0.5 Questões abertas 1 e 2 do proposal respondidas pelo fundador ou mantidas na premissa, por
       escrito. **Feito 2026-12-12:** 1 selo sem conteúdo, 2 recusar exclusão, 3 destaque na fila.
 - **Validação:** resultados registrados no `proposal.md`/`design.md`; `./mvnw clean test`
@@ -45,7 +50,8 @@ contra produção.
 
 - [ ] 2.1 Testes (vermelho) em `TreinoPlanejadoServiceImplTest`: liga em cada caminho de 0.2 com plano
       reaberto; não liga em `APROVADO` (`N7d`) nem em plano nunca aprovado.
-- [ ] 2.2 Implementar a marcação (design `D2`).
+- [ ] 2.2 Implementar a marcação (design `D2`), com o contador `plano_treino_revisao_marcado_total`
+      incrementado quando o marcador passa de `false` a `true`.
 - [ ] 2.3 Teste (vermelho) em `PlanoReviewServiceImplTest`: aprovação limpa o marcador nos dois
       caminhos (`N7b`).
 - [ ] 2.4 Implementar a limpeza por entidade na aprovação (design `D3`, sem `update` em lote),
@@ -98,7 +104,9 @@ contra produção.
 - [ ] 4.2 Teste do componente do plano do atleta: selo no plano com `emRevisao`; selo no dia para cada
       data de `diasEmRevisao`.
 - [ ] 4.3 Implementar o selo com o texto aprovado (questão aberta 4).
-- **Validação:** `npm run lint && npm run build`
+- [ ] 4.4 Teste (vermelho) e aviso em `WorkoutAnalysisCard` quando `prescricaoEmRevisao`: sem bloco de
+      comparação, com o aviso de prescrição em revisão (`D8b`, `N7l`). Texto pelo mesmo skill de copy do selo.
+- **Validação:** `npm run lint && npm run build && npm run test:run`
 
 ## Validação pós-deploy
 
@@ -109,5 +117,7 @@ Depende de autorização específica do fundador. Nenhum gap se encerra com o me
       prova na semana (reabre), editar o treino de hoje como treinador. Como atleta: plano com selo,
       dia em revisão sem conteúdo, treino do dia vazio. Aprovar: o treino editado aparece.
 - [ ] V2 — Métrica · Ambiente: produção · Componente: banco. Depois de 30 dias de uso, contar planos
-      com `motivo_reabertura` e treinos que tiveram `revisao_pendente` ligado. Registrar o número, mesmo
-      se zero — o ramo nunca foi exercitado.
+      com reabertura e treinos marcados, pelo contador `plano_treino_revisao_marcado_total` (`D2`) — o
+      banco não guarda o histórico: a aprovação zera `revisao_pendente` e `motivo_reabertura`.
+      Métrica exploratória, sem limiar de aprovação: registrar o número, mesmo se zero — o ramo nunca foi
+      exercitado.
