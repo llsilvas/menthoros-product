@@ -164,6 +164,31 @@ pesam igual:
 - apagar um treino válido tira do relógio um treino aprovado, sem aviso;
 - adiar a remoção de um órfão deixa por mais tempo um evento antigo.
 
+**Vínculo relido no resultado** (achado crítico do Codex, DoR rodada 3). Suspender só no claim
+perdido não basta. Um envio pode terminar entre o carregamento do lote (`IntervalsIcuPushListener.java:91`)
+e o claim desse treino: a TX-B grava o id criado, e o treino sai do `SINCRONIZANDO`. O claim já não
+vê envio no ar e devolve `EM_REVISAO`, ou outro desfecho sem rede. O listener então põe no conjunto
+o `externalId` de `treinoOrigem`, carregado antes da gravação (:182-185), e o Garmin apaga o treino
+recém-enviado.
+
+Decisão: `ResultadoPush` ganha `externalIdRelido`, o `externalId` do treino como o claim o releu na
+TX-A, em todo desfecho que relê o treino (`EM_REVISAO`, `CLAIM_PERDIDO` pela janela, `NAO_EXPORTAVEL`
+e os desfechos com rede). No conjunto `idsArmazenadosAtuais`, o listener usa nesta ordem:
+
+1. o `eventId` devolvido pelo push;
+2. `externalIdRelido`;
+3. `treinoOrigem.getExternalId()`, só quando não houve releitura (`CLAIM_PERDIDO` por exceção
+   otimista na TX-A).
+
+O caso 3 sempre sai `CLAIM_PERDIDO` e suspende a reconciliação. O id velho, portanto, nunca decide
+uma remoção.
+
+**Limite pré-existente, não tratado aqui:** dois lotes do mesmo plano rodando ao mesmo tempo (duas
+aprovações seguidas, ou o `reprocessarPlano` do `D6d` concorrendo com uma aprovação). O lote B
+reclama e cria um treino depois que o lote A já o releu, e o lote A pode remover essa criação. Isso
+já acontece hoje entre duas aprovações seguidas do mesmo plano no Garmin, e esta change não piora o
+cenário: o `D6d` só dispara no caso raro dele. Serializar lotes por plano é follow-up.
+
 **Limite aceito:** num lote com claim perdido, um órfão daquele plano (treino que virou não
 exportável) fica no dispositivo até a próxima reconciliação do plano. Exige duas coisas raras ao
 mesmo tempo: concorrência no mesmo treino e outro treino virando não exportável no mesmo lote.
@@ -184,6 +209,8 @@ mesmo tempo: concorrência no mesmo treino e outro treino virando não exportáv
 | Repositório | `findAllAguardandoRetryIntervalsIcu` traz o plano carregado e exclui treino em revisão (`D6`, `D6d`) |
 | Service (`IntervalsIcuPushListenerTest`) | par em revisão que virou `DESCANSO` fica no conjunto e não é removido (`D6`, `D6d`, `N7q`) |
 | Service (`IntervalsIcuPushListenerTest`) | lote com `CLAIM_PERDIDO`, inclusive de treino em revisão com envio no ar, não chama `removerOrfaos` (`D6e`, `N7r`) |
+| Service (`IntervalsIcuPushListenerTest`) | treino carregado sem `externalId`, relido com id gravado por envio concluído entre a carga e o claim, sai `EM_REVISAO` e o id relido entra no conjunto (`D6e`, `N7s`) |
+| Service (`IntervalsIcuPushProcessorTest`) | `externalIdRelido` preenchido em todo desfecho com releitura; nulo em `NAO_ENCONTRADO` e no `CLAIM_PERDIDO` por exceção (`D6e`) |
 | Service (`WorkoutEditedPushListenerTest`) | `EM_REVISAO` não atualiza `ultimaSincronizacao` (`D6`) |
 
 ## Rollback

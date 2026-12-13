@@ -53,7 +53,9 @@ Branch: `feat/add-reopened-plan-push-gate`. Fixtures sintéticas. Nada roda cont
       mudança de comportamento (refactor coberto pelos testes existentes do listener).
       verify: `IntervalsIcuPushListenerTest` verde sem alteração de asserção.
 - [ ] 3.2 Teste (vermelho) e suspensão de `removerOrfaos` em lote com algum `CLAIM_PERDIDO`, com log
-      `info` (`D6e`, `N7r`).
+      `info` (`D6e`, `N7r`). `ResultadoPush.externalIdRelido` preenchido pelo claim em todo desfecho
+      com releitura, e usado pelo listener antes de `treinoOrigem.getExternalId()` (`D6e`, `N7s`),
+      com os testes do processor e do listener do plano de teste.
 - [ ] 3.3 `ResultadoPush.vinculoRemovido`, verdadeiro só quando `claimNaTx` reseta o vínculo (teste em
       `IntervalsIcuPushProcessorTest`). Teste (vermelho) em `IntervalsIcuRetrySchedulerImplTest`:
       `NAO_EXPORTAVEL` com `vinculoRemovido` chama `reprocessarPlano` com o plano do treino, mesmo com

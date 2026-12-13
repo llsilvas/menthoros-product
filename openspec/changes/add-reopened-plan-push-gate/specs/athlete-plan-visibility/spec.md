@@ -54,3 +54,9 @@ re-aprovação, mesmo que um envio anterior estivesse em andamento.
   não
 - **When** o lote termina
 - **Then** nenhum evento é removido do dispositivo naquele lote
+
+#### Scenario: N7s — envio concluído entre a carga do lote e o processamento do treino
+- **Given** um lote de push que carregou um treino em revisão ainda sem vínculo com o dispositivo
+- **And** um envio concorrente desse treino termina e grava o vínculo antes de o lote processá-lo
+- **When** o lote reconcilia os órfãos
+- **Then** o treino recém-enviado continua no dispositivo
