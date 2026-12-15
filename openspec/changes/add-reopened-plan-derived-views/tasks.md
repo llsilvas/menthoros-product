@@ -81,9 +81,9 @@ contra produção.
 
 ## 4. Análise do realizado (backend)
 
-- [ ] 4.1 Teste (vermelho) em `AtletaWorkoutAnalysisServiceImplTest` e omissão da comparação e do
+- [x] 4.1 Teste (vermelho) em `AtletaWorkoutAnalysisServiceImplTest` e omissão da comparação e do
       veredito com `prescricaoEmRevisao` no DTO (`D3`, `N7l`).
-- [ ] 4.2 Teste (vermelho) em `WorkoutAnalysisPromptDataBuilderTest` e omissão do bloco `planned` em
+- [x] 4.2 Teste (vermelho) em `WorkoutAnalysisPromptDataBuilderTest` e omissão do bloco `planned` em
       revisão (`D3`, `N7l'`). Leitor transacional separado (`REQUIRES_NEW`, `readOnly`, `REPEATABLE_READ`,
       outro bean) que recebe o id e devolve os dados do bloco `planned` materializados; `build` recebe o
       resultado; o listener e o endpoint não mudam de transação. Teste de integração com duas transações.
