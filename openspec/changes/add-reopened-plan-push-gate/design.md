@@ -125,10 +125,11 @@ conjuntos próprios.
   com o plano do treino. Para ler o id do plano fora de sessão,
   `findAllAguardandoRetryIntervalsIcu` passa a fazer `JOIN FETCH t.planoSemanal`
   (`planoSemanal` é `LAZY`, `TreinoPlanejado.java:54-56`).
-- Custo aceito: outros candidatos do mesmo plano que ainda estão na lista do ciclo são processados de
-  novo depois do `reprocessarPlano`. O claim relê o treino, então é só mais um upsert idempotente.
-  A conexão também recebe `ultimaSincronizacao` duas vezes, uma pelo listener e outra pelo
-  scheduler. É uma escrita redundante, sem dano.
+- Os candidatos seguintes do mesmo plano são pulados no ciclo: o lote já passou por eles e o
+  snapshot da lista está velho.
+- A conexão recebe `ultimaSincronizacao` pelo listener e pelo scheduler. O scheduler atualiza **só
+  essa coluna** (`/qa`, 2026-12-14): salvar a entidade, carregada antes do reprocessamento, apagava o
+  `lastSyncError` gravado pelo listener.
 - A regra 7 do listener vale como está: todo treino que não sai `NAO_EXPORTAVEL`/`NAO_ENCONTRADO`
   entra no conjunto, e `EM_REVISAO` não sai antes (`D6`). O par em revisão mantém o vínculo, e a
   reconciliação cobre `semanaInicio..semanaFim`. A mudança de data é validada dentro da semana do
@@ -152,9 +153,10 @@ voo é a criação do treino no dispositivo, o id novo ainda não está gravado.
 pelos ids armazenados (`GarminTrainingAdapter.java:101`) e apagaria o treino recém-criado. O
 intervals.icu não tem o problema, porque usa o `external_id` canônico `menthoros-<treinoId>`.
 
-Decisão: se algum treino do lote sai `CLAIM_PERDIDO`, `reprocessarPlano` **não** chama
-`removerOrfaos` naquele lote, e registra em log `info` o plano e a quantidade de claims perdidos. Vale
-para os dois canais: o listener não distingue canal, e acrescentar essa distinção custaria mais que o
+Decisão: se algum treino do lote sai `CLAIM_PERDIDO` **ou falha com exceção** (`/qa`, 2026-12-14),
+`reprocessarPlano` **não** chama `removerOrfaos` naquele lote, e registra em log `warn` o plano, a
+quantidade de claims perdidos e a de falhas. O treino que falhou fica fora dos conjuntos, e
+reconciliar apagaria o evento válido dele. Vale para os dois canais: o listener não distingue canal, e acrescentar essa distinção custaria mais que o
 benefício.
 
 Por que suspender em vez de coordenar: coordenar exigiria esperar o envio em voo terminar, ou reler o

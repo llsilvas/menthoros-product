@@ -63,6 +63,17 @@ Branch: `feat/add-reopened-plan-push-gate`. Fixtures sintéticas. Nada roda cont
       `processarRetry`; os testes existentes do scheduler ganham o mock do listener (construtor).
 - **Validação:** `./mvnw clean verify`
 
+## Follow-ups (fora desta change)
+
+Levantados no `/qa` de 2026-12-14. Não bloqueiam o PR.
+
+- **Órfão sem nova tentativa:** `claimNaTx` limpa o vínculo antes da limpeza no dispositivo. Se ela
+  falhar ou for adiada (claim perdido ou treino com falha no lote), o retry não seleciona o treino de
+  novo e o evento antigo fica até a próxima reconciliação do plano. Remoção pendente persistida exige
+  schema (ver `D6d`, limite aceito).
+- **Retry reenvia o plano inteiro:** o `reprocessarPlano` do `D6d` não considera o limite de
+  tentativas dos demais treinos. Apontado só pelo clean-code-reviewer; não verificado no código.
+
 ## Validação pós-deploy
 
 Depende de autorização específica do fundador. Nenhum gap se encerra com o merge.
