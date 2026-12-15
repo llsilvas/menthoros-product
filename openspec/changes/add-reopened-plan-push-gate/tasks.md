@@ -76,6 +76,8 @@ Levantados no `/qa` de 2026-12-14. Não bloqueiam o PR.
 
 ## Validação pós-deploy
 
+**Estado:** VALIDATION_PENDING
+
 Depende de autorização específica do fundador. Nenhum gap se encerra com o merge.
 
 - [ ] V1 — Critérios `N7g`, `N7k` · Ambiente: testes do Railway (`develop`) · Componente:
