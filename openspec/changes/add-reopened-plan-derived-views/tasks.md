@@ -15,10 +15,13 @@ contra produção.
 
 ## 0. Verificar as premissas
 
-- [ ] 0.1 Confirmar em `develop` o marcador `revisaoPendente`, a limpeza na aprovação e os campos
+- [x] 0.1 Confirmar em `develop` o marcador `revisaoPendente`, a limpeza na aprovação e os campos
       `emRevisao`/`diasEmRevisao` (mãe mergeada). Se não, parar.
-- [ ] 0.2 Reconferir as linhas citadas no `design.md` e o número da migration (próxima livre depois
+- [x] 0.2 Reconferir as linhas citadas no `design.md` e o número da migration (próxima livre depois
       da `V123` da mãe) contra o HEAD de `develop`.
+      Conferido em 2026-12-15 (`e98328e`): `V123` é a última, `V124` livre; `marcarRevisaoSePlanoReaberto`
+      `:245`, `ajustarVolumePlano` `:253`, chamadas `:183-184`, `ProvaNoPlanoService` (em `services/plano/`)
+      `removeIf :179`, total `:190,250,308`, `reabrirRevisao :193`, `PlanoReviewServiceImpl.publicarTreinosEmRevisao :380`.
 - [x] 0.3 Questão aberta 1 do proposal respondida em 2026-12-15: a narrativa **não** é regenerada na aprovação.
 - [x] 0.4 Rejeição conferida em 2026-12-15: `REJEITADO` é terminal e o atleta não o visualiza
       (`PlanoReviewServiceImpl.validarTransicao`, `PlanoReviewStatus`). Nada a limpar na rejeição.
