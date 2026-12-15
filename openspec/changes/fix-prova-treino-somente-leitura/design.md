@@ -51,8 +51,20 @@ algum campo ficar defasado, a correção entra aqui.
 
 ## D5 — O que não muda
 
-- Volume planejado e volume alvo no fluxo da prova: a task 0.5 de
-  `add-reopened-plan-derived-views` é o lugar da regra (alvo acompanha o planejado pelo mesmo
-  delta). Esta change não toca `aplicarDeltaVolume` nem os recalculos de volume.
+- Volume planejado e volume alvo no fluxo da prova: ficam com `add-reopened-plan-derived-views`
+  (task 0.5, `D2` de lá). Esta change não toca escrita nem recálculo de volume; o mecanismo é
+  decisão daquela change.
 - Treino `PROVA` sem vínculo a prova e treinos comuns seguem a policy atual.
 - Tela de Provas: nenhuma alteração de UX obrigatória; o link do card usa a rota existente.
+
+## D6 — Ordem com `add-reopened-plan-derived-views`
+
+As duas changes mexem em `TreinoPlanejadoServiceImpl.editarTreino` (a guarda daqui entra depois de
+carregar o treino; a captura de volume de lá entra antes da mutação) e no card de treino. Não há
+dependência funcional: qualquer ordem funciona, com conflito trivial de merge nas linhas vizinhas.
+
+Se esta entrar primeiro, o treino `PROVA` vinculado passa a recusar PATCH com 422 e os casos de
+`add-reopened-plan-derived-views` que dependiam dessa edição (volume de treino vinculado editado,
+mudança de dia do treino vinculado, conversão `PROVA` → comum) ficam inalcançáveis pela API de
+treinos. O fluxo da Prova continua sendo o único escritor do espelho. A ordem preferida é esta
+change primeiro (S, sem migration), e a derived-views trata esses casos como teste da guarda.

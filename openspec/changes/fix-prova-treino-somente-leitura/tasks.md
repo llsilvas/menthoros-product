@@ -53,7 +53,7 @@ Branch: `fix/prova-treino-somente-leitura` nos dois repositórios. Fixtures sint
 ## 4. Validação
 
 - [ ] 4.1 `./mvnw clean verify` e `npm run lint && npm run build && npm run test:run` verdes.
-- [ ] 4.2 Revisar diff: nenhuma mudança em volume/`aplicarDeltaVolume` (fora de escopo, `D5`).
+- [ ] 4.2 Revisar diff: nenhuma mudança em escrita ou recálculo de volume (fora de escopo, `D5`).
 - [ ] 4.3 Conferir que nenhum teste foi afrouxado para passar.
 
 ## Validação pós-deploy
