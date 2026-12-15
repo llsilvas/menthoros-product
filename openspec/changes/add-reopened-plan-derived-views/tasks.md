@@ -91,14 +91,14 @@ contra produção.
 
 ## 5. Aviso na análise e selo (frontend)
 
-- [ ] 5.1 Regenerar o cliente OpenAPI com `prescricaoEmRevisao` e acrescentar o campo ao tipo manual
+- [x] 5.1 Portar `prescricaoEmRevisao` ao tipo manual (o cliente de `src/api` é curado à mão; a regeneração crua foi descartada, ver `CLAUDE.md` do front) e acrescentar o campo ao tipo manual
       `AthleteWorkoutAnalysis`, com a propagação em `buildWorkoutAnalysisView` (teste do adapter).
-- [ ] 5.2 Teste (vermelho) e aviso em `WorkoutAnalysisCard` quando `prescricaoEmRevisao`: sem bloco de
+- [x] 5.2 Teste (vermelho) e aviso em `WorkoutAnalysisCard` quando `prescricaoEmRevisao`: sem bloco de
       comparação, com o aviso de prescrição em revisão (`D3`, `N7l`). Texto pelo skill de copy, junto
       do selo da mãe.
-- [ ] 5.3 Teste (vermelho) e selo de revisão também no dia com outro treino visível (`WeekAgendaRow`),
+- [x] 5.3 Teste (vermelho) e selo de revisão também no dia com outro treino visível (`WeekAgendaRow`),
       para origem e destino (`D1`, `D1-sel`).
-- [ ] 5.4 E2E (Playwright): análise `PENDING` e `COMPLETED` de treino em revisão com aviso e sem
+- [x] 5.4 E2E (Playwright): análise `PENDING` e `COMPLETED` de treino em revisão com aviso e sem
       comparação, e a comparação de volta após a aprovação (`D3`, `N7l`).
 - **Validação:** `npm run lint && npm run build && npm run test:run && npm run test:e2e`
 
