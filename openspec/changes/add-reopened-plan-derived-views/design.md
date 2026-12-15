@@ -182,6 +182,10 @@ revisão.** Estendida à narrativa, pelo mesmo princípio:
 | Front (Vitest) | selo no dia com treino visível e no dia sem treino; aviso no `WorkoutAnalysisCard`; adapter propaga `prescricaoEmRevisao` |
 | E2E (Playwright) | atleta vê a análise `PENDING` e `COMPLETED` do treino em revisão com aviso, e a comparação volta após a aprovação (`D3`, `N7l`) |
 
+## Interação com `fix-prova-treino-somente-leitura`
+
+Se a guarda dessa change (PROVA vinculado recusado em `editarTreino`/`excluirTreino`, 422) entrar antes, os casos de treino vinculado à prova via `editarTreino` (captura, `PROVA` → `CONTINUO` → `PROVA`, mudança de dia) ficam inalcançáveis por essa rota e viram teste de 422. O fluxo da prova segue sendo o único escritor do treino `PROVA`. As duas mexem em `editarTreino` (guarda no início; captura e variação líquida depois): conflito textual trivial, sem dependência.
+
 ## Rollback
 
 Reverter os merges de backend e front. As colunas da `V124` podem ficar: são nulas, não são lidas pelo
