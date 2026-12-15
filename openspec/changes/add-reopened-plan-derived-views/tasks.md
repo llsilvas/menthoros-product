@@ -33,11 +33,11 @@ contra produção.
 
 ## 1. Schema (backend)
 
-- [ ] 1.1 Migration `V124__add_derived_review_fields.sql`, aditiva e sem backfill:
+- [x] 1.1 Migration `V124__add_derived_review_fields.sql`, aditiva e sem backfill:
       `data_origem_revisao date null` e `distancia_aprovada_km numeric(10,3) null` em
       `tb_treino_planejado`; `dias_origem_revisao varchar(100) null` em `tb_plano_semanal`. Sem `DROP`.
-- [ ] 1.2 Campos em `TreinoPlanejado` e `PlanoSemanal`.
-- [ ] 1.3 Teste de migration (banco real): colunas criadas, linhas existentes intactas.
+- [x] 1.2 Campos em `TreinoPlanejado` e `PlanoSemanal`.
+- [x] 1.3 Teste de migration (banco real): colunas criadas, linhas existentes intactas.
 - **Validação:** `./mvnw clean test`
 
 ## 2. Captura e origem do treino movido (backend)
