@@ -13,6 +13,21 @@
 - **When** o treinador move o mesmo treino de novo
 - **Then** a data de origem continua sendo a data aprovada
 
+#### Scenario: N7c'' — origem preservada quando a prova substitui o treino movido
+- **Given** um plano reaberto e um treino aprovado movido do dia A para o dia B
+- **When** uma prova é inserida em B no lugar dele, e depois cancelada ou movida, antes da aprovação
+- **Then** o dia A continua aparecendo como em revisão
+
+#### Scenario: N7c3 — treino criado na reabertura não gera origem
+- **Given** um plano reaberto e um treino criado pelo treinador depois da reabertura
+- **When** o treinador move esse treino de dia
+- **Then** só o dia de destino aparece como em revisão; nenhum dia de origem
+
+#### Scenario: D1-sel — selo em dia com outro treino visível
+- **Given** um dia com um treino aprovado visível que é origem ou destino de outro treino em revisão
+- **When** o atleta consulta o plano
+- **Then** o dia mostra o selo de revisão junto do treino visível
+
 ## Requirement: Volumes do plano mostram o que está publicado
 
 Enquanto o plano estiver em revisão, os volumes planejado e alvo exibidos ao atleta NÃO DEVEM refletir
@@ -25,11 +40,17 @@ escrita oculta, e DEVEM refletir escrita publicada.
 - **When** o treinador aprova o plano
 - **Then** os volumes exibidos passam a ser os novos
 
+#### Scenario: N7m'' — edição oculta substituída por prova
+- **Given** um plano reaberto, a distância de um treino aumentada pelo treinador (oculta) e uma prova inserida na data desse treino, substituindo-o
+- **When** o atleta consulta o plano
+- **Then** o volume planejado exibido é o total publicado: o aprovado menos o treino removido mais a prova
+
 #### Scenario: N7m' — escrita publicada entra no volume aprovado
 - **Given** um plano aprovado com um treino editado pelo treinador (publicado na hora)
 - **And** o plano é reaberto por prova, com o treino `PROVA` inserido
 - **When** o atleta consulta o plano
-- **Then** os volumes exibidos incluem a edição publicada e o treino `PROVA`
+- **Then** o volume planejado exibido inclui a edição publicada e o treino `PROVA`
+- **And** o volume alvo exibido é o alvo aprovado, que o fluxo da prova não altera
 
 ## Requirement: Análise do treino executado não revela prescrição em revisão
 

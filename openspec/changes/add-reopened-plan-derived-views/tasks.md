@@ -1,7 +1,7 @@
 # Tasks: add-reopened-plan-derived-views
 
-**`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.** Só entra em execução com autorização separada do
-fundador **e** depois de `add-reopened-plan-workout-freeze` mergeada em `develop`.
+**`IMPLEMENTATION_AUTHORIZATION = GRANTED` (2026-12-15).** A mãe (`add-reopened-plan-workout-freeze`)
+e a `add-reopened-plan-push-gate` estão mergeadas em `develop`.
 
 TDD (teste primeiro). Um worktree por repositório.
 
@@ -19,31 +19,59 @@ contra produção.
       `emRevisao`/`diasEmRevisao` (mãe mergeada). Se não, parar.
 - [ ] 0.2 Reconferir as linhas citadas no `design.md` e o número da migration (próxima livre depois
       da `V123` da mãe) contra o HEAD de `develop`.
-- [ ] 0.3 Questão aberta 1 do proposal (regenerar a narrativa na aprovação) respondida pelo fundador.
+- [x] 0.3 Questão aberta 1 do proposal respondida em 2026-12-15: a narrativa **não** é regenerada na aprovação.
+- [x] 0.4 Rejeição conferida em 2026-12-15: `REJEITADO` é terminal e o atleta não o visualiza
+      (`PlanoReviewServiceImpl.validarTransicao`, `PlanoReviewStatus`). Nada a limpar na rejeição.
+
+- [ ] 0.5 Confirmar com o fundador que o alvo exibido ao atleta **não** acompanha o treino `PROVA`
+      (o fluxo da prova nunca alterou `volumeAlvoKm`); o `N7m'` vale só para o planejado (`D2`). Se ele
+      quiser o contrário, parar e reabrir o `D2`.
 
 ## 1. Schema (backend)
 
-- [ ] 1.1 Migration `V124__add_derived_review_fields.sql`, aditiva: `data_origem_revisao date null` em
-      `tb_treino_planejado`; `volume_aprovado_km` e `volume_alvo_aprovado_km` em `tb_plano_semanal`,
-      com backfill a partir dos atuais para todos os planos (`D1`, `D2`). Sem `DROP`.
+- [ ] 1.1 Migration `V124__add_derived_review_fields.sql`, aditiva e sem backfill:
+      `data_origem_revisao date null` e `distancia_aprovada_km numeric(10,3) null` em
+      `tb_treino_planejado`; `dias_origem_revisao varchar(100) null`, `volume_alvo_aprovado_km
+      numeric(10,3) null` e `volume_alvo_aprovado_definido boolean not null default false` em
+      `tb_plano_semanal`. Sem `DROP`.
 - [ ] 1.2 Campos em `TreinoPlanejado` e `PlanoSemanal`.
-- [ ] 1.3 Teste de migration (banco real): backfill grava os aprovados iguais aos atuais.
+- [ ] 1.3 Teste de migration (banco real): colunas criadas, linhas existentes intactas.
 - **Validação:** `./mvnw clean test`
 
-## 2. Origem do treino movido (backend)
+## 2. Captura e origem do treino movido (backend)
 
-- [ ] 2.1 Teste (vermelho) e gravação de `data_origem_revisao` em `moverTreinoParaData` só quando nula,
-      em plano reaberto; aprovação zera (`D1`, `N7c'`).
-- [ ] 2.2 `diasEmRevisao` com a união de destino e origem em `buscarPlanoPorAtleta` (`D1`).
+- [ ] 2.1 Extrair a distância efetiva de `ProvaNoPlanoService.distanciaTreinoPlanejado` para um ponto
+      compartilhado e passá-la a `ajustarVolumePlano` em `adicionarTreino`, `editarTreino` (inclusive a
+      decisão de a distância ter mudado) e `excluirTreino`, com teste de treino com distância só nas
+      etapas: adicionar→consultar→editar→aprovar com recarga do banco (`D1`, `D2`).
+- [ ] 2.2 Teste (vermelho) e `capturarAprovado` em `editarTreino`, antes de `moverTreinoParaData` e do
+      patch: sempre que o plano está reaberto e o marcador está desligado, inclusive treino vinculado à
+      prova; recaptura enquanto desligado, congelada depois; treino criado na reabertura não é capturado
+      (`D1`, `N7c'`, `N7c3`).
+- [ ] 2.3 Teste (vermelho) e entrada da origem em `dias_origem_revisao` quando o marcador liga;
+      `diasEmRevisao` com a união de `dataTreino` dos omitidos e a lista, em `semTreinosEmRevisao` (`D1`).
+- [ ] 2.4 Teste de integração (vermelho, banco real com `flush`/`clear`): A→B + prova em B, prova
+      cancelada ou movida: o selo de A permanece (`D1`, `N7c''`).
+- [ ] 2.5 Aprovação zera captura de todos os treinos (`publicarTreinosEmRevisao` passa a percorrer todos,
+      sem o filtro por marcador), lista de origens e captura do alvo; aprovação→reabertura→nova edição
+      captura de novo (`D1`, `D2`).
 
 ## 3. Volume aprovado (backend)
 
-- [ ] 3.1 Teste unitário (vermelho) e `PlanoSemanal.aplicarDeltaVolume` (`D2`).
-- [ ] 3.2 Teste (vermelho) e chamada em `ajustarVolumePlano` e nos três pontos de
-      `ProvaNoPlanoService`, com `publicado` conforme a regra do `D2` (`N7m'`).
-- [ ] 3.3 Aprovação copia os volumes aprovados (`D2`).
-- [ ] 3.4 Teste (vermelho) e troca dos dois volumes para `ATLETA` em revisão em `buscarPlanoPorAtleta`
-      (`D2`, `N7m`).
+- [ ] 3.1 Teste (vermelho) e cálculo do volume planejado do atleta em revisão: atual menos o desvio dos
+      treinos em revisão, com clamp em zero; casos `N7m`, `N7m'` (plano `APROVADO` editado e reaberto) e
+      `N7m''` (edição oculta + prova no lugar) (`D2`).
+- [ ] 3.2 Teste (vermelho) e captura do alvo em `ajustarVolumePlano` na ordem capturar, deslocar (só
+      escrita publicada, decidida pelo marcador depois do patch), sobrescrever; alvo nulo capturado como
+      nulo; redução publicada maior que o alvo capturado fica em zero; `PROVA` → `CONTINUO` → `PROVA` sem deslocar; treino vinculado à prova movido de dia sem
+      marcar nenhum dia (`D2`).
+- [ ] 3.3 Teste (vermelho) e troca dos dois volumes para `ATLETA` em revisão em `buscarPlanoPorAtleta`,
+      com `@org.springframework.transaction.annotation.Transactional(readOnly = true, isolation =
+      REPEATABLE_READ)` no próprio `buscarPlanoPorAtleta` (o import da classe é
+      `jakarta.transaction.Transactional`, sem esses atributos; usar o nome qualificado, como em `:493`,
+      sem tocar nos outros métodos) e conferir que o mapper não escreve, nos dois ramos (`ATLETA` e `TECNICO`), conferindo que nenhum chamador o
+      envolve em outra transação (o isolamento seria ignorado); `TECNICO` vê os atuais; teste de
+      integração com duas transações (`D2`, `N7m`).
 - **Validação:** `./mvnw clean test`
 
 ## 4. Análise do realizado (backend)
@@ -51,16 +79,23 @@ contra produção.
 - [ ] 4.1 Teste (vermelho) em `AtletaWorkoutAnalysisServiceImplTest` e omissão da comparação e do
       veredito com `prescricaoEmRevisao` no DTO (`D3`, `N7l`).
 - [ ] 4.2 Teste (vermelho) em `WorkoutAnalysisPromptDataBuilderTest` e omissão do bloco `planned` em
-      revisão (`D3`, `N7l'`).
+      revisão (`D3`, `N7l'`). Leitor transacional separado (`REQUIRES_NEW`, `readOnly`, `REPEATABLE_READ`,
+      outro bean) que recebe o id e devolve os dados do bloco `planned` materializados; `build` recebe o
+      resultado; o listener e o endpoint não mudam de transação. Teste de integração com duas transações.
 - **Validação:** `./mvnw clean verify`
 
-## 5. Aviso na análise (frontend)
+## 5. Aviso na análise e selo (frontend)
 
-- [ ] 5.1 Regenerar o cliente OpenAPI com `prescricaoEmRevisao`.
+- [ ] 5.1 Regenerar o cliente OpenAPI com `prescricaoEmRevisao` e acrescentar o campo ao tipo manual
+      `AthleteWorkoutAnalysis`, com a propagação em `buildWorkoutAnalysisView` (teste do adapter).
 - [ ] 5.2 Teste (vermelho) e aviso em `WorkoutAnalysisCard` quando `prescricaoEmRevisao`: sem bloco de
       comparação, com o aviso de prescrição em revisão (`D3`, `N7l`). Texto pelo skill de copy, junto
       do selo da mãe.
-- **Validação:** `npm run lint && npm run build && npm run test:run`
+- [ ] 5.3 Teste (vermelho) e selo de revisão também no dia com outro treino visível (`WeekAgendaRow`),
+      para origem e destino (`D1`, `D1-sel`).
+- [ ] 5.4 E2E (Playwright): análise `PENDING` e `COMPLETED` de treino em revisão com aviso e sem
+      comparação, e a comparação de volta após a aprovação (`D3`, `N7l`).
+- **Validação:** `npm run lint && npm run build && npm run test:run && npm run test:e2e`
 
 ## Validação pós-deploy
 
