@@ -42,19 +42,19 @@ contra produção.
 
 ## 2. Captura e origem do treino movido (backend)
 
-- [ ] 2.1 Extrair a distância efetiva de `ProvaNoPlanoService.distanciaTreinoPlanejado` para um ponto
+- [x] 2.1 Extrair a distância efetiva de `ProvaNoPlanoService.distanciaTreinoPlanejado` para um ponto
       compartilhado e passá-la a `ajustarVolumePlano` em `adicionarTreino`, `editarTreino` (inclusive a
       decisão de a distância ter mudado) e `excluirTreino`, com teste de treino com distância só nas
       etapas: adicionar→consultar→editar→aprovar com recarga do banco (`D1`, `D2`).
-- [ ] 2.2 Teste (vermelho) e `capturarAprovado` em `editarTreino`, antes de `moverTreinoParaData` e do
+- [x] 2.2 Teste (vermelho) e `capturarAprovado` em `editarTreino`, antes de `moverTreinoParaData` e do
       patch: sempre que o plano está reaberto e o marcador está desligado, inclusive treino vinculado à
       prova; recaptura enquanto desligado, congelada depois; treino criado na reabertura não é capturado
       (`D1`, `N7c'`, `N7c3`).
-- [ ] 2.3 Teste (vermelho) e entrada da origem em `dias_origem_revisao` quando o marcador liga;
+- [x] 2.3 Teste (vermelho) e entrada da origem em `dias_origem_revisao` quando o marcador liga;
       `diasEmRevisao` com a união de `dataTreino` dos omitidos e a lista, em `semTreinosEmRevisao` (`D1`).
-- [ ] 2.4 Teste de integração (vermelho, banco real com `flush`/`clear`): A→B + prova em B, prova
+- [x] 2.4 Teste de integração (vermelho, banco real com `flush`/`clear`): A→B + prova em B, prova
       cancelada ou movida: o selo de A permanece (`D1`, `N7c''`).
-- [ ] 2.5 Aprovação zera captura de todos os treinos (`publicarTreinosEmRevisao` passa a percorrer todos,
+- [x] 2.5 Aprovação zera captura de todos os treinos (`publicarTreinosEmRevisao` passa a percorrer todos,
       sem o filtro por marcador), lista de origens; aprovação→reabertura→nova edição
       captura de novo (`D1`, `D2`).
 
