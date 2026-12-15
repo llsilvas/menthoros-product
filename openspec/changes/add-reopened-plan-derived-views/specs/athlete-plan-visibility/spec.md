@@ -45,12 +45,24 @@ escrita oculta, e DEVEM refletir escrita publicada.
 - **When** o atleta consulta o plano
 - **Then** o volume planejado exibido é o total publicado: o aprovado menos o treino removido mais a prova
 
+#### Scenario: N7m3 — prova que entra, sai ou muda de distância move planejado e alvo juntos
+- **Given** um plano aprovado, reaberto, com um treino em revisão por edição de distância
+- **When** uma prova é inserida na semana, removida ou tem a distância alterada
+- **Then** o volume planejado e o volume alvo gravados ficam iguais
+- **And** o atleta vê planejado e alvo iguais entre si, sem a edição de distância em revisão
+
+#### Scenario: N7m3b — treino pendente removido pela inserção da prova
+- **Given** um plano reaberto com um treino aprovado e editado em revisão no dia da prova
+- **When** a prova é inserida no lugar dele
+- **Then** os volumes exibidos ao atleta não incluem a distância editada que saiu junto com o treino
+- **And** depois da aprovação, planejado e alvo coincidem
+
 #### Scenario: N7m' — escrita publicada entra no volume aprovado
 - **Given** um plano aprovado com um treino editado pelo treinador (publicado na hora)
 - **And** o plano é reaberto por prova, com o treino `PROVA` inserido
 - **When** o atleta consulta o plano
 - **Then** o volume planejado exibido inclui a edição publicada e o treino `PROVA`
-- **And** o volume alvo exibido é o alvo aprovado, que o fluxo da prova não altera
+- **And** o volume alvo exibido também inclui a edição publicada e a prova (o alvo é igual ao planejado)
 
 ## Requirement: Análise do treino executado não revela prescrição em revisão
 

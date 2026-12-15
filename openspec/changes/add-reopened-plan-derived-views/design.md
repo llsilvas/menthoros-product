@@ -46,8 +46,7 @@ marcador não desliga por edição) e a união dá um dia só.
 
 **Aprovação** zera, no mesmo laço de `publicarTreinosEmRevisao` (`PlanoReviewServiceImpl:380`, que passa
 a percorrer todos os treinos, não só os marcados, porque um treino capturado e depois não marcado também
-carrega valores): `data_origem_revisao` e `distancia_aprovada_km` de todo treino, `dias_origem_revisao` e a
-captura do alvo (`D2`) do plano.
+carrega valores): `data_origem_revisao` e `distancia_aprovada_km` de todo treino, `dias_origem_revisao` do plano.
 
 **Exclusão.** `excluirTreino` é recusado em plano `APROVADO` (`:208-214`) e em plano reaberto (`D9` da
 mãe), então nenhuma exclusão acontece enquanto o atleta vê o plano em revisão: sem cenário de volume.
@@ -61,7 +60,8 @@ O plano expõe dois agregados ao atleta: `volumePlanejadoKm` e `volumeAlvoKm`
 (`PlanoSemanalOutputDto:30,36`). Os dois mudam na hora com a edição de distância
 (`TreinoPlanejadoServiceImpl.ajustarVolumePlano`, `:253-264`, setters em `:262-263`, que grava o alvo
 igual ao planejado), e o fluxo da prova recalcula só `volumePlanejadoKm` a partir de todos os treinos
-(`ProvaNoPlanoService:190,250,308`), inclusive os ocultos. O fluxo da prova não toca `volumeAlvoKm`.
+(`ProvaNoPlanoService:190,250,308`), inclusive os ocultos. Hoje o fluxo da prova não toca `volumeAlvoKm`; esta change passa a movê-lo (ver o
+alvo, abaixo).
 
 A primeira versão aplicava o mesmo delta aos aprovados. O DoR derrubou: a prova remove treinos
 pendentes marcados (`:179`) e recalcula o total de tudo, então o delta contra o atual carrega a edição
@@ -80,32 +80,31 @@ atual como hoje. O atleta, com o plano reaberto, vê o atual **menos o desvio do
 - Escrita publicada (edição em plano `APROVADO`, fluxo da prova, edição de treino vinculado à prova)
   não precisa de ajuste: já altera o atual, e o desvio só soma treinos marcados.
 
-**Alvo.** `ajustarVolumePlano` sobrescreve o alvo com o planejado, então o alvo aprovado precisa ser
-capturado antes. Colunas em `tb_plano_semanal`: `volume_alvo_aprovado_km numeric(10,3) null` e
-`volume_alvo_aprovado_definido boolean not null default false` (separa "capturado como nulo" de "não
-capturado").
+**Alvo (simplificado em 2026-12-15, depois do DoR).** O sistema já trata o alvo como igual ao planejado:
+a geração grava `volumeAlvoKm = volumePlanejadoKm` já contando a prova (`PlanGenerationPersister:502-505`) e
+`ajustarVolumePlano` sobrescreve o alvo com o planejado (`:262-263`). O fluxo incremental da prova
+(`aplicarProvaEmSemanaExistente`, `removerProvaDeSemanaExistente`, `atualizarTreinoVinculado`,
+`ProvaNoPlanoService:190,250,308`) recalcula só o planejado e deixa o alvo para trás: esquecimento do
+campo, não regra. Decisão do fundador (2026-12-15): o alvo acompanha a prova. Decisão de implementação:
 
-- Ordem em `ajustarVolumePlano`, plano reaberto: (1) se `definido` é falso, grava o alvo atual (mesmo
-  nulo) em `volume_alvo_aprovado_km` e liga `definido`; (2) se a escrita é **publicada**, soma ao capturado
-  a variação de distância da escrita (capturado nulo fica nulo); (3) sobrescreve o alvo atual como hoje. A
-  edição chama o método duas vezes (`:183-184`, subtrai e soma); a captura acontece na primeira e a
-  variação líquida é a soma das duas. O capturado nunca fica negativo: `max(0, capturado + variação)` (prova
-  de 42 km inserida sem mexer no alvo e distância vinculada reduzida depois para 10 km não leva o alvo
-  abaixo de zero).
-- **Escrita publicada** é a que deixa o treino **com o marcador desligado depois do patch**
-  (`marcarRevisaoSePlanoReaberto` já rodou): é o caso do treino vinculado à prova que continua
-  vinculado. Treino com marcador ligado, mesmo que ainda vinculado (`PROVA` convertido em outro tipo e
-  de volta), é oculto e não desloca o capturado. A decisão é tomada pelo estado final, não pelo vínculo
-  de antes do patch.
-- **Treino vinculado à prova que muda de dia** é escrita publicada (`D8` da mãe: o conteúdo vem da
-  prova, que o atleta já vê): o marcador não liga, a origem não entra na lista e nenhum dia fica em
-  revisão por ele. A captura dele só serve a uma conversão posterior em outro tipo.
-- Leitura para `ATLETA` com `emRevisao`: `volumeAlvoKm = definido ? volume_alvo_aprovado_km :
-  volumeAlvoKm`. Sem captura, o alvo atual é o aprovado.
-- **O alvo não acompanha o treino `PROVA`.** O fluxo da prova nunca alterou `volumeAlvoKm` e esta change
-  não o altera: o alvo exibido ao atleta é o alvo aprovado, sem a inserção da prova. O `N7m'` vale para o
-  planejado; a spec delta registra isso (decisão a confirmar com o fundador).
-- A aprovação zera as duas colunas.
+- **O alvo exibido ao atleta em revisão é igual ao planejado derivado** (fórmula acima). Não há captura
+  do alvo, nem colunas para ela, nem delta próprio: tudo o que valia para o planejado vale para o alvo, e o
+  valor do atleta continua sem arrastar edição oculta porque é o atual menos o desvio dos treinos em
+  revisão.
+- **O fluxo da prova passa a gravar `volumeAlvoKm = volumePlanejadoKm`** nos três pontos, logo depois de
+  recalcular o planejado (como o `ajustarVolumePlano` já faz). É a correção do esquecimento. Muda o alvo
+  que o treinador vê (passa a incluir a prova), e é intencional.
+- **Planos antigos.** Uma prova que entrou antes do deploy deixou alvo diferente do planejado. A leitura
+  do atleta em revisão ignora o alvo gravado e usa o planejado derivado, então o desvio não aparece; a
+  primeira escrita do fluxo da prova ou do `ajustarVolumePlano` depois do deploy o corrige no banco. Um
+  plano com desvio antigo e sem nenhuma escrita nova mantém o alvo gravado depois da aprovação (limite
+  pré-existente, não piora).
+- `ajustarVolumePlano` passa a receber a **variação líquida** em uma chamada só (`nova − anterior`;
+  adição: `+d`; exclusão: `−d`), com o clamp em zero aplicado **uma única vez** sobre o resultado. Com
+  duas chamadas e clamp em cada uma (`editarTreino`, `:183-184`), `max(0, 5 − 20) + 10` daria 10 onde o
+  certo é `max(0, 5 + 10 − 20) = 0`. O mesmo vale para o total do plano.
+- **Treino de prova com marcador ligado** (um `PROVA` convertido em outro tipo e de volta): a distância
+  nova é oculta e já entra no desvio, que a desconta. Nenhum cálculo de delta publicado é preciso.
 
 **Leitura:** `buscarPlanoPorAtleta` para `ATLETA` com `emRevisao` devolve os dois valores acima; fora da
 revisão, os atuais. Os campos do DTO não mudam; o front não sabe da troca. `volumeRealizadoKm` não
@@ -127,7 +126,7 @@ esse método: o Spring ignora o `isolation` de quem entra numa transação exist
 com duas transações: uma edição confirmada por outra transação depois do início da leitura não aparece
 no resultado.
 
-**Sem backfill.** As colunas novas nascem nulas/falsas e não há dado a copiar. Em produção a restrição
+**Sem backfill.** As colunas novas nascem nulas e não há dado a copiar. Em produção a restrição
 de promoção faz `V123` (marcador) e `V124` entrarem no mesmo deploy, então nenhum treino está marcado
 quando a migration roda. Em `develop` pode haver plano reaberto com treino já marcado antes da `V124`:
 sem captura, ele conta como "criado na revisão" (aprovada = 0) e o volume do atleta sai menor que o
@@ -172,11 +171,11 @@ revisão.** Estendida à narrativa, pelo mesmo princípio:
 | Service (`TreinoPlanejadoServiceTest`) | captura antes do movimento e do patch; recaptura enquanto o marcador está desligado e congelamento depois; segundo movimento preserva a origem; treino criado na reabertura e movido não ganha origem; `PROVA` publicado convertido em outro tipo; treino movido de volta à origem (`D1`, `N7c'`, `N7c3`) |
 | Service (`PlanoServiceImplTest`) | `diasEmRevisao` com origem e destino; volumes derivados para `ATLETA` em revisão; `TECNICO` vê os atuais; plano `APROVADO` editado e depois reaberto (`D1`, `D2`, `N7m`, `N7m'`) |
 | Service + integração (`TreinoPlanejadoServiceTest`) | distância efetiva (distância só nas etapas) em adicionar, editar e excluir, na captura e no desvio; adicionar→consultar→editar→aprovar com recarga do banco (`D1`, `D2`) |
-| Integração (banco real, `flush`/`clear`/recarga) | A→B + prova em B: origem A preservada; prova cancelada ou movida antes da aprovação mantém o selo de A; edição oculta + prova no lugar: atleta vê o total publicado; aprovação limpa treinos, lista e alvo; aprovação→reabertura→nova edição captura de novo (`D1`, `D2`, `N7c''`, `N7m''`) |
-| Service (`TreinoPlanejadoServiceTest`) | alvo capturado antes de sobrescrito; alvo nulo capturado como nulo; edição publicada de treino vinculado à prova soma a variação ao capturado, na ordem capturar, deslocar, sobrescrever; `PROVA` → `CONTINUO` → `PROVA` não desloca o capturado e a aprovação posterior limpa; treino vinculado à prova que muda de dia não marca nenhum dia (`D2`) |
-| Service (`PlanoReviewServiceImplTest`) | aprovação zera captura de todos os treinos, lista de origens e alvo (`D1`, `D2`) |
+| Integração (banco real, `flush`/`clear`/recarga) | A→B + prova em B: origem A preservada; prova cancelada ou movida antes da aprovação mantém o selo de A; edição oculta + prova no lugar: atleta vê o total publicado; aprovação limpa treinos e lista; aprovação→reabertura→nova edição captura de novo (`D1`, `D2`, `N7c''`, `N7m''`) |
+| Service (`PlanoReviewServiceImplTest`) | aprovação zera captura de todos os treinos e a lista de origens (`D1`) |
 | Integração (banco real, duas transações) | leitura do atleta e leitor da narrativa em `REPEATABLE_READ`: edição confirmada por outra transação depois do início da leitura não aparece (`D2`, `D3`) |
-| Service (`TreinoPlanejadoServiceTest`) | redução publicada maior que o alvo capturado: alvo em zero, nunca negativo (`D2`) |
+| Service (`ProvaNoPlanoServiceTest`) | os três pontos gravam `volumeAlvoKm = volumePlanejadoKm` (inserção, remoção, atualização); plano antigo com alvo diferente do planejado: atleta em revisão vê o planejado derivado e a primeira escrita corrige o alvo; sequência planejado 10 → edição oculta 20 → prova de 5 no lugar → aprovação: planejado e alvo 5 (`D2`, `N7m'`, `N7m3`) |
+| Service (`TreinoPlanejadoServiceTest`) | variação líquida em uma chamada com clamp único: planejado 5, edição 20 → 10 dá zero, não 10 (`D2`) |
 | Migration (banco real) | `V124` cria as colunas sem tocar nos dados existentes (`D1`, `D2`) |
 | Service (`AtletaWorkoutAnalysisServiceImplTest`) | sem comparação e com `prescricaoEmRevisao` em revisão; normal sem marcador (`D3`, `N7l`) |
 | Service (`WorkoutAnalysisPromptDataBuilderTest`) | sem bloco `planned` em revisão (`D3`, `N7l'`) |
@@ -186,4 +185,6 @@ revisão.** Estendida à narrativa, pelo mesmo princípio:
 ## Rollback
 
 Reverter os merges de backend e front. As colunas da `V124` podem ficar: são nulas, não são lidas pelo
-código anterior e não bloqueiam escrita.
+código anterior e não bloqueiam escrita. Ordem de deploy: backend antes do front (o campo
+`prescricaoEmRevisao` é aditivo; o front tolera a ausência). O alvo gravado pelo fluxo da prova não volta
+sozinho ao valor antigo num rollback: ele passa a acompanhar o planejado, que é o estado coerente.

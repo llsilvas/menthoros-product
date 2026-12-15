@@ -34,8 +34,8 @@ revelando a edição ou apagando o que o atleta tinha sem aviso:
 1. **Captura do aprovado e origem do treino movido** (`D1`): colunas `data_origem_revisao` e
    `distancia_aprovada_km` por treino, gravadas antes da edição; as origens ficam numa lista no plano
    (`dias_origem_revisao`), fora do alcance da remoção pela prova; `diasEmRevisao` inclui a origem.
-2. **Volume aprovado** (`D2`): derivado dos treinos em revisão (sem delta nem backfill); o alvo é
-   capturado antes de ser sobrescrito. O atleta vê os valores aprovados enquanto o plano está em revisão.
+2. **Volume aprovado** (`D2`): derivado dos treinos em revisão (sem delta nem backfill); o alvo do atleta é
+   igual ao planejado derivado, e o fluxo da prova passa a gravar o alvo como o planejado. O atleta vê os valores aprovados enquanto o plano está em revisão.
 3. **Análise sem prescrição em revisão** (`D3`): comparação omitida e narrativa gerada sem o bloco de
    prescrição; aviso no front.
 
@@ -43,7 +43,7 @@ revelando a edição ou apagando o que o atleta tinha sem aviso:
 
 - Guardar a prescrição aprovada anterior para comparar (snapshot por treino; descartado na mãe).
 - Regenerar a narrativa depois da aprovação (questão aberta 1).
-- Volume do treinador: inalterado.
+- Volume do treinador: inalterado, exceto o alvo, que passa a acompanhar a prova (`D2`).
 
 ## Critérios de aceite
 
@@ -51,14 +51,15 @@ revelando a edição ou apagando o que o atleta tinha sem aviso:
 |---|---|---|
 | `N7c'` | **Given** treino aprovado movido durante a reabertura, **Then** origem e destino aparecem em revisão; um segundo movimento preserva a origem | teste de service |
 | `N7m` | **Given** distância de treino alterada durante a reabertura, **Then** o atleta vê volume planejado e alvo da última aprovação; aprovado, vê os novos | teste de service |
-| `N7m'` | **Given** plano aprovado editado (publica na hora) e depois reaberto, **Then** o volume **planejado** exibido ao atleta durante a revisão inclui aquela edição; idem para a inserção do treino `PROVA` na reabertura. O alvo não acompanha a prova (o fluxo da prova nunca o alterou) | teste de service |
+| `N7m'` | **Given** plano aprovado editado (publica na hora) e depois reaberto, **Then** os volumes planejado e alvo exibidos ao atleta durante a revisão incluem aquela edição; idem para a inserção do treino `PROVA` na reabertura (o alvo acompanha a prova, decisão do fundador de 2026-12-15) | teste de service |
 | `N7l` | **Given** treino executado vinculado a planejado em revisão, **Then** a análise vem sem comparação e com `prescricaoEmRevisao`; aprovado, a comparação volta | teste de service |
 | `N7l'` | **Given** narrativa gerada enquanto o planejado está em revisão, **Then** o prompt não contém o bloco de prescrição | teste de service |
 | `N7c''` | **Given** treino aprovado movido do dia A para B e depois substituído por prova em B (e a prova cancelada ou movida), **Then** o dia A continua em revisão | teste de service |
 | `N7m''` | **Given** edição oculta de distância e prova substituindo aquele treino, **Then** o atleta vê o total publicado (aprovado − treino removido + prova) | teste de service |
+| `N7m3` | **Given** plano aprovado e prova inserida, removida ou com distância alterada, **Then** planejado e alvo gravados ficam iguais e o atleta em revisão vê o planejado derivado (sem edição oculta, inclusive a de treino removido pela prova); plano antigo com alvo diferente do planejado não aparece ao atleta | teste de service |
 | `N7c3` | **Given** treino criado na reabertura e depois movido, **Then** nenhum dia de origem fica em revisão | teste de service |
 | `D1-sel` | Dia com outro treino visível também mostra o selo quando é origem ou destino de treino em revisão | teste de front |
-| `D2-mig` | `V124` é aditiva e não altera linhas existentes | teste de migration |
+| `D2-mig` | `V124` é aditiva e não altera linhas existentes | teste de migration (critério técnico, sem cenário na spec delta) |
 | — | Suítes verdes | `./mvnw clean verify`; `npm run lint && npm run build && npm run test:run && npm run test:e2e` |
 
 ## Métrica de sucesso
@@ -71,8 +72,7 @@ treino aprovado some sem selo — medido por `N7c'`, `N7m`, `N7m'`, `N7l`, `N7l'
 - **Repositórios:** `menthoros-backend` e `menthoros-front` (aviso na análise).
 - **Schema:** migration aditiva `V124`, sem `DROP` e sem backfill: `data_origem_revisao date null` e
   `distancia_aprovada_km numeric(10,3) null` em `tb_treino_planejado`; `dias_origem_revisao varchar(100)
-  null`, `volume_alvo_aprovado_km numeric(10,3) null` e `volume_alvo_aprovado_definido boolean not null
-  default false` em `tb_plano_semanal`.
+  null` em `tb_plano_semanal`.
 - **Contrato de API (aditivo):** `diasEmRevisao` passa a incluir a origem (mesmo campo);
   `volumePlanejadoKm` e `volumeAlvoKm` do `PlanoSemanalOutputDto` trazem os aprovados para `ATLETA` em
   revisão (mesmos campos); o DTO da análise
@@ -82,7 +82,7 @@ treino aprovado some sem selo — medido por `N7c'`, `N7m`, `N7m'`, `N7l`, `N7l'
 
 | Risco | Mitigação |
 |---|---|
-| Escrita nova de volume sem captura do alvo | Volume do atleta é derivado dos treinos em revisão; só o alvo é capturado, no `ajustarVolumePlano` (`D2`); teste por caminho |
+| Escrita nova de volume sem passar pela regra | Volume do atleta é derivado dos treinos em revisão e o alvo é igual a ele; teste por caminho (`D2`) |
 | Treino já marcado em `develop` antes da `V124` conta como criado na revisão | Ambiente de testes; em produção as migrations entram juntas, sem marcador ligado (`D2`) |
 | Narrativa sem prescrição fica pobre | Aceito; questão aberta 1 |
 

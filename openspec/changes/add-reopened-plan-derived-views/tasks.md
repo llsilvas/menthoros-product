@@ -23,17 +23,16 @@ contra produção.
 - [x] 0.4 Rejeição conferida em 2026-12-15: `REJEITADO` é terminal e o atleta não o visualiza
       (`PlanoReviewServiceImpl.validarTransicao`, `PlanoReviewStatus`). Nada a limpar na rejeição.
 
-- [ ] 0.5 Confirmar com o fundador que o alvo exibido ao atleta **não** acompanha o treino `PROVA`
-      (o fluxo da prova nunca alterou `volumeAlvoKm`); o `N7m'` vale só para o planejado (`D2`). Se ele
-      quiser o contrário, parar e reabrir o `D2`.
+- [x] 0.5 Decidido pelo fundador em 2026-12-15: o alvo acompanha o treino `PROVA`, como na geração
+      (`PlanGenerationPersister:502-505`). Implementação (`D2`, task 3.4): o fluxo da prova grava
+      `volumeAlvoKm = volumePlanejadoKm` depois de recalcular o planejado, e o alvo exibido ao atleta em
+      revisão é o planejado derivado; não há delta próprio do alvo.
 
 ## 1. Schema (backend)
 
 - [ ] 1.1 Migration `V124__add_derived_review_fields.sql`, aditiva e sem backfill:
       `data_origem_revisao date null` e `distancia_aprovada_km numeric(10,3) null` em
-      `tb_treino_planejado`; `dias_origem_revisao varchar(100) null`, `volume_alvo_aprovado_km
-      numeric(10,3) null` e `volume_alvo_aprovado_definido boolean not null default false` em
-      `tb_plano_semanal`. Sem `DROP`.
+      `tb_treino_planejado`; `dias_origem_revisao varchar(100) null` em `tb_plano_semanal`. Sem `DROP`.
 - [ ] 1.2 Campos em `TreinoPlanejado` e `PlanoSemanal`.
 - [ ] 1.3 Teste de migration (banco real): colunas criadas, linhas existentes intactas.
 - **Validação:** `./mvnw clean test`
@@ -53,7 +52,7 @@ contra produção.
 - [ ] 2.4 Teste de integração (vermelho, banco real com `flush`/`clear`): A→B + prova em B, prova
       cancelada ou movida: o selo de A permanece (`D1`, `N7c''`).
 - [ ] 2.5 Aprovação zera captura de todos os treinos (`publicarTreinosEmRevisao` passa a percorrer todos,
-      sem o filtro por marcador), lista de origens e captura do alvo; aprovação→reabertura→nova edição
+      sem o filtro por marcador), lista de origens; aprovação→reabertura→nova edição
       captura de novo (`D1`, `D2`).
 
 ## 3. Volume aprovado (backend)
@@ -61,10 +60,9 @@ contra produção.
 - [ ] 3.1 Teste (vermelho) e cálculo do volume planejado do atleta em revisão: atual menos o desvio dos
       treinos em revisão, com clamp em zero; casos `N7m`, `N7m'` (plano `APROVADO` editado e reaberto) e
       `N7m''` (edição oculta + prova no lugar) (`D2`).
-- [ ] 3.2 Teste (vermelho) e captura do alvo em `ajustarVolumePlano` na ordem capturar, deslocar (só
-      escrita publicada, decidida pelo marcador depois do patch), sobrescrever; alvo nulo capturado como
-      nulo; redução publicada maior que o alvo capturado fica em zero; `PROVA` → `CONTINUO` → `PROVA` sem deslocar; treino vinculado à prova movido de dia sem
-      marcar nenhum dia (`D2`).
+- [ ] 3.2 Teste (vermelho) e `ajustarVolumePlano` recebendo a variação líquida em uma chamada só, com
+      clamp único (`editarTreino` deixa de chamar duas vezes); sequência planejado 5, edição 20 → 10 dá zero
+      (`D2`).
 - [ ] 3.3 Teste (vermelho) e troca dos dois volumes para `ATLETA` em revisão em `buscarPlanoPorAtleta`,
       com `@org.springframework.transaction.annotation.Transactional(readOnly = true, isolation =
       REPEATABLE_READ)` no próprio `buscarPlanoPorAtleta` (o import da classe é
@@ -72,6 +70,10 @@ contra produção.
       sem tocar nos outros métodos) e conferir que o mapper não escreve, nos dois ramos (`ATLETA` e `TECNICO`), conferindo que nenhum chamador o
       envolve em outra transação (o isolamento seria ignorado); `TECNICO` vê os atuais; teste de
       integração com duas transações (`D2`, `N7m`).
+- [ ] 3.4 Teste (vermelho) e `volumeAlvoKm = volumePlanejadoKm` nos três pontos de `ProvaNoPlanoService`
+      (`:190,250,308`), logo depois de recalcular o planejado; plano antigo com alvo diferente do planejado:
+      o atleta em revisão vê o planejado derivado e a primeira escrita corrige o alvo; sequência planejado
+      10 → edição oculta 20 → prova de 5 no lugar → aprovação: planejado e alvo 5 (`D2`, `N7m'`, `N7m3`).
 - **Validação:** `./mvnw clean test`
 
 ## 4. Análise do realizado (backend)
