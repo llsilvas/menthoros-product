@@ -60,20 +60,20 @@ contra produção.
 
 ## 3. Volume aprovado (backend)
 
-- [ ] 3.1 Teste (vermelho) e cálculo do volume planejado do atleta em revisão: atual menos o desvio dos
+- [x] 3.1 Teste (vermelho) e cálculo do volume planejado do atleta em revisão: atual menos o desvio dos
       treinos em revisão, com clamp em zero; casos `N7m`, `N7m'` (plano `APROVADO` editado e reaberto) e
       `N7m''` (edição oculta + prova no lugar) (`D2`).
-- [ ] 3.2 Teste (vermelho) e `ajustarVolumePlano` recebendo a variação líquida em uma chamada só, com
+- [x] 3.2 Teste (vermelho) e `ajustarVolumePlano` recebendo a variação líquida em uma chamada só, com
       clamp único (`editarTreino` deixa de chamar duas vezes); sequência planejado 5, edição 20 → 10 dá zero
       (`D2`).
-- [ ] 3.3 Teste (vermelho) e troca dos dois volumes para `ATLETA` em revisão em `buscarPlanoPorAtleta`,
+- [x] 3.3 Teste (vermelho) e troca dos dois volumes para `ATLETA` em revisão em `buscarPlanoPorAtleta`,
       com `@org.springframework.transaction.annotation.Transactional(readOnly = true, isolation =
       REPEATABLE_READ)` no próprio `buscarPlanoPorAtleta` (o import da classe é
       `jakarta.transaction.Transactional`, sem esses atributos; usar o nome qualificado, como em `:493`,
       sem tocar nos outros métodos) e conferir que o mapper não escreve, nos dois ramos (`ATLETA` e `TECNICO`), conferindo que nenhum chamador o
       envolve em outra transação (o isolamento seria ignorado); `TECNICO` vê os atuais; teste de
       integração com duas transações (`D2`, `N7m`).
-- [ ] 3.4 Teste (vermelho) e `volumeAlvoKm = volumePlanejadoKm` nos três pontos de `ProvaNoPlanoService`
+- [x] 3.4 Teste (vermelho) e `volumeAlvoKm = volumePlanejadoKm` nos três pontos de `ProvaNoPlanoService`
       (`:190,250,308`), logo depois de recalcular o planejado; plano antigo com alvo diferente do planejado:
       o atleta em revisão vê o planejado derivado e a primeira escrita corrige o alvo; sequência planejado
       10 → edição oculta 20 → prova de 5 no lugar → aprovação: planejado e alvo 5 (`D2`, `N7m'`, `N7m3`).
