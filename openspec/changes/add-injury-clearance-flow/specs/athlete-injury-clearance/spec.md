@@ -71,7 +71,9 @@ MUST NOT aceitar texto. O endpoint SHALL registrar um evento `CLEARANCE_REQUESTE
 PENDING` e SHALL NOT alterar `temLesao`. Sem lesão ativa, o endpoint SHALL responder `409` com
 `code = SEM_LESAO_ATIVA`. Com pedido `PENDING` aberto, o endpoint SHALL responder `409` com `code =
 PEDIDO_JA_PENDENTE`, e o pedido pendente SHALL permanecer o mesmo; o sistema SHALL NOT ter estado
-`SUPERSEDED`. O banco SHALL garantir no máximo um pedido `PENDING` por atleta.
+`SUPERSEDED`. O banco SHALL garantir no máximo um pedido `PENDING` por atleta. A leitura do estado
+e a gravação SHALL rodar com a linha do atleta travada (`SELECT ... FOR UPDATE`), para que um
+pedido concorrente com a liberação não grave `PENDING` depois do `CLEARED`.
 
 #### Scenario: Sinal SEM_DOR cria pedido pendente
 - **WHEN** o atleta com lesão ativa sinaliza `SEM_DOR` em 28/11
@@ -84,6 +86,10 @@ PEDIDO_JA_PENDENTE`, e o pedido pendente SHALL permanecer o mesmo; o sistema SHA
 #### Scenario: Sinal sem lesão ativa
 - **WHEN** o atleta sem lesão ativa sinaliza melhora
 - **THEN** a resposta é `409` com `code = SEM_LESAO_ATIVA` e nenhum evento é gravado
+
+#### Scenario: Pedido concorrente com a liberação
+- **WHEN** o atleta sinaliza `SEM_DOR` no mesmo instante em que o treinador libera a lesão
+- **THEN** uma transação espera a trava da outra: se o pedido entra primeiro, a liberação resolve o `PENDING` como `CONFIRMED`; se a liberação entra primeiro, o pedido responde `409 SEM_LESAO_ATIVA` e não fica `PENDING` órfão
 
 ### Requirement: Treinador confirma a liberação
 
@@ -127,6 +133,8 @@ copia o texto livre para `historicoLesoes`. Os dois caminhos SHALL ler o atleta 
 mudar o pedido `PENDING` para `DECLINED`, registrar um evento `CLEARANCE_DECLINED` de autor `COACH` e
 aceitar `observacao` opcional com até 500 caracteres, gravada só no evento. A recusa SHALL NOT alterar
 `temLesao`. Sem pedido pendente, o endpoint SHALL responder `409` com `code = SEM_PEDIDO_PENDENTE`. A
+leitura e a escrita SHALL rodar com a linha do atleta travada (`SELECT ... FOR UPDATE`): duas
+decisões concorrentes sobre o mesmo pedido serializam e a segunda responde `SEM_PEDIDO_PENDENTE`. A
 exibição da recusa ao atleta ("o treinador manteve a recuperação" e a observação) é da fatia B.
 
 #### Scenario: Treinador recusa com observação
@@ -143,8 +151,9 @@ exibição da recusa ao atleta ("o treinador manteve a recuperação" e a observ
 evento `ACKNOWLEDGED` de autor `COACH` e SHALL tirar `LESAO_REPORTADA` da fila. Uma única ciência por
 atleta SHALL cobrir todos os `REPORTED` pendentes do episódio aberto. A ciência SHALL NOT alterar a
 lesão (`temLesao`, `descricaoLesao`, histórico). O endpoint SHALL ser idempotente: sem
-`LESAO_REPORTADA` em aberto, SHALL responder `204` e SHALL NOT gravar evento. Não há rate limit nesta
-fatia.
+`LESAO_REPORTADA` em aberto, SHALL responder `204` e SHALL NOT gravar evento. A leitura e a escrita
+SHALL rodar com a linha do atleta travada (`SELECT ... FOR UPDATE`), para não gravar ciência
+depois de uma liberação concorrente. Não há rate limit nesta fatia.
 
 #### Scenario: Ciência não muda a lesão
 - **WHEN** o atleta tem `LESAO_REPORTADA` na fila e o treinador chama `POST /{id}/lesao/ciencia`
@@ -237,11 +246,44 @@ filtrar por `tenant_id`. O estado da lesão SHALL continuar em `tb_atleta`.
 
 `deleteAtleta` SHALL anonimizar os textos de `tb_injury_event` do atleta gravando `text = null`, no
 mesmo padrão do ledger de LLM (`add-plan-generation-ledger`, D7, que faz `responseJson = null`), porque
-o soft delete nunca dispara o `ON DELETE CASCADE`. As demais colunas SHALL permanecer.
+o soft delete nunca dispara o `ON DELETE CASCADE`. As demais colunas SHALL permanecer. O
+`deleteAtleta` SHALL também anular `descricaoLesao` e `historicoLesoes` em `tb_atleta`: o histórico
+gravado antes desta change pode conter texto livre do atleta. `ativo = INATIVO` SHALL continuar, e
+a operação SHALL ser idempotente.
 
 #### Scenario: Atleta excluído
 - **WHEN** o atleta com um `REPORTED` ("dor no joelho") e um `CLEARED` (observação do treinador) é excluído por `deleteAtleta`
 - **THEN** o campo `text` dos dois eventos fica `null`
+
+#### Scenario: Texto clínico do atleta excluído
+- **WHEN** o atleta com `descricaoLesao = "dor no joelho"` e `historicoLesoes` com uma linha antiga de texto livre é excluído por `deleteAtleta`
+- **THEN** `descricaoLesao` e `historicoLesoes` ficam `null`, o `text` de todos os eventos fica `null` e o atleta fica `INATIVO`
+
+### Requirement: Contrato de resposta dos endpoints
+
+`POST /api/v1/atletas/me/lesao` SHALL responder `200` com `{temLesao, descricaoLesao}`, refletindo o
+que ficou gravado (com lesão ativa, a descrição anterior, não a nova). `POST
+/api/v1/atletas/me/lesao/sinal-liberacao`, `POST /api/v1/atletas/{id}/lesao/liberacao`, `POST
+/api/v1/atletas/{id}/lesao/sinal-liberacao/recusa` e `POST /api/v1/atletas/{id}/lesao/ciencia` SHALL
+responder `204` sem corpo. O `409` SHALL trazer `{status, error, message, code}` e o `404` SHALL
+seguir o corpo do handler atual. Nenhum endpoint SHALL devolver observação do treinador nesta
+fatia.
+
+#### Scenario: Reporte devolve o estado gravado
+- **WHEN** o atleta sem lesão ativa chama `POST /me/lesao` com "dor no joelho"
+- **THEN** a resposta é `200` com `temLesao = true` e `descricaoLesao = "dor no joelho"`
+
+#### Scenario: Reporte com lesão ativa devolve a descrição antiga
+- **WHEN** o atleta com lesão ativa (`descricaoLesao = "dor no joelho"`) chama `POST /me/lesao` com "torção no tornozelo"
+- **THEN** a resposta é `200` com `temLesao = true` e `descricaoLesao = "dor no joelho"`
+
+#### Scenario: Sinal, decisão e ciência sem corpo
+- **WHEN** o atleta sinaliza `SEM_DOR` e o treinador libera, recusa outro pedido e dá ciência
+- **THEN** cada uma das respostas é `204` sem corpo
+
+#### Scenario: Erro traz o code
+- **WHEN** o atleta sem lesão ativa sinaliza `SEM_DOR`
+- **THEN** o corpo do `409` traz `code = SEM_LESAO_ATIVA`
 
 ### Requirement: Escritas na lesão invalidam o cache
 
@@ -359,8 +401,9 @@ Decisões de 16/12 que fecharam as questões abertas do delta de staging e da re
   é idempotente (`204`, sem evento) sem `LESAO_REPORTADA` em aberto.
 - **Anonimização:** `text = null`, como o ledger faz `responseJson = null`.
 - **Descrição:** o atleta não edita depois de reportar; reporta de novo.
-- **Corrida reporte x liberação:** trava de linha (`SELECT ... FOR UPDATE`) nos caminhos de reporte e
-  de liberação, sem `@Version`, com teste de concorrência (ADR-0016).
+- **Corrida reporte x liberação:** trava de linha (`SELECT ... FOR UPDATE`) em todas as escritas do
+  episódio (reporte, sinal, liberação, recusa e ciência), sem `@Version`, com teste de
+  concorrência (ADR-0016, 17/12).
 - **`historicoLesoes`:** só data e tipo; o texto livre fica em `tb_injury_event`.
 - **Cross-tenant:** sem `@RequireTenant` nos `/{id}`; `404` pelo `findByIdAndTenantId` (CA11).
 - **Ciência:** uma por atleta cobre todos os reportes pendentes; sem rate limit agora.
@@ -392,3 +435,4 @@ Decisões de 16/12 que fecharam as questões abertas do delta de staging e da re
 | CA28 | Linha fixa "Senti dor ou lesão nova" na Home com check-in pendente e feito |
 | CA29 | Ponte "Está doendo? Avise seu treinador" só com Dores em "fortes" |
 | CA30 | Ponte no feedback pós-treino só com a sensação `DOR` |
+| CA31 | Texto clínico do atleta excluído |

@@ -49,7 +49,10 @@ responde `409`. `text` guarda a descrição do `REPORTED` e a observação do co
 
 - `LESAO_REPORTADA`: existe `REPORTED` de autor `ATHLETE` sem `ACKNOWLEDGED`, `CLEARED` ou
   `CLEARANCE_DECLINED` posterior do coach, e `temLesao = true`.
-- `LIBERACAO_SOLICITADA`: existe pedido `PENDING`.
+- `LIBERACAO_SOLICITADA` (severidade `ALTA`, peso 15): existe pedido `PENDING`. `ALTA` porque o
+  corte de exibição da fila é `>= ALTA` (`CORTE_SEVERIDADE` em `CoachAttentionQueueServiceImpl`,
+  linhas 65, 113 e 137): em `MEDIA` o pedido nunca chegaria ao Inbox, e uma exceção por motivo
+  deixaria o pedido escondido atrás de outro motivo `MEDIA` de peso maior. O corte não muda.
 
 **Evidência de dor:** sem tabela nova. Vem de duas fontes que já existem, nos últimos 28 dias:
 o `doresMusculares` do `CheckinProntidao` (0 = sem dor; 1–3 leve; 4–6 moderada; 7–10 forte) e o
@@ -74,6 +77,11 @@ sinal de dor: realizado sem feedback não conta nem como dor nem como sem dor. O
 **Episódio:** os sinais olham só os eventos depois do `CLEARED` mais recente do atleta. Assim, um
 `REPORTED` de uma lesão já encerrada não contamina a fila da lesão seguinte.
 
+**Dois motivos no mesmo atleta:** `montarItem` gera um item por atleta e escolhe o principal por
+severidade e depois por peso. Com `LESAO_REPORTADA` (`CRITICA`, 60) e `LIBERACAO_SOLICITADA`
+(`ALTA`, 15) juntos, `primaryReason = LESAO_REPORTADA`, as evidências dos dois vão no mesmo item
+(principal primeiro) e a ciência tira só o `LESAO_REPORTADA` — o pedido continua na fila.
+
 Avaliadores puros (`evaluateReportedInjury`, `evaluateClearanceRequest`) recebem records, como os
 outros. A query busca os eventos do episódio aberto **sem limite de idade** (pre-mortem Codex: uma
 janela de 90 dias faria pendências antigas sumirem da fila sem resolução), com `tenant_id` no
@@ -97,6 +105,10 @@ episódio não fecharia (D2).
 `<data> — <tipo>`, onde `tipo` é `liberada` na transição `true → false` e `descrição sem lesão ativa`
 no caminho da descrição sem lesão ativa. O texto do atleta fica só em `tb_injury_event`, que é
 anonimizado no `deleteAtleta`; o histórico continua indo ao prompt, mas sem o texto clínico livre.
+
+**`deleteAtleta` anonimiza o texto clínico de `tb_atleta` (17/12):** além de `tb_injury_event.text
+= null`, anula `descricaoLesao` e `historicoLesoes` — o histórico gravado antes desta change pode
+ter texto livre do atleta (CA31). O soft delete continua, `ativo = INATIVO`.
 
 ### D4 — Reporte do atleta é seguro sem o coach
 
@@ -126,6 +138,11 @@ estado antigo.
   - `POST /{id}/lesao/ciencia` é idempotente: sem `LESAO_REPORTADA` em aberto responde `204`, sem
     gravar evento; uma única ciência por atleta cobre todos os `REPORTED` pendentes do episódio.
     Sem rate limit nesta fatia (a ciência agrupada limita o custo).
+- **Contrato de resposta (17/12):** `POST /me/lesao` → `200` com `{temLesao, descricaoLesao}`
+  (o front atualiza o bloco com o que o servidor gravou; com lesão ativa volta a descrição
+  antiga); `POST /me/lesao/sinal-liberacao`, `/{id}/lesao/liberacao`,
+  `/{id}/lesao/sinal-liberacao/recusa` e `/{id}/lesao/ciencia` → `204` sem corpo. O `409` leva
+  `{status, error, message, code}` e o `404` segue o do handler.
 - `404` para atleta de outro tenant (lookup por `findByIdAndTenantId`). Por isso os endpoints
   `/{id}` da A **não** levam `@RequireTenant`: nos vizinhos (`AtletaController`, `PUT`/`GET`/`DELETE
   /{id}`) a anotação não é usada, e o aspecto `TenantValidationAspect` lança
@@ -142,10 +159,14 @@ a transição `true → false` do `updateAtleta` e o `confirm` respondem `409 LE
 O coach dá ciência e libera. Sem campo novo em `AtletaInputDto`/`AtletaOutputDto`.
 
 **Trava de linha (16/12, ADR-0016):** a checagem e a escrita rodam com `SELECT ... FOR UPDATE` na
-linha do `Atleta` (`findByIdAndTenantIdForUpdate` no repositório), tanto no reporte (`POST /me/lesao`)
-quanto nos dois caminhos de liberação (`confirm` e a transição do `updateAtleta`). O reporte que
+linha do `Atleta` (`findByIdAndTenantIdForUpdate` no repositório), no reporte (`POST /me/lesao`), nos dois
+caminhos de liberação (`confirm` e a transição do `updateAtleta`) e também nas demais escritas do
+episódio (`POST /me/lesao/sinal-liberacao`, recusa e ciência), que decidem sobre o mesmo pedido
+`PENDING`. O reporte que
 chega no mesmo instante da liberação serializa com ela: se o reporte entra primeiro, a liberação vê o
-`LESAO_REPORTADA` e dá `409`; se a liberação entra primeiro, o reporte cria um episódio novo. **Não**
+`LESAO_REPORTADA` e dá `409`; se a liberação entra primeiro, o reporte cria um episódio novo. O mesmo
+vale para o pedido de liberação: pedido que entra antes é resolvido como `CONFIRMED` pela liberação;
+liberação que entra primeiro faz o pedido responder `409 SEM_LESAO_ATIVA`, sem `PENDING` órfão. **Não**
 usar `@Version` em `tb_atleta` (o otimista quebraria edições do cadastro sem motivo). Teste de
 concorrência obrigatório (duas transações, a segunda espera a trava). O índice parcial do pendente
 (D1) segura pedidos duplicados.
@@ -204,7 +225,8 @@ treinador?"). O desenho está em `design/prompt-checkin-sinal-dor.md`, que subst
   03/12: a Política passa a informar o uso
   (`update-privacy-policy-injury-report`, gate de deploy na task 0.2).
 - **`historicoLesoes` como vazamento de texto clínico:** D3 guarda só data e tipo; o texto fica em
-  `tb_injury_event`, que é anonimizado no `deleteAtleta`.
+  `tb_injury_event`, que é anonimizado no `deleteAtleta`, junto de `descricaoLesao` e do histórico
+  antigo (CA31).
 - **Cross-tenant nos `/{id}`:** sem `@RequireTenant`; `findByIdAndTenantId` e `404` (CA11).
 - **Fila inflada**: `LESAO_REPORTADA` some com ciência; `LIBERACAO_SOLICITADA` some com decisão.
 - **Check-in inline apagando dor:** o inline da Home não reenvia `doresMusculares` que o atleta

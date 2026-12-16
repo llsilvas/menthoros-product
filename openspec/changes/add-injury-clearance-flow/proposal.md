@@ -79,7 +79,8 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
 4. **Fila de atenção:** dois motivos novos em `MotivoAtencao`:
    - `LESAO_REPORTADA` (peso 60, severidade `CRITICA`): lesão reportada pelo atleta ainda não vista
      pelo coach. Evidência: data e descrição.
-   - `LIBERACAO_SOLICITADA` (peso 15, severidade `MEDIA`): pedido pendente. Evidência (a do design):
+   - `LIBERACAO_SOLICITADA` (peso 15, severidade `ALTA`; ver revisão de 17/12): pedido pendente.
+     Evidência (a do design):
      tipo e data do sinal, lesão registrada e desde quando, dias seguidos sem dor, treinos feitos
      sem dor desde a última dor e última dor relatada (data e nível).
    - **Fonte da dor:** o `doresMusculares` do check-in e o `Sensacao.DOR` do feedback pós-treino, que
@@ -197,11 +198,12 @@ check-in e a tela de espera em 3 passos.
 `CoachAttentionSignalEvaluator` (funções puras), entidade + repositório `InjuryEvent`, serviço
 `InjuryClearanceService` (reusa a regra de liberação da change anterior, extraída para um método
 compartilhado), controller novo `InjuryClearanceController` (`/me/lesao/*` e `/{id}/lesao/*`, cinco
-endpoints de escrita), leitura com trava de linha (`SELECT ... FOR UPDATE`) nos caminhos de reporte e
-de liberação (ADR-0016), `historicoLesoes` só com data e tipo (sem texto livre), migration **V125**
+endpoints de escrita), trava de linha (`SELECT ... FOR UPDATE`) nas escritas do episódio (reporte,
+pedido, liberação, recusa e ciência; ADR-0016), `historicoLesoes` só com data e tipo (sem texto livre), migration **V125**
 (próxima livre em `develop` em 16/12; `V124` é `add_derived_review_fields`; revalidar no PR),
 exceção `409` com `code` + handler (criada aqui; a fatia 2 da dor reusa), `AtletaHomeDto` +
-`AtletaProgressServiceImpl.getHome` (+`temLesao`, +`descricaoLesao`, D11, CA27).
+`AtletaProgressServiceImpl.getHome` (+`temLesao`, +`descricaoLesao`, D11, CA27), `deleteAtleta`
+anonimiza `descricaoLesao`, `historicoLesoes` e `tb_injury_event.text` (CA31).
 
 **Frontend:** check-in do atleta (bloco de lesão; linha fixa "Senti dor ou lesão nova" na Home e
 pontes de Dores em "fortes" e sensação `DOR`; inline preserva a dor não editada; rota
@@ -287,6 +289,10 @@ front quebra o build se faltar rótulo — é o aviso desejado.
 - **CA30** — **Dado** o feedback pós-treino, **quando** o atleta marca a sensação `DOR`, **então** a
   ponte "Quer explicar para seu treinador?" aparece e leva a `/athlete/lesao/nova`; sem `DOR`,
   não aparece.
+- **CA31** — **Dado** um atleta com `descricaoLesao = "dor no joelho"`, `historicoLesoes` com texto
+  livre antigo e eventos com `text`, **quando** `deleteAtleta` roda, **então** `descricaoLesao` e
+  `historicoLesoes` ficam `null`, o `text` de todos os eventos fica `null` e o atleta fica
+  `INATIVO`.
 
 **Da fatia B** (`refine-injury-clearance-ux`): CA18 (tabela de 4 semanas), CA19 (escala de 4 níveis),
 CA20 (`GET /me/lesao` e tela de espera), CA21 (`GET /{id}/lesao/liberacao` sem lesão ativa) e CA22
@@ -361,6 +367,33 @@ só a mediana.
 - **`SugestaoCoachGeneratorJob`:** `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA` entram em
   `MOTIVOS_IGNORADOS`.
 - **Migration:** `V125` (V124 já é `add_derived_review_fields` em `develop`).
+
+**Decisões da revisão de 17/12 (NOT READY)** (contra o código de `develop`):
+
+- **Corte da fila esconderia o pedido:** `CoachAttentionQueueServiceImpl` só devolve `severidade >=
+  ALTA` (`CORTE_SEVERIDADE`, linhas 65, 113 e 137). Com `LIBERACAO_SOLICITADA` em `MEDIA` o pedido
+  nunca chegaria ao Inbox. Passa a `ALTA` (peso 15, para ordenar abaixo dos outros `ALTA`); o corte
+  não muda. No design, o chip do card vira "Crítico" (o Inbox mapeia `MEDIA` → "Atenção" e o resto
+  → "Crítico"); se o founder preferir manter "Atenção", a alternativa é exceção por motivo no
+  corte, como o `add-retention-radar-lite` decidiu para `RISCO_RETENCAO`.
+- **Trava de linha em todas as escritas do episódio:** `SELECT ... FOR UPDATE` no `Atleta` também
+  no sinal de liberação, na recusa e na ciência (não só em reporte e liberação). Sem isso, um pedido
+  concorrente com a confirmação podia gravar `PENDING` depois do `CLEARED` e ficar órfão.
+- **Anonimização do texto clínico:** `deleteAtleta` passa a anular `descricaoLesao` e
+  `historicoLesoes` (o histórico anterior à change pode ter texto livre), além do `text = null` de
+  `tb_injury_event` (CA31).
+- **Contrato de resposta:** `POST /me/lesao` → `200` com `{temLesao, descricaoLesao}`; sinal,
+  liberação, recusa e ciência → `204` sem corpo; `409` com `{status, error, message, code}`;
+  `404` padrão (D6).
+- **Testes da task 1.3:** os testes que afirmam `data — descrição` em `AtletaServiceImplTest`
+  (`liberaLesao`, `preservaHistorico`, `quebraDeLinhaViraEspaco`, `CA3`, `CA4b`) são reescritos com
+  o valor novo; a asserção não é removida nem afrouxada. O golden de prompt não muda (usa
+  `descricaoLesao`).
+- **Dois motivos no mesmo atleta:** `montarItem` consolida em um item por atleta; com os dois
+  motivos, `primaryReason = LESAO_REPORTADA` (`CRITICA` vence `ALTA`, e 60 > 15 por peso), as
+  evidências das duas fontes vão no mesmo item com a do principal primeiro; a ciência tira o
+  `LESAO_REPORTADA` e o `LIBERACAO_SOLICITADA` segue na fila.
+- **Validação pós-deploy:** seção própria no `tasks.md`, como em `add-pain-attention-signal`.
 
 ## Revisão ponytail (03/12)
 

@@ -32,8 +32,10 @@ tenant e SHALL continuar sem escrita (leitura pura).
 
 ### Requirement: Pedido de liberação entra na fila de atenção
 
-A fila SHALL produzir o motivo `LIBERACAO_SOLICITADA` (peso 15, severidade `MEDIA`) enquanto existir
-pedido `PENDING`. O motivo SHALL sair da fila com a decisão do coach (confirmação ou recusa) ou com o
+A fila SHALL produzir o motivo `LIBERACAO_SOLICITADA` (peso 15, severidade `ALTA`) enquanto existir
+pedido `PENDING`. A severidade SHALL ser `ALTA` porque o corte de exibição da fila é `>= ALTA`
+(`CORTE_SEVERIDADE` em `CoachAttentionQueueServiceImpl`); em `MEDIA` o pedido não apareceria no
+Inbox. O corte SHALL NOT mudar. O motivo SHALL sair da fila com a decisão do coach (confirmação ou recusa) ou com o
 cancelamento do pedido pelo atleta. O pedido SHALL permanecer na fila sem limite de idade. A evidência
 SHALL trazer: tipo e data do sinal, lesão registrada e desde quando, dias seguidos sem dor, treinos
 feitos sem dor desde a última dor, e última dor relatada (data e nível).
@@ -98,6 +100,22 @@ tela de liberação, sem endpoint próprio de evidência nem campo de perfil.
 #### Scenario: Dor fora da janela de 28 dias
 - **WHEN** a única dor é de 80 dias atrás
 - **THEN** a evidência não traz dor na janela de 28 dias
+
+### Requirement: Dois motivos no mesmo atleta
+
+`montarItem` SHALL continuar gerando um item por atleta. Com `LESAO_REPORTADA` (`CRITICA`, peso 60)
+e `LIBERACAO_SOLICITADA` (`ALTA`, peso 15) no mesmo atleta, o item SHALL ter `primaryReason =
+LESAO_REPORTADA`, severidade `CRITICA`, e as evidências dos dois sinais no mesmo item, com as do
+principal primeiro. A ciência SHALL tirar só o `LESAO_REPORTADA`; o `LIBERACAO_SOLICITADA` SHALL
+continuar na fila sem nova avaliação.
+
+#### Scenario: Reporte com pedido pendente no mesmo item
+- **WHEN** o atleta com pedido `PENDING` reporta "a dor voltou" e a fila roda
+- **THEN** o item tem `primaryReason = LESAO_REPORTADA`, severidade `CRITICA`, e as evidências dos dois motivos
+
+#### Scenario: Ciência deixa o pedido na fila
+- **WHEN** o treinador dá ciência nesse item
+- **THEN** `LESAO_REPORTADA` sai e o item continua na fila com `primaryReason = LIBERACAO_SOLICITADA`, severidade `ALTA`
 
 ### Requirement: Os sinais olham só o episódio aberto
 
@@ -172,6 +190,11 @@ Decisões de 16/12 que fecharam as questões abertas do delta de staging:
 - **`SugestaoCoachGeneratorJob`:** os dois motivos entram em `MOTIVOS_IGNORADOS`.
 - **Tela de liberação:** o histórico de 4 semanas, a tela "Liberação de lesão" e a confirmação em
   dois passos saíram para a fatia B; na A a decisão sai no card do Inbox.
+- **Severidade do pedido (17/12):** `ALTA`, porque o corte da fila é `>= ALTA` e `MEDIA` nunca
+  chegaria ao Inbox; peso 15 mantido. Chip do Inbox: "Crítico" (o mapeamento é `MEDIA` →
+  "Atenção", o resto → "Crítico").
+- **Dois motivos (17/12):** um item por atleta; com os dois, `LESAO_REPORTADA` é o principal e o
+  pedido continua na fila depois da ciência.
 
 ## Cobertura de critérios de aceite
 
