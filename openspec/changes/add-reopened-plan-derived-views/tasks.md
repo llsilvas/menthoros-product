@@ -104,6 +104,10 @@ contra produção.
 
 ## Validação pós-deploy
 
+**Estado:** VALIDATION_PENDING
+
+Engenharia concluída em 2026-12-15: backend #292 (`20fa9c7f`) e front #251 (`9e076065`) mergeados em `develop`. Deploy no ambiente de testes **não observado** por esta sessão; a V1 depende de verificar o SHA em execução.
+
 Depende de autorização específica do fundador. Nenhum gap se encerra com o merge.
 
 - [ ] V1 — Critérios `N7c'`, `N7m`, `N7l` · Ambiente: testes do Railway (`develop`) · Componentes:
