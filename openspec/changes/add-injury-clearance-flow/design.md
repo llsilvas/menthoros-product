@@ -177,6 +177,19 @@ não há lesão ativa), lidos do `Atleta` do token. Sem endpoint novo, sem obser
 histórico nem evento. `descricaoLesao` é a mesma que hoje vai ao prompt da LLM; o reporte do item 1
 grava nela o texto do atleta.
 
+### D12 — Entrada do sinal de dor na Home (16/12)
+
+O botão vermelho dentro do card do check-in exige dois toques e só existe com o card aberto; depois
+do check-in feito fica atrás do "Editar". A entrada do gesto passa a ser uma linha fixa na Home,
+"Senti dor ou lesão nova", abaixo da linha de estado do check-in, visível com o check-in pendente e
+com o feito, que abre `/athlete/lesao/nova` em um toque. Não é botão preenchido: o vermelho
+preenchido fica no card com lesão ativa e na tela de descrição.
+
+Duas pontes contextuais usam a mesma rota, sem gravar nada: Dores em "fortes" no card ("Está
+doendo? Avise seu treinador") e a sensação `DOR` no feedback pós-treino ("Quer explicar para seu
+treinador?"). O desenho está em `design/prompt-checkin-sinal-dor.md`, que substitui o
+`Main.dc.html` do canvas de 28/11 (que não é o check-in real do app).
+
 ## Riscos e mitigações
 
 - **Dois escritores do mesmo estado:** D7 (liberar exige ciência do reporte) + trava de linha

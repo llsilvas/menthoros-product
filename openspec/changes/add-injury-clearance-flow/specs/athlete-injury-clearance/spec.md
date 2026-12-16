@@ -283,6 +283,37 @@ B). O payload MUST NOT trazer observação do treinador, histórico nem evento d
 - **WHEN** o atleta sem lesão ativa chama `GET /api/v1/atletas/me/home`
 - **THEN** a resposta traz `temLesao = false` e omite `descricaoLesao`
 
+### Requirement: Entrada fixa do sinal de dor na Home
+
+A Home SHALL mostrar, abaixo da linha de estado do check-in, a linha de entrada "Senti dor ou lesão
+nova", visível com o check-in de hoje pendente e com o check-in feito. Um toque SHALL abrir a rota
+`/athlete/lesao/nova` (tela de descrição em página cheia). A linha MUST NOT ser um botão preenchido:
+o botão vermelho preenchido fica no card do check-in com lesão ativa e na tela de descrição.
+
+Duas pontes contextuais SHALL levar à mesma rota, com o mesmo destino, e MUST NOT gravar dado nem
+alterar o check-in salvo (o toque só navega):
+
+- no card do check-in expandido, quando `Dores` estiver no pior nível ("fortes"), a ponte "Está
+  doendo? Avise seu treinador"; nos outros níveis, ela não aparece;
+- no feedback pós-treino, quando o atleta marcar a sensação `DOR`, a ponte "Quer explicar para seu
+  treinador?"; sem `DOR` marcada, ela não aparece.
+
+#### Scenario: Linha fixa com check-in pendente
+- **WHEN** o atleta abre a Home com o check-in de hoje pendente
+- **THEN** vê a linha "Senti dor ou lesão nova" abaixo da linha do check-in, e um toque abre `/athlete/lesao/nova`
+
+#### Scenario: Linha fixa com check-in feito
+- **WHEN** o check-in de hoje já foi salvo
+- **THEN** a linha continua visível, sem exigir abrir o card pelo "Editar"
+
+#### Scenario: Ponte com Dores em fortes
+- **WHEN** o atleta abre o card do check-in e coloca Dores em "fortes"
+- **THEN** a ponte "Está doendo? Avise seu treinador" aparece e leva a `/athlete/lesao/nova`; em "ok" ou "bom" (ou "leves"), ela não aparece
+
+#### Scenario: Ponte no feedback pós-treino
+- **WHEN** o atleta marca a sensação `DOR` no feedback pós-treino
+- **THEN** a ponte "Quer explicar para seu treinador?" aparece e leva a `/athlete/lesao/nova`; sem `DOR` marcada, ela não aparece
+
 ### Requirement: Check-in do atleta mostra o estado da lesão
 
 No check-in de prontidão, com lesão ativa (lida de `temLesao` e `descricaoLesao` no payload da Home),
@@ -290,7 +321,8 @@ o atleta SHALL ver o bloco "Lesão em acompanhamento"
 (descrição e o aviso de que o plano não muda até o treinador decidir, e que o ajuste de carga é dele),
 os dois sinais (`SEM_DOR`, `LIBERADO_MEDICO`) e o botão vermelho "Senti dor ou lesão nova". O "modo
 seguro" é **aviso apenas**: nenhum campo ou estado novo no plano. Sem lesão, o atleta SHALL ver só o
-botão vermelho e o controle de dor 0–10 de hoje. Os textos SHALL ser neutros, sem conselho clínico, e
+botão vermelho no card e o controle de dor 0–10 de hoje, além da linha fixa da Home (requisito
+"Entrada fixa do sinal de dor na Home"). Os textos SHALL ser neutros, sem conselho clínico, e
 usar "treinador", não "coach". A tela de espera em 3 passos, a escala de 4 níveis e o resultado da
 decisão no check-in são da fatia B.
 
@@ -354,3 +386,6 @@ Decisões de 16/12 que fecharam as questões abertas do delta de staging e da re
 | CA17 | Coberto em `coach-injury-attention`: Pedido de 120 dias continua na fila |
 | CA23 | Editar o sono mantém a dor salva |
 | CA27 | Home traz o estado mínimo da lesão (`/me/home`) |
+| CA28 | Linha fixa "Senti dor ou lesão nova" na Home com check-in pendente e feito |
+| CA29 | Ponte "Está doendo? Avise seu treinador" só com Dores em "fortes" |
+| CA30 | Ponte no feedback pós-treino só com a sensação `DOR` |

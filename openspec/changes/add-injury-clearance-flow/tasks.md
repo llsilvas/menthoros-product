@@ -90,7 +90,11 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       é dele), os dois sinais e o botão vermelho "Senti dor ou lesão nova"; sem lesão, só o botão
       e o controle 0–10 de hoje. O bloco lê `temLesao`/`descricaoLesao` do payload da Home (D11);
       a tela de descrição é rota nova do `AthleteLayout` (`/athlete/lesao/nova`), com a aba
-      Perfil/Home ativa. Sem escala nova nesta fatia (D10 é da B).
+      Perfil/Home ativa. Sem escala nova nesta fatia (D10 é da B). Entram na mesma frente: a
+      linha fixa "Senti dor ou lesão nova" na Home (visível com o check-in pendente e com o feito,
+      um toque para `/athlete/lesao/nova`), a ponte do card com Dores em "fortes" e a ponte do
+      feedback pós-treino com a sensação `DOR` (CAs 28–30, design em
+      `design/prompt-checkin-sinal-dor.md`).
       verify: teste Vitest + `npm run lint && npm run build && npm run test:run`.
 - [ ] 4.2c Check-in inline da Home não apaga dor (item 13, CA23): campo que o atleta não editou vai
       com o valor já salvo em `checkinHoje`, não remapeado para 3 níveis

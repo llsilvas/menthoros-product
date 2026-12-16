@@ -65,6 +65,12 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
      check-in são da fatia B (`refine-injury-clearance-ux`).
    - O bloco lê `temLesao` e `descricaoLesao` do payload que a Home já consome
      (`GET /api/v1/atletas/me/home`, D11): a fatia A não cria endpoint de leitura novo.
+   - **Entrada fixa na Home:** a linha "Senti dor ou lesão nova" abaixo da linha de estado do
+     check-in, visível com o check-in pendente e com o feito, abre `/athlete/lesao/nova` em um
+     toque (o botão vermelho preenchido fica no card com lesão ativa e na tela de descrição).
+     Duas pontes contextuais levam à mesma tela, sem dado novo: Dores em "fortes" no card ("Está
+     doendo? Avise seu treinador") e a sensação `DOR` no feedback pós-treino ("Quer explicar para
+     seu treinador?"). CAs 28–30; prompt de redesenho em `design/prompt-checkin-sinal-dor.md`.
    - O **check-in inline da Home** (item 13) manda o valor já salvo nos campos que o atleta não
      editou.
 
@@ -197,7 +203,9 @@ de liberação (ADR-0016), `historicoLesoes` só com data e tipo (sem texto livr
 exceção `409` com `code` + handler (criada aqui; a fatia 2 da dor reusa), `AtletaHomeDto` +
 `AtletaProgressServiceImpl.getHome` (+`temLesao`, +`descricaoLesao`, D11, CA27).
 
-**Frontend:** check-in do atleta (bloco de lesão; inline preserva a dor não editada),
+**Frontend:** check-in do atleta (bloco de lesão; linha fixa "Senti dor ou lesão nova" na Home e
+pontes de Dores em "fortes" e sensação `DOR`; inline preserva a dor não editada; rota
+`/athlete/lesao/nova`),
 `coachInboxHelpers.ts`, `types/Coach.ts`, `AtletaDialog` (ajuda e `409`), `src/api` curado à mão
 (sem `generate:api`).
 
@@ -270,6 +278,15 @@ front quebra o build se faltar rótulo — é o aviso desejado.
 - **CA27** — **Dado** o atleta com `temLesao = true` e `descricaoLesao = "fascite plantar no pé
   direito"`, **quando** chama `GET /api/v1/atletas/me/home`, **então** a resposta traz `temLesao =
   true` e `descricaoLesao`; sem lesão ativa, `temLesao = false` e `descricaoLesao` omitida.
+- **CA28** — **Dado** a Home do atleta, **quando** o check-in de hoje está pendente e quando já
+  está feito, **então** a linha "Senti dor ou lesão nova" aparece nas duas situações e um toque
+  abre `/athlete/lesao/nova`.
+- **CA29** — **Dado** o card do check-in expandido, **quando** Dores está em "fortes", **então** a
+  ponte "Está doendo? Avise seu treinador" aparece e leva a `/athlete/lesao/nova`; em "leves",
+  "ok" ou "bom", não aparece.
+- **CA30** — **Dado** o feedback pós-treino, **quando** o atleta marca a sensação `DOR`, **então** a
+  ponte "Quer explicar para seu treinador?" aparece e leva a `/athlete/lesao/nova`; sem `DOR`,
+  não aparece.
 
 **Da fatia B** (`refine-injury-clearance-ux`): CA18 (tabela de 4 semanas), CA19 (escala de 4 níveis),
 CA20 (`GET /me/lesao` e tela de espera), CA21 (`GET /{id}/lesao/liberacao` sem lesão ativa) e CA22
