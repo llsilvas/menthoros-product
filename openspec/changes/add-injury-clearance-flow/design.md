@@ -55,7 +55,7 @@ responde `409`. `text` guarda a descrição do `REPORTED` e a observação do co
 o `doresMusculares` do `CheckinProntidao` (0 = sem dor; 1–3 leve; 4–6 moderada; 7–10 forte) e o
 `Sensacao.DOR` dos `TreinoRealizado`. Daí saem "dias seguidos sem dor", "treinos sem dor desde a
 última dor" e "última dor relatada", calculados numa função pura e entregues como evidência do item
-da fila (sem endpoint nem campo de perfil). Os realizados vêm da query com `sensacoes` criada por
+da fila e pela leitura da tela de liberação (D9). Os realizados vêm da query com `sensacoes` criada por
 `add-pain-attention-signal` (`findWithSensacoesForPainWindow`), chamada com início próprio de 28
 dias; o helper `realizadosComSensacoes` usa a janela de 7 do `DOR_RECORRENTE` e não é reusado como
 está. "Treino sem dor" = realizado **com sensações informadas** e sem `DOR`, o mesmo critério do
@@ -124,6 +124,42 @@ aceitando os campos (o rascunho é staging), mas eles não têm efeito depois da
 Sem isso, o atleta se libera sozinho salvando outro rascunho (`OnboardingServiceImpl.java:225-228,
 295-298`).
 
+### D9 — Leituras para as telas (15/12)
+
+As três telas que voltaram ao escopo pedem duas leituras, no mesmo `InjuryClearanceController`
+(sete endpoints no total). Nenhuma grava nem usa cache.
+
+- **`GET /{id}/lesao/liberacao` (coach):** pedido pendente (ou nulo), `descricaoLesao`, "desde
+  quando" (data do primeiro `REPORTED` do episódio; nulo se a lesão veio do cadastro ou do
+  onboarding), os três números da evidência e `semanas`. Sem lesão ativa → `409 SEM_LESAO_ATIVA`.
+  Os números saem da mesma função pura da evidência da fila (D2), para a tela e o card nunca
+  discordarem.
+- **Histórico por semana:** função pura sobre os mesmos check-ins já buscados para a evidência.
+  São 4 semanas de segunda a domingo, a última sendo a atual. A primeira começa na segunda da
+  semana atual menos 21 dias, que nunca é anterior a hoje − 27, então a busca de 28 dias de D2
+  cobre as 4 sem query nova. Cada linha: início, número de check-ins, número com
+  `doresMusculares ≥ 1` e maior dor pela faixa de D2 (nulo sem check-in). A tabela conta só
+  check-ins, como no canvas; o `Sensacao.DOR` dos realizados entra só nos três números.
+- **`GET /me/lesao` (atleta):** `temLesao`, `descricaoLesao` e o `CLEARANCE_REQUESTED` mais recente
+  do atleta, sem o corte de episódio de D2 (o atleta precisa ver a decisão depois do `CLEARED`). A
+  observação vem do primeiro `CLEARED` / `CLEARANCE_DECLINED` do coach posterior ao pedido;
+  `CANCELLED` não tem observação. Resolve o atleta pelo `AuthenticatedAtletaResolver`, como as
+  escritas.
+
+### D10 — Escala de 4 níveis é só no front (15/12)
+
+Com lesão ativa, o check-in troca o controle 0–10 pelos botões Sem dor / Leve / Moderada / Forte,
+que gravam 0 / 2 / 5 / 8 em `doresMusculares`. A leitura usa as faixas de D2 (0; 1–3; 4–6; 7–10),
+então check-ins antigos com qualquer valor continuam válidos, e um check-in reaberto com 3 aparece
+como "Leve". O backend não muda: não há campo, enum nem validação nova, e ele segue aceitando 0–10.
+
+Cada botão leva um rosto em contorno e uma cor do design system, do verde ao vermelho: Sem dor
+`#10B981`, Leve `#E8C547`, Moderada `#F59E0B`, Forte `#EF4444`. São as mesmas cores dos selos de
+"maior dor" da tela de liberação. O rosto é um ícone de traço (SVG inline, sem preenchimento, não
+o emoji do sistema), com a expressão indo do sorriso à careta. A cor vai no traço do rosto e na
+borda do botão (e no fundo do selecionado); o rótulo em texto continua, o ícone é decorativo
+(`aria-hidden`) e o estado é dado por `aria-pressed`.
+
 ## Riscos e mitigações
 
 - **Dois escritores do mesmo estado:** D7 (liberar exige ciência do reporte).
@@ -134,6 +170,8 @@ Sem isso, o atleta se libera sozinho salvando outro rascunho (`OnboardingService
   nunca dispara: os textos de `tb_injury_event` são anonimizados no `deleteAtleta`, no padrão do
   ledger. A cobertura do consentimento foi decidida em 03/12: a Política passa a informar o uso
   (`update-privacy-policy-injury-report`, gate de deploy na task 0.2).
+- **Leitura de dado de saúde pelo coach** (`GET /{id}/lesao/liberacao`): `findByIdAndTenantId`
+  e `404` para outro tenant, como as escritas (CA11).
 - **Fila inflada**: `LESAO_REPORTADA` some com ciência; `LIBERACAO_SOLICITADA` some com decisão.
 
 ## Rollback

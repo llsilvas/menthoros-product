@@ -44,6 +44,10 @@ Pré-requisito: `add-injury-clearance-coach` e `add-pain-attention-signal` merge
       `/api/v1/atletas`, com `@PreAuthorize` por método; o `/me` resolve o atleta pelo
       `AuthenticatedAtletaResolver` (sem tocar `AtletaController` nem `AtletaProgressController`).
       verify: `@WebMvcTest` + `*IT` com `jwt()` para CA11 e CA12.
+- [ ] 2.4 Leituras (D9): `GET /{id}/lesao/liberacao` (`TECNICO`/`ADMIN`, `@RequireTenant`; CA18,
+      CA21) e `GET /me/lesao` (`ATLETA`; CA20), no `InjuryClearanceController`. Antes do `/me`,
+      conferir se o front do atleta já recebe `temLesao` por outro endpoint. verify:
+      `@WebMvcTest` + `*IT` com `jwt()` (CA11 e CA12 valem para as duas).
 
 ## 3. Fila de atenção
 
@@ -55,24 +59,37 @@ Pré-requisito: `add-injury-clearance-coach` e `add-pain-attention-signal` merge
 - [ ] 3.3 CA13: teste de que a observação do coach não aparece no prompt. verify: teste do
       `AlertasPromptFormatter`/builder.
 - [ ] 3.4 Evidência de dor (design.md, D2): função pura sobre check-ins e realizados dos últimos 28
-      dias, entregue como evidência do item `LIBERACAO_SOLICITADA` (sem endpoint nem campo de
-      perfil). Realizados por `findWithSensacoesForPainWindow` com início em hoje − 27, só os com
+      dias, entregue como evidência do item `LIBERACAO_SOLICITADA` e reusada pela leitura da
+      task 2.4. Realizados por `findWithSensacoesForPainWindow` com início em hoje − 27, só os com
       sensações informadas; fora do flag do `DOR_RECORRENTE`. CA6. verify: testes da função +
       `./mvnw clean verify`.
+- [ ] 3.5 Histórico de dor por semana (D9): função pura sobre os check-ins já buscados na 3.4; 4
+      semanas de segunda a domingo, com check-ins, check-ins com dor e maior dor. CA18. verify:
+      testes da função (semana sem check-in, virada de semana na segunda).
 
 ## 4. Frontend
 
 - [ ] 4.1 `src/api` (à mão) + tipos: endpoints novos, motivos novos em `types/Coach.ts`.
       verify: `npm run build`.
-- [ ] 4.2 Atleta: bloco de lesão no check-in (dois sinais, botão vermelho; dor do dia = o
-      `doresMusculares` que já existe) e texto de status do pedido, com o resultado e a observação
-      do coach.
+- [ ] 4.2 Atleta, check-in (design "Atleta · check-in com sinal", "Atleta · lesão nova", "Atleta · treinador manteve a
+      recuperação", "Atleta · treinador liberou"): bloco de lesão com os dois
+      sinais e o botão vermelho; com lesão ativa, dor do dia em 4 níveis gravando 0 / 2 / 5 / 8
+      em `doresMusculares`, com rosto em contorno e cor do verde ao vermelho e rótulo em texto (D10, CA19); resultado da decisão e observação do coach no bloco.
       verify: teste Vitest + `npm run lint && npm run build && npm run test:run`.
-- [ ] 4.3 Coach: `REASON_LABEL`/`MOTIVO_TEXTO`, "Ciente" no item `LESAO_REPORTADA`, diálogo "Revisar
-      liberação" a partir do Inbox (evidência do item, efeito de liberar em texto fixo, observação,
-      "Manter restrição"/"Liberar", link "Ajustar temporada"), ajuda no `AtletaDialog`, que mostra
-      a mensagem do `409 LESAO_REPORTADA_NAO_VISTA`. verify: testes + gate do front.
-- [ ] 4.4 E2E: atleta pede liberação → coach confirma → check-in do atleta sem lesão.
+- [ ] 4.2b Atleta, tela de espera em 3 passos (design "Atleta · aguardando o coach"), lendo
+      `GET /me/lesao`: tipo do sinal no passo 1, plano em modo seguro, "A dor voltou" (CA20, CA5).
+      verify: teste Vitest + gate do front.
+- [ ] 4.3 Coach, Inbox: `REASON_LABEL`/`MOTIVO_TEXTO`, "Ciente" no item `LESAO_REPORTADA`
+      (design "Coach · dor reportada com Ciente"), "Revisar liberação" levando à tela nova; ajuda no `AtletaDialog`, que mostra a mensagem do
+      `409 LESAO_REPORTADA_NAO_VISTA`. verify: testes + gate do front.
+- [ ] 4.3b Coach, tela "Liberação de lesão" (design "Coach · decisão de liberação"; rota nova),
+      lendo `GET /{id}/lesao/liberacao`: sinal do atleta, histórico de dor com a tabela de 4
+      semanas, painel "Sua decisão" só leitura (efeito em texto fixo, link "Ajustar temporada",
+      observação, "Manter restrição", "Liberar…" com confirmação em dois passos, CA22). O que ainda
+      diverge do canvas está em "Divergências do design" do proposal.
+      verify: testes + gate do front.
+- [ ] 4.4 E2E: atleta pede liberação → tela de espera → coach abre a tela e confirma em dois
+      passos → check-in do atleta sem lesão.
       verify: `E2E (Playwright)` verde.
 
 ## 5. Validação
