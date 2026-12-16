@@ -63,6 +63,8 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
    botão vermelho e o controle de dor 0–10 de hoje. Texto neutro, sem conselho clínico.
    - A tela de espera em 3 passos, a escala de dor em 4 níveis e o resultado da decisão no
      check-in são da fatia B (`refine-injury-clearance-ux`).
+   - O bloco lê `temLesao` e `descricaoLesao` do payload que a Home já consome
+     (`GET /api/v1/atletas/me/home`, D11): a fatia A não cria endpoint de leitura novo.
    - O **check-in inline da Home** (item 13) manda o valor já salvo nos campos que o atleta não
      editou.
 
@@ -192,7 +194,8 @@ compartilhado), controller novo `InjuryClearanceController` (`/me/lesao/*` e `/{
 endpoints de escrita), leitura com trava de linha (`SELECT ... FOR UPDATE`) nos caminhos de reporte e
 de liberação (ADR-0016), `historicoLesoes` só com data e tipo (sem texto livre), migration **V125**
 (próxima livre em `develop` em 16/12; `V124` é `add_derived_review_fields`; revalidar no PR),
-exceção `409` com `code` + handler (criada aqui; a fatia 2 da dor reusa).
+exceção `409` com `code` + handler (criada aqui; a fatia 2 da dor reusa), `AtletaHomeDto` +
+`AtletaProgressServiceImpl.getHome` (+`temLesao`, +`descricaoLesao`, D11, CA27).
 
 **Frontend:** check-in do atleta (bloco de lesão; inline preserva a dor não editada),
 `coachInboxHelpers.ts`, `types/Coach.ts`, `AtletaDialog` (ajuda e `409`), `src/api` curado à mão
@@ -264,6 +267,9 @@ front quebra o build se faltar rótulo — é o aviso desejado.
 - **CA23** — **Dado** check-in de hoje com `doresMusculares = 5`, **quando** o atleta edita o sono no
   check-in inline da Home sem tocar em Dores, **então** o check-in é salvo com o sono novo e
   `doresMusculares = 5` (o valor já salvo, não o remapeado de 3 níveis).
+- **CA27** — **Dado** o atleta com `temLesao = true` e `descricaoLesao = "fascite plantar no pé
+  direito"`, **quando** chama `GET /api/v1/atletas/me/home`, **então** a resposta traz `temLesao =
+  true` e `descricaoLesao`; sem lesão ativa, `temLesao = false` e `descricaoLesao` omitida.
 
 **Da fatia B** (`refine-injury-clearance-ux`): CA18 (tabela de 4 semanas), CA19 (escala de 4 níveis),
 CA20 (`GET /me/lesao` e tela de espera), CA21 (`GET /{id}/lesao/liberacao` sem lesão ativa) e CA22

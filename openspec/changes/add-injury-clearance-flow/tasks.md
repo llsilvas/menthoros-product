@@ -61,6 +61,10 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       espera a trava. Reporte que entra antes → liberação `409 LESAO_REPORTADA_NAO_VISTA`;
       liberação que entra antes → reporte cria episódio novo. Sem `@Version` em `tb_atleta`.
       verify: `@SpringBootTest` com duas threads/transações.
+- [ ] 2.6 `AtletaHomeDto` + `AtletaProgressServiceImpl.getHome`: `temLesao` e `descricaoLesao`
+      (D11, CA27), omitindo `descricaoLesao` quando não há lesão ativa; sem endpoint novo, sem
+      observação do treinador. verify: teste do `AtletaProgressServiceImpl.getHome` + contrato do
+      `@WebMvcTest` de `/me/home`.
 
 ## 3. Fila de atenção
 
@@ -84,7 +88,9 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
 - [ ] 4.2 Atleta, check-in (design "Atleta · check-in com sinal", "Atleta · lesão nova"): bloco de
       lesão com descrição, aviso de que o plano não muda até o treinador decidir (o ajuste de carga
       é dele), os dois sinais e o botão vermelho "Senti dor ou lesão nova"; sem lesão, só o botão
-      e o controle 0–10 de hoje. Sem escala nova nesta fatia (D10 é da B).
+      e o controle 0–10 de hoje. O bloco lê `temLesao`/`descricaoLesao` do payload da Home (D11);
+      a tela de descrição é rota nova do `AthleteLayout` (`/athlete/lesao/nova`), com a aba
+      Perfil/Home ativa. Sem escala nova nesta fatia (D10 é da B).
       verify: teste Vitest + `npm run lint && npm run build && npm run test:run`.
 - [ ] 4.2c Check-in inline da Home não apaga dor (item 13, CA23): campo que o atleta não editou vai
       com o valor já salvo em `checkinHoje`, não remapeado para 3 níveis

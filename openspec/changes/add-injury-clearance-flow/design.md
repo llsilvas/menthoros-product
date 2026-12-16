@@ -163,9 +163,19 @@ Sem isso, o atleta se libera sozinho salvando outro rascunho
 As duas leituras (`GET /me/lesao` e `GET /{id}/lesao/liberacao`), a tabela de 4 semanas, a tela
 "Liberação de lesão" com a confirmação em dois passos, a tela de espera em 3 passos e a escala de
 dor em 4 níveis com carinhas saíram para `refine-injury-clearance-ux` (fatia B). A A não abre
-nenhum endpoint de leitura: só as cinco escritas dos itens 1, 2, 5, 6 e 7 do proposal. O desenho da
+nenhum endpoint de leitura novo: só as cinco escritas dos itens 1, 2, 5, 6 e 7 do proposal, mais
+dois campos no payload que a Home já lê (D11). O desenho da
 evidência continua em D2 (função pura sobre os check-ins e realizados de 28 dias), que alimenta o
 item `LIBERACAO_SOLICITADA` da fila.
+
+### D11 — Estado mínimo da lesão no payload da Home
+
+O bloco do check-in da A precisa saber que há lesão ativa (inclusive depois de recarregar) e a A não
+tem `GET /me/lesao` (fatia B). `AtletaHomeDto` (`GET /api/v1/atletas/me/home`,
+`AtletaProgressServiceImpl.getHome`) ganha `temLesao` (booleano) e `descricaoLesao` (omitida quando
+não há lesão ativa), lidos do `Atleta` do token. Sem endpoint novo, sem observação do treinador, sem
+histórico nem evento. `descricaoLesao` é a mesma que hoje vai ao prompt da LLM; o reporte do item 1
+grava nela o texto do atleta.
 
 ## Riscos e mitigações
 

@@ -268,9 +268,25 @@ SHALL decidir pela `code`, nunca pela `message`.
 - **WHEN** o atleta com pedido `PENDING` chama `POST /me/lesao/sinal-liberacao`
 - **THEN** o corpo do `409` traz `code = PEDIDO_JA_PENDENTE`
 
+### Requirement: Home do atleta carrega o estado mínimo da lesão
+
+`GET /api/v1/atletas/me/home` (`AtletaHomeDto`) SHALL trazer `temLesao` (booleano) e `descricaoLesao`
+(omitida quando não há lesão ativa), lidos do atleta do token. É a fonte do bloco do check-in nesta
+fatia: a fatia A MUST NOT criar endpoint de leitura novo (`GET /me/lesao` é da fatia
+B). O payload MUST NOT trazer observação do treinador, histórico nem evento da trilha.
+
+#### Scenario: Home com lesão ativa
+- **WHEN** o atleta com lesão ativa `fascite plantar no pé direito` chama `GET /api/v1/atletas/me/home`
+- **THEN** a resposta traz `temLesao = true` e `descricaoLesao = "fascite plantar no pé direito"`
+
+#### Scenario: Home sem lesão ativa
+- **WHEN** o atleta sem lesão ativa chama `GET /api/v1/atletas/me/home`
+- **THEN** a resposta traz `temLesao = false` e omite `descricaoLesao`
+
 ### Requirement: Check-in do atleta mostra o estado da lesão
 
-No check-in de prontidão, com lesão ativa, o atleta SHALL ver o bloco "Lesão em acompanhamento"
+No check-in de prontidão, com lesão ativa (lida de `temLesao` e `descricaoLesao` no payload da Home),
+o atleta SHALL ver o bloco "Lesão em acompanhamento"
 (descrição e o aviso de que o plano não muda até o treinador decidir, e que o ajuste de carga é dele),
 os dois sinais (`SEM_DOR`, `LIBERADO_MEDICO`) e o botão vermelho "Senti dor ou lesão nova". O "modo
 seguro" é **aviso apenas**: nenhum campo ou estado novo no plano. Sem lesão, o atleta SHALL ver só o
@@ -337,3 +353,4 @@ Decisões de 16/12 que fecharam as questões abertas do delta de staging e da re
 | CA16 | Liberação pelo AtletaDialog grava trilha |
 | CA17 | Coberto em `coach-injury-attention`: Pedido de 120 dias continua na fila |
 | CA23 | Editar o sono mantém a dor salva |
+| CA27 | Home traz o estado mínimo da lesão (`/me/home`) |
