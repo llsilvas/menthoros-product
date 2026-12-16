@@ -84,19 +84,26 @@ seguir; se houver batch, entrar no batch).
 
 A regra de `add-injury-clearance-coach` sai de `updateAtleta` (hoje o `private aplicarRegraDaLesao(Atleta,
 boolean tinhaLesao, String descricaoAnterior)`, com o `clock` injetado) para uma regra sem Spring que
-recebe a data de hoje e a descrição anterior, lida antes do `updateEntity`
-(`InjuryClearanceRule.apply(Atleta, String descricaoAnterior, LocalDate hoje)`), chamada pelos dois caminhos:
+recebe a data de hoje
+(`InjuryClearanceRule.apply(Atleta, LocalDate hoje)`), chamada pelos dois caminhos:
 `updateAtleta` na transição e `InjuryClearanceService.confirm`. O `confirm` também grava `CLEARED` e
 resolve o pendente na mesma transação. Os dois caminhos gravam a mesma auditoria: desmarcar pelo
 `AtletaDialog` também grava `CLEARED` com o `user_id` do coach, com ou sem pedido, e resolve o
 pendente como `CONFIRMED` se houver. Sem isso, a liberação pelo cadastro ficaria sem trilha e o
 episódio não fecharia (D2).
 
+**`historicoLesoes` sem texto livre (16/12):** a regra para de copiar `descricaoLesao` (hoje
+`AtletaServiceImpl.aplicarRegraDaLesao`, linha 165, grava `data — descrição`). A linha passa a ser
+`<data> — <tipo>`, onde `tipo` é `liberada` na transição `true → false` e `descrição sem lesão ativa`
+no caminho da descrição sem lesão ativa. O texto do atleta fica só em `tb_injury_event`, que é
+anonimizado no `deleteAtleta`; o histórico continua indo ao prompt, mas sem o texto clínico livre.
+
 ### D4 — Reporte do atleta é seguro sem o coach
 
 `POST /me/lesao` grava `temLesao = true` direto. Só reduz carga (fase `RECOVERY`), então não
 precisa de aprovação. A semana atual não é reaberta (decisão de produto, 28/11); o coach vê o item
-`CRITICA` e decide.
+`CRITICA` e decide. O "modo seguro" do design é **aviso**, não um estado novo: o plano não muda
+sozinho e o ajuste de carga é decisão do treinador.
 
 ### D5 — Cache e consistência
 
@@ -113,23 +120,35 @@ estado antigo.
   novo acrescenta `code` ao corpo, e o front (`AtletaDialog`, check-in) decide pela `code`, nunca pela
   `message`. O `DomainConflictException` existente não muda.
   - `LESAO_JA_ATIVA` não existe: nenhum fluxo o produz (reportar com lesão ativa é permitido).
-  - `SEM_LESAO_ATIVA` vale para o sinal de melhora, `POST /{id}/lesao/liberacao` e
-    `GET /{id}/lesao/liberacao` quando o atleta não tem lesão ativa.
+  - `SEM_LESAO_ATIVA` vale para o sinal de melhora e `POST /{id}/lesao/liberacao` quando o atleta
+    não tem lesão ativa.
   - `PEDIDO_JA_PENDENTE` é o `code` do sinal de melhora com pedido `PENDING` aberto.
   - `POST /{id}/lesao/ciencia` é idempotente: sem `LESAO_REPORTADA` em aberto responde `204`, sem
-    gravar evento.
-- `404` para atleta de outro tenant (lookup por `findByIdAndTenantId`).
+    gravar evento; uma única ciência por atleta cobre todos os `REPORTED` pendentes do episódio.
+    Sem rate limit nesta fatia (a ciência agrupada limita o custo).
+- `404` para atleta de outro tenant (lookup por `findByIdAndTenantId`). Por isso os endpoints
+  `/{id}` da A **não** levam `@RequireTenant`: nos vizinhos (`AtletaController`, `PUT`/`GET`/`DELETE
+  /{id}`) a anotação não é usada, e o aspecto `TenantValidationAspect` lança
+  `AccessDeniedException`, que o `GlobalExceptionHandler.handleAccessDenied` mapeia para `403` antes
+  do lookup, contradizendo o `404` exigido (CA11). Os `/me` resolvem o atleta pelo token, como
+  sempre.
 
-### D7 — Liberar exige ter visto o reporte
+### D7 — Liberar exige ter visto o reporte, com trava de linha
 
 `Atleta` não tem `@Version`, e o reporte pode chegar com o `AtletaDialog` aberto. Em vez de rastrear
 o que o diálogo viu, a regra usa o estado que a fila já deriva (D2): com `LESAO_REPORTADA` em aberto
 (um `REPORTED` do atleta sem `ACKNOWLEDGED`, `CLEARED` ou `CLEARANCE_DECLINED` posterior no episódio),
 a transição `true → false` do `updateAtleta` e o `confirm` respondem `409 LESAO_REPORTADA_NAO_VISTA`.
-O coach dá ciência e libera. Sem campo novo em `AtletaInputDto`/`AtletaOutputDto` e sem trava de
-linha: a checagem roda na transação da escrita (`shortcut:` um reporte gravado no mesmo instante da
-liberação pode escapar; pôr trava de linha se aparecer no piloto). O índice parcial do pendente (D1)
-segura pedidos duplicados.
+O coach dá ciência e libera. Sem campo novo em `AtletaInputDto`/`AtletaOutputDto`.
+
+**Trava de linha (16/12, ADR-0016):** a checagem e a escrita rodam com `SELECT ... FOR UPDATE` na
+linha do `Atleta` (`findByIdAndTenantIdForUpdate` no repositório), tanto no reporte (`POST /me/lesao`)
+quanto nos dois caminhos de liberação (`confirm` e a transição do `updateAtleta`). O reporte que
+chega no mesmo instante da liberação serializa com ela: se o reporte entra primeiro, a liberação vê o
+`LESAO_REPORTADA` e dá `409`; se a liberação entra primeiro, o reporte cria um episódio novo. **Não**
+usar `@Version` em `tb_atleta` (o otimista quebraria edições do cadastro sem motivo). Teste de
+concorrência obrigatório (duas transações, a segunda espera a trava). O índice parcial do pendente
+(D1) segura pedidos duplicados.
 
 ### D8 — Onboarding concluído não escreve lesão
 
@@ -139,45 +158,20 @@ aceitando os campos (o rascunho é staging), mas eles não têm efeito depois da
 Sem isso, o atleta se libera sozinho salvando outro rascunho
 (`services/onboarding/impl/OnboardingServiceImpl.java:225-228, 295-298`).
 
-### D9 — Leituras para as telas (15/12)
+### D9 e D10 — movidas para a fatia B (16/12)
 
-As três telas que voltaram ao escopo pedem duas leituras, no mesmo `InjuryClearanceController`
-(sete endpoints no total). Nenhuma grava nem usa cache.
-
-- **`GET /{id}/lesao/liberacao` (coach):** pedido pendente (ou nulo), `descricaoLesao`, "desde
-  quando" (data do primeiro `REPORTED` do episódio; nulo se a lesão veio do cadastro ou do
-  onboarding), os três números da evidência e `semanas`. Sem lesão ativa → `409 SEM_LESAO_ATIVA`.
-  Os números saem da mesma função pura da evidência da fila (D2), para a tela e o card nunca
-  discordarem.
-- **Histórico por semana:** função pura sobre os mesmos check-ins já buscados para a evidência.
-  São 4 semanas de segunda a domingo, a última sendo a atual. A primeira começa na segunda da
-  semana atual menos 21 dias, que nunca é anterior a hoje − 27, então a busca de 28 dias de D2
-  cobre as 4 sem query nova. Cada linha: início, número de check-ins, número com
-  `doresMusculares ≥ 1` e maior dor pela faixa de D2 (nulo sem check-in). A tabela conta só
-  check-ins, como no canvas; o `Sensacao.DOR` dos realizados entra só nos três números.
-- **`GET /me/lesao` (atleta):** `temLesao`, `descricaoLesao` e o `CLEARANCE_REQUESTED` mais recente
-  do atleta, sem o corte de episódio de D2 (o atleta precisa ver a decisão depois do `CLEARED`). A
-  observação vem do primeiro `CLEARED` / `CLEARANCE_DECLINED` do coach posterior ao pedido;
-  `CANCELLED` não tem observação. Resolve o atleta pelo `AuthenticatedAtletaResolver`, como as
-  escritas.
-
-### D10 — Escala de 4 níveis é só no front (15/12)
-
-Com lesão ativa, o check-in troca o controle 0–10 pelos botões Sem dor / Leve / Moderada / Forte,
-que gravam 0 / 2 / 5 / 8 em `doresMusculares`. A leitura usa as faixas de D2 (0; 1–3; 4–6; 7–10),
-então check-ins antigos com qualquer valor continuam válidos, e um check-in reaberto com 3 aparece
-como "Leve". O backend não muda: não há campo, enum nem validação nova, e ele segue aceitando 0–10.
-
-Cada botão leva um rosto em contorno e uma cor do design system, do verde ao vermelho: Sem dor
-`#10B981`, Leve `#E8C547`, Moderada `#F59E0B`, Forte `#EF4444`. São as mesmas cores dos selos de
-"maior dor" da tela de liberação. O rosto é um ícone de traço (SVG inline, sem preenchimento, não
-o emoji do sistema), com a expressão indo do sorriso à careta. A cor vai no traço do rosto e na
-borda do botão (e no fundo do selecionado); o rótulo em texto continua, o ícone é decorativo
-(`aria-hidden`) e o estado é dado por `aria-pressed`.
+As duas leituras (`GET /me/lesao` e `GET /{id}/lesao/liberacao`), a tabela de 4 semanas, a tela
+"Liberação de lesão" com a confirmação em dois passos, a tela de espera em 3 passos e a escala de
+dor em 4 níveis com carinhas saíram para `refine-injury-clearance-ux` (fatia B). A A não abre
+nenhum endpoint de leitura: só as cinco escritas dos itens 1, 2, 5, 6 e 7 do proposal. O desenho da
+evidência continua em D2 (função pura sobre os check-ins e realizados de 28 dias), que alimenta o
+item `LIBERACAO_SOLICITADA` da fila.
 
 ## Riscos e mitigações
 
-- **Dois escritores do mesmo estado:** D7 (liberar exige ciência do reporte).
+- **Dois escritores do mesmo estado:** D7 (liberar exige ciência do reporte) + trava de linha
+  (`SELECT ... FOR UPDATE`, ADR-0016) nos caminhos de reporte e liberação, com teste de
+  concorrência.
 - **Autoliberação pelo onboarding:** D8.
 - **Pedido órfão**: lesão desmarcada por outro caminho deixa `PENDING` → D3 resolve no mesmo commit.
 - **Texto clínico do atleta no prompt e retenção**: o reporte vira `descricaoLesao`, que já vai ao
@@ -186,9 +180,12 @@ borda do botão (e no fundo do selecionado); o rótulo em texto continua, o íco
   null`, no padrão do ledger (`responseJson = null`). A cobertura do consentimento foi decidida em
   03/12: a Política passa a informar o uso
   (`update-privacy-policy-injury-report`, gate de deploy na task 0.2).
-- **Leitura de dado de saúde pelo coach** (`GET /{id}/lesao/liberacao`): `findByIdAndTenantId`
-  e `404` para outro tenant, como as escritas (CA11).
+- **`historicoLesoes` como vazamento de texto clínico:** D3 guarda só data e tipo; o texto fica em
+  `tb_injury_event`, que é anonimizado no `deleteAtleta`.
+- **Cross-tenant nos `/{id}`:** sem `@RequireTenant`; `findByIdAndTenantId` e `404` (CA11).
 - **Fila inflada**: `LESAO_REPORTADA` some com ciência; `LIBERACAO_SOLICITADA` some com decisão.
+- **Check-in inline apagando dor:** o inline da Home não reenvia `doresMusculares` que o atleta
+  não editou (item 13 do proposal, CA23).
 
 ## Rollback
 

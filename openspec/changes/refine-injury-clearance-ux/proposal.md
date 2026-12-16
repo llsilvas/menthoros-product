@@ -1,0 +1,112 @@
+**Tamanho:** M · **Trilha:** Full
+
+> **Origem:** `add-injury-clearance-flow` (fatia B, separada em 16/12 na revisão Full + grilling com
+> o fundador). Entra na fila **só depois** que o piloto da fatia A mostrar uso. Card já criado no
+> Kanban (brain, commit `ac5df7e`, ainda sem push). Falta design, product review, pre-mortem e DoR:
+> os dois últimos rodam depois da A, não agora.
+
+# refine-injury-clearance-ux — telas e leituras do atleta depois do piloto
+
+**Design:** o canvas "Liberação de lesão — sinal do atleta, aprovação do coach" (versão
+`1797378618-ad97`) já cobre a tela de liberação, a escala de 4 níveis e a tela de espera; esta
+fatia segue o canvas, com as divergências registradas na fatia A.
+
+## Why
+
+A fatia A colocou o fluxo de pé no lado seguro: o atleta reporta a lesão e sinaliza melhora, o
+treinador decide, a fila de atenção e a trilha de eventos existem. O que ficou de fora é o que o
+atleta lê e o que o treinador usa para decidir com calma. Sem isso:
+
+- o atleta não vê o que respondeu nem a decisão do treinador (a observação fica só em
+  `tb_injury_event`);
+- a dor do dia continua no controle 0–10, e o check-in inline colapsa a dor em 3 níveis;
+- o treinador decide no card do Inbox, sem o histórico de dor por semana nem a confirmação em
+  dois passos;
+- o perfil do atleta não mostra a lesão em formato de leitura.
+
+Estrela-guia: o atleta entende em uma tela o que avisou e o que foi decidido; o treinador decide
+olhando o histórico de dor das últimas 4 semanas, sem sair do Inbox.
+
+## What Changes
+
+1. **Escala de dor em 4 níveis com carinhas (D10) e preservação da dor no check-in.** Com lesão
+   ativa, o check-in troca o controle 0–10 por quatro botões (Sem dor, Leve, Moderada, Forte) que
+   gravam 0 / 2 / 5 / 8 em `doresMusculares`; sem campo, enum nem validação nova no backend. Cada
+   botão leva rosto em contorno (SVG inline, `aria-hidden`) e cor do verde ao vermelho (Sem dor
+   `#10B981`, Leve `#E8C547`, Moderada `#F59E0B`, Forte `#EF4444`), com rótulo em texto e estado
+   em `aria-pressed`. A regra do inline da Home (não reenviar campo não editado) é estendida para
+   os quatro níveis: o campo que o atleta não tocou vai com o valor já salvo.
+2. **Tela de espera em 3 passos** (design "Atleta · aguardando o coach"): o que o atleta avisou
+   (tipo e data do sinal), a revisão do histórico de dor como "aguardando" e a liberação da volta
+   aos treinos; abaixo, "Nada muda no seu plano até o treinador confirmar" e o botão vermelho
+   "A dor voltou". O estado vem do item 4.
+3. **Resultado da decisão no check-in**: "o treinador manteve a recuperação" / "o treinador
+   liberou" e a observação do treinador no bloco do check-in, texto neutro e sem conselho
+   clínico. Fechar nesta spec por quanto tempo o resultado fica visível (pergunta aberta da A).
+4. **`GET /api/v1/atletas/me/lesao`** (`ATLETA`): `temLesao`, `descricaoLesao` e o último
+   `CLEARANCE_REQUESTED` (tipo, `status`, data do pedido, data e observação da decisão). A
+   observação vem do primeiro `CLEARED` ou `CLEARANCE_DECLINED` posterior ao pedido; `CANCELLED`
+   não tem observação. É o que as telas dos itens 2 e 3 leem.
+5. **Canal da observação de decisão sem pedido.** A fatia A grava a observação do `CLEARED` mesmo
+   quando o treinador liberou sem pedido do atleta, mas o atleta não tem onde lê-la. Esta fatia
+   define o canal (campo/rota no `GET /me/lesao` e o bloco no check-in), incluindo o caso de
+   decisão sem pedido.
+6. **Tela "Liberação de lesão" (treinador)** e **`GET /api/v1/atletas/{id}/lesao/liberacao`**
+   (`TECNICO`/`ADMIN`, sem `@RequireTenant`): pedido pendente (ou nulo), `descricaoLesao`, "desde
+   quando" (data do primeiro `REPORTED` do episódio), os três números da evidência e `semanas`:
+   as 4 semanas de segunda a domingo que terminam na semana atual, cada uma com início, número de
+   check-ins, número de check-ins com dor e maior dor (`SEM_DOR`/`LEVE`/`MODERADA`/`FORTE`; nulo
+   sem check-in). A tela traz "Sinal do atleta", "Histórico de dor · últimas 4 semanas" e "Sua
+   decisão" (efeito de liberar em texto fixo, "Ajustar temporada", observação, "Manter restrição",
+   "Liberar…" com confirmação em dois passos). Sem volume/longão editáveis e sem reancorar. Sem
+   lesão ativa → `409 SEM_LESAO_ATIVA`.
+7. **Como mostrar a informação de lesão no perfil do atleta** (UX/UI a explorar): o perfil hoje
+   só mostra a descrição no cadastro; esta fatia desenha o bloco de leitura (lesão ativa, desde
+   quando, pedido pendente ou última decisão).
+
+Fora de escopo: reabrir a semana atual; reancorar a temporada; ler o texto do atleta com LLM;
+notificação push.
+
+## Capabilities
+
+### Modified Capabilities
+
+- `athlete-injury-clearance`: leituras do atleta e telas de espera e resultado; escala de 4
+  níveis; dois passos da confirmação.
+- `coach-injury-attention`: tela "Liberação de lesão" e a leitura `GET /{id}/lesao/liberacao`.
+
+(A conferir na spec delta desta fatia; nenhuma capability nova está prevista.)
+
+## Critérios de aceite
+
+- **CA18** — **Dado** o cenário do CA6 mais 3 check-ins na semana de 02/11, todos com dor (maior
+  `doresMusculares` 5), e 3 na de 09/11, 2 com dor (maior 3), **quando** o treinador chama
+  `GET /{id}/lesao/liberacao` em 28/11, **então** `semanas` traz 4 linhas (02/11, 09/11, 16/11,
+  23/11) com `checkins` 3, 3, 4, 6, `comDor` 3, 2, 1, 0 e `maiorDor` `MODERADA`, `LEVE`, `LEVE`,
+  `SEM_DOR`, e os três números são os mesmos da evidência da fila.
+- **CA19** — **Dado** atleta com lesão ativa, **quando** ele marca "Moderada" no check-in,
+  **então** o check-in é salvo com `doresMusculares = 5` (Sem dor 0, Leve 2, Forte 8) e nenhum
+  campo novo é enviado. **Dado** atleta sem lesão, o check-in mostra o controle 0–10 de hoje.
+- **CA20** — **Dado** pedido `PENDING` de tipo `LIBERADO_MEDICO`, **quando** o atleta chama
+  `GET /me/lesao`, **então** recebe `temLesao = true` e o pedido com tipo, `PENDING` e data, e o
+  front mostra a tela de espera com "liberado pelo médico" no passo 1 e "aguardando" no passo 2.
+  Depois do CA9, a mesma chamada devolve `DECLINED` e "mais uma semana".
+- **CA21** — **Dado** atleta sem lesão ativa, **quando** o treinador chama
+  `GET /{id}/lesao/liberacao`, **então** `409 SEM_LESAO_ATIVA`.
+- **CA22** — **Dado** a tela "Liberação de lesão" aberta, **quando** o treinador clica "Liberar…",
+  **então** nenhuma chamada é feita e aparece o passo de confirmação; "Voltar" desfaz, e só
+  "Confirmar liberação" chama `POST /{id}/lesao/liberacao`.
+- **CA24** — **Dado** atleta com lesão ativa, sem pedido, **quando** o treinador libera com a
+  observação "retorno gradual", **então** o atleta lê a decisão e a observação pelo canal desta
+  fatia.
+- **CA25** — **Dado** atleta com lesão ativa e pedido pendente, **quando** ele abre o perfil,
+  **então** vê o bloco de lesão com estado, desde quando e o pedido (a definir no design).
+
+## Open Questions & Assumptions
+
+- **Iniciativa:** a confirmar com o fundador (ID não informado; não adivinhar).
+- **Fila:** só entra depois que o piloto da A mostrar uso.
+- **Por quanto tempo** o resultado da decisão fica visível no check-in (aberta desde a A).
+- **Perfil do atleta:** exploração de UX/UI, sem desenho fechado.
+- **Rebaes:** `add-pain-attention-signal`, `add-attention-reason-sem-sincronizacao`,
+  `add-aviso-mensalidade`, `add-retention-radar-lite` (mesmos pontos da A).

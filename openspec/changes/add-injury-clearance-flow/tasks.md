@@ -1,7 +1,9 @@
 # Tasks — add-injury-clearance-flow
 
-Pré-requisito: `add-injury-clearance-coach` e `add-pain-attention-signal` mergeadas em `develop`
-(reusar a query de realizados com `sensacoes` desta última).
+Fatia A (M). As telas e leituras do atleta são a fatia B, `refine-injury-clearance-ux`.
+`add-injury-clearance-coach` está arquivada (03/12) e a regra de liberação está em `develop`.
+`add-pain-attention-signal` tem código em `develop` e só validação operacional pendente: é rebase,
+não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainWindow`) já existe.
 
 ## 0. Bloqueante
 
@@ -23,37 +25,42 @@ Pré-requisito: `add-injury-clearance-coach` e `add-pain-attention-signal` merge
       `develop`; revalidar no PR). verify: `./mvnw clean verify`
       sobe o Flyway nos `*IT`.
 - [ ] 1.2 Entidade `InjuryEvent` + enums (`InjuryEventKind`, `InjuryAuthorRole`,
-      `ClearanceSignal`, `ClearanceRequestStatus`) + repositório com queries tenant-scoped.
-      verify: `@DataJpaTest` do índice `uk_injury_event_pending`.
-- [ ] 1.3 Extrair `InjuryClearanceRule.apply` de `updateAtleta` (D3) sem mudar comportamento: a
-      descrição anterior continua lida antes do `updateEntity`, e a data vem do `clock`.
-      verify: testes da `add-injury-clearance-coach` verdes.
+      `ClearanceSignal`, `ClearanceRequestStatus`) + repositório com queries tenant-scoped, mais
+      `findByIdAndTenantIdForUpdate` em `AtletaRepository` (D7, `SELECT ... FOR UPDATE`).
+      verify: `@DataJpaTest` do índice `uk_injury_event_pending` e da trava de linha.
+- [ ] 1.3 Extrair `InjuryClearanceRule.apply(Atleta, LocalDate hoje)` de `updateAtleta` (D3) sem
+      mudar comportamento, e **parar de copiar o texto livre** para `historicoLesoes`: a linha
+      passa a ser só `<data> — <tipo>` (D3, 16/12). verify: testes da `add-injury-clearance-coach`
+      verdes + teste de que o histórico não contém a descrição.
 
 ## 2. Serviço e endpoints
 
 - [ ] 2.1 `InjuryClearanceService`: `report`, `requestClearance`, `confirm`, `decline`,
-      `acknowledge`, com JavaDoc de idempotência/efeitos/tenant e evict de cache (D5). Testes CA1, CA4–CA10.
+      `acknowledge`, com JavaDoc de idempotência/efeitos/tenant e evict de cache (D5). Uma única
+      ciência cobre todos os `REPORTED` pendentes do episódio. Testes CA1, CA4–CA10.
       verify: `./mvnw test -Dtest=InjuryClearanceServiceImplTest`.
 - [ ] 2.2 `updateAtleta` grava `CLEARED` e resolve o pendente na transição (D3, CA16); transição e
-      `confirm` com `LESAO_REPORTADA` em aberto → `409 LESAO_REPORTADA_NAO_VISTA` (D7, CA15).
+      `confirm` com `LESAO_REPORTADA` em aberto → `409 LESAO_REPORTADA_NAO_VISTA` (D7, CA15);
+      leitura com `SELECT ... FOR UPDATE` nos dois caminhos (D7, ADR-0016).
       verify: teste unitário (bloqueia sem ciência; libera depois da ciência).
 - [ ] 2.2b `concluirOnboarding` com perfil `COMPLETO` não copia os campos de lesão (D8, CA14).
       verify: teste unitário de autoliberação recusada.
 - [ ] 2.2c `deleteAtleta` anonimiza os textos de `tb_injury_event` com `text = null` (padrão do
       ledger). verify: teste unitário.
 - [ ] 2.3 Endpoints `/me/lesao`, `/me/lesao/sinal-liberacao` (`ATLETA`) e `/{id}/lesao/liberacao`,
-      `/{id}/lesao/sinal-liberacao/recusa`, `/{id}/lesao/ciencia` (`TECNICO`/`ADMIN`,
-      `@RequireTenant`), DTOs record, `@Operation`/`@ApiResponses`, `409` com `code` (D6: exceção e
-      handler novos, `code` no corpo: `SEM_LESAO_ATIVA`, `PEDIDO_JA_PENDENTE`,
-      `SEM_PEDIDO_PENDENTE`, `LESAO_REPORTADA_NAO_VISTA`; sem `LESAO_JA_ATIVA`; ciência idempotente
-      `204` sem reporte aberto). Os cinco num controller novo `InjuryClearanceController` em
-      `/api/v1/atletas`, com `@PreAuthorize` por método; o `/me` resolve o atleta pelo
-      `AuthenticatedAtletaResolver` (sem tocar `AtletaController` nem `AtletaProgressController`).
+      `/{id}/lesao/sinal-liberacao/recusa`, `/{id}/lesao/ciencia` (`TECNICO`/`ADMIN`, **sem
+      `@RequireTenant`**: o `404` vem de `findByIdAndTenantId`, D6), DTOs record,
+      `@Operation`/`@ApiResponses`, `409` com `code` (D6: exceção e handler novos, `code` no corpo:
+      `SEM_LESAO_ATIVA`, `PEDIDO_JA_PENDENTE`, `SEM_PEDIDO_PENDENTE`, `LESAO_REPORTADA_NAO_VISTA`;
+      sem `LESAO_JA_ATIVA`; ciência idempotente `204` sem reporte aberto). Os cinco num controller
+      novo `InjuryClearanceController` em `/api/v1/atletas`, com `@PreAuthorize` por método; o `/me`
+      resolve o atleta pelo `AuthenticatedAtletaResolver` (sem tocar `AtletaController` nem
+      `AtletaProgressController`).
       verify: `@WebMvcTest` + `*IT` com `jwt()` para CA11 e CA12.
-- [ ] 2.4 Leituras (D9): `GET /{id}/lesao/liberacao` (`TECNICO`/`ADMIN`, `@RequireTenant`; CA18,
-      CA21) e `GET /me/lesao` (`ATLETA`; CA20), no `InjuryClearanceController`. Antes do `/me`,
-      conferir se o front do atleta já recebe `temLesao` por outro endpoint. verify:
-      `@WebMvcTest` + `*IT` com `jwt()` (CA11 e CA12 valem para as duas).
+- [ ] 2.5 Teste de concorrência reporte x liberação (D7, ADR-0016): duas transações, a segunda
+      espera a trava. Reporte que entra antes → liberação `409 LESAO_REPORTADA_NAO_VISTA`;
+      liberação que entra antes → reporte cria episódio novo. Sem `@Version` em `tb_atleta`.
+      verify: `@SpringBootTest` com duas threads/transações.
 
 ## 3. Fila de atenção
 
@@ -66,39 +73,36 @@ Pré-requisito: `add-injury-clearance-coach` e `add-pain-attention-signal` merge
 - [ ] 3.3 CA13: teste de que a observação do coach não aparece no prompt. verify: teste do
       `AlertasPromptFormatter`/builder.
 - [ ] 3.4 Evidência de dor (design.md, D2): função pura sobre check-ins e realizados dos últimos 28
-      dias, entregue como evidência do item `LIBERACAO_SOLICITADA` e reusada pela leitura da
-      task 2.4. Realizados por `findWithSensacoesForPainWindow` com início em hoje − 27, só os com
-      sensações informadas; fora do flag do `DOR_RECORRENTE`. CA6. verify: testes da função +
-      `./mvnw clean verify`.
-- [ ] 3.5 Histórico de dor por semana (D9): função pura sobre os check-ins já buscados na 3.4; 4
-      semanas de segunda a domingo, com check-ins, check-ins com dor e maior dor. CA18. verify:
-      testes da função (semana sem check-in, virada de semana na segunda).
+      dias, entregue como evidência do item `LIBERACAO_SOLICITADA`. Realizados por
+      `findWithSensacoesForPainWindow` com início em hoje − 27, só os com sensações informadas;
+      fora do flag do `DOR_RECORRENTE`. CA6. verify: testes da função + `./mvnw clean verify`.
 
 ## 4. Frontend
 
 - [ ] 4.1 `src/api` (à mão) + tipos: endpoints novos, motivos novos em `types/Coach.ts`.
       verify: `npm run build`.
-- [ ] 4.2 Atleta, check-in (design "Atleta · check-in com sinal", "Atleta · lesão nova", "Atleta · treinador manteve a
-      recuperação", "Atleta · treinador liberou"): bloco de lesão com os dois
-      sinais e o botão vermelho; com lesão ativa, dor do dia em 4 níveis gravando 0 / 2 / 5 / 8
-      em `doresMusculares`, com rosto em contorno e cor do verde ao vermelho e rótulo em texto (D10, CA19); resultado da decisão e observação do coach no bloco.
+- [ ] 4.2 Atleta, check-in (design "Atleta · check-in com sinal", "Atleta · lesão nova"): bloco de
+      lesão com descrição, aviso de que o plano não muda até o treinador decidir (o ajuste de carga
+      é dele), os dois sinais e o botão vermelho "Senti dor ou lesão nova"; sem lesão, só o botão
+      e o controle 0–10 de hoje. Sem escala nova nesta fatia (D10 é da B).
       verify: teste Vitest + `npm run lint && npm run build && npm run test:run`.
-- [ ] 4.2b Atleta, tela de espera em 3 passos (design "Atleta · aguardando o coach"), lendo
-      `GET /me/lesao`: tipo do sinal no passo 1, plano em modo seguro, "A dor voltou" (CA20, CA5).
-      verify: teste Vitest + gate do front.
+- [ ] 4.2c Check-in inline da Home não apaga dor (item 13, CA23): campo que o atleta não editou vai
+      com o valor já salvo em `checkinHoje`, não remapeado para 3 níveis
+      (`useInlineCheckin.ts`, `inlineCheckinMapping.ts`). verify: teste Vitest (editar o sono com
+      `doresMusculares = 5` salvo mantém 5) + gate do front.
 - [ ] 4.3 Coach, Inbox: `REASON_LABEL`/`MOTIVO_TEXTO`, "Ciente" no item `LESAO_REPORTADA`
-      (design "Coach · dor reportada com Ciente"), "Revisar liberação" levando à tela nova; ajuda no `AtletaDialog`, que mostra a mensagem do
-      `409 LESAO_REPORTADA_NAO_VISTA`. verify: testes + gate do front.
-- [ ] 4.3b Coach, tela "Liberação de lesão" (design "Coach · decisão de liberação"; rota nova),
-      lendo `GET /{id}/lesao/liberacao`: sinal do atleta, histórico de dor com a tabela de 4
-      semanas, painel "Sua decisão" só leitura (efeito em texto fixo, link "Ajustar temporada",
-      observação, "Manter restrição", "Liberar…" com confirmação em dois passos, CA22). O que ainda
-      diverge do canvas está em "Divergências do design" do proposal.
-      verify: testes + gate do front.
-- [ ] 4.4 E2E: atleta pede liberação → tela de espera → coach abre a tela e confirma em dois
-      passos → check-in do atleta sem lesão.
+      (design "Coach · dor reportada com Ciente"), decisão no card do `LIBERACAO_SOLICITADA`
+      ("Manter restrição" / "Liberar" com observação opcional), ajuda no `AtletaDialog`, que mostra
+      a mensagem do `409 LESAO_REPORTADA_NAO_VISTA`. verify: testes + gate do front.
+- [ ] 4.4 E2E: atleta pede liberação → item `LIBERACAO_SOLICITADA` na fila → coach decide no card
+      → lesão liberada e o item sai da fila.
       verify: `E2E (Playwright)` verde.
 
 ## 5. Validação
 
-- [ ] 5.1 Homelab (leitura): eventos e fase do plano depois de um ciclo reporte → pedido → liberação.
+- [ ] 5.1 Homelab (leitura): eventos e fase do plano depois de um ciclo reporte → pedido →
+      liberação. Esperado: `tb_injury_event` com `REPORTED` (autor `ATHLETE`), `CLEARANCE_REQUESTED`
+      resolvido como `CONFIRMED` e `CLEARED` (autor `COACH`); `tb_atleta.tem_lesao = false` e
+      `data_ultima_lesao` no dia da liberação; `historico_lesoes` com uma linha só `<data> —
+      liberada`; a fila sem `LESAO_REPORTADA` nem `LIBERACAO_SOLICITADA`; a fase do plano em
+      `RETURN_TO_TRAINING`.
