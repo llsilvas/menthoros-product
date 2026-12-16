@@ -1,0 +1,112 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-28T12:00:00Z"
+  },
+  "title": "Liberação de lesão — sinal do atleta, aprovação do coach",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Atleta · check-in com sinal",
+      "is_interactive": true
+    },
+    "AtletaAguardando.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "Atleta · aguardando o coach"
+    },
+    "CoachFila.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 1360,
+      "h": 760,
+      "title": "Coach · inbox com sinal de lesão",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "CoachLiberacao.dc.html": {
+      "x": 2380,
+      "y": 0,
+      "w": 1360,
+      "h": 1080,
+      "title": "Coach · decisão de liberação",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "AtletaLesaoNova.dc.html": {
+      "x": 0,
+      "y": 1300,
+      "w": 390,
+      "h": 844,
+      "title": "Atleta · lesão nova (sem lesão ativa)"
+    },
+    "AtletaAguardandoMedico.dc.html": {
+      "x": 470,
+      "y": 1300,
+      "w": 390,
+      "h": 844,
+      "title": "Atleta · aguardando (liberado pelo médico)"
+    },
+    "AtletaDecisaoMantida.dc.html": {
+      "x": 940,
+      "y": 1300,
+      "w": 390,
+      "h": 844,
+      "title": "Atleta · treinador manteve a recuperação"
+    },
+    "AtletaDecisaoLiberada.dc.html": {
+      "x": 1410,
+      "y": 1300,
+      "w": 390,
+      "h": 844,
+      "title": "Atleta · treinador liberou"
+    },
+    "CoachDorReportada.dc.html": {
+      "x": 1880,
+      "y": 1300,
+      "w": 1360,
+      "h": 760,
+      "title": "Coach · dor reportada com Ciente",
+      "expand": "fill"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "AtletaAguardando.dc.html",
+    "CoachFila.dc.html",
+    "CoachLiberacao.dc.html",
+    "AtletaLesaoNova.dc.html",
+    "AtletaAguardandoMedico.dc.html",
+    "AtletaDecisaoMantida.dc.html",
+    "AtletaDecisaoLiberada.dc.html",
+    "CoachDorReportada.dc.html"
+  ],
+  "notes": {
+    "titulo": {
+      "x": 0,
+      "y": -300,
+      "text": "Liberação de lesão: atleta sinaliza, coach libera",
+      "kind": "title1",
+      "maxW": 3740
+    }
+  },
+  "designSystems": [
+    {
+      "title": "Menthoros",
+      "namespace": "menthoros",
+      "artifact": "https://claude.ai/artifact/BGqq4n6Y83Mw8ovomXUnk2",
+      "version": "1795272577-0f05",
+      "copiedAt": "2026-11-28T12:00:00Z"
+    }
+  ]
+}
