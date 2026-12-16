@@ -51,7 +51,9 @@ episódio e a do índice são por `created_at`.
 (`PENDING → CONFIRMED | DECLINED | CANCELLED`; `CANCELLED` quando o atleta reporta dor com o pedido
 aberto). O índice parcial garante um pendente por atleta; um segundo pedido com pendente aberto
 responde `409`. `text` guarda a descrição do `REPORTED` e a observação do coach no `CLEARED` /
-`CLEARANCE_DECLINED`; o sinal do atleta não tem texto.
+`CLEARANCE_DECLINED`; o sinal do atleta não tem texto. `author_user_id` é o `sub` do JWT de quem
+chamou (usuário do atleta nos `/me`, `user_id` do treinador nos `/{id}` e no `PUT`), nunca o
+`atleta_id`.
 
 ### D2 — Sinais da fila derivados dos eventos
 
@@ -93,6 +95,14 @@ coexistem com o `REPORTED` sem ciência e o pedido vindo depois: reportar com pe
 o pedido (spec `athlete-injury-clearance`, "Reporte com lesão ativa cancela o pedido pendente"), então
 não há caminho de "reporte que mantém o pedido".
 
+**Decisão independe do motivo principal (16/12, rodada 2):** hoje o item só expõe `primaryReason`, e
+um motivo `ALTA` de peso maior (por exemplo `INATIVIDADE`, peso 20, com ≥ 14 dias sem atividade) viraria
+o principal e esconderia o pedido (peso 15) atrás de um card sem decisão. `CoachAttentionItemOutputDto`
+ganha `motivos` (`List<MotivoAtencao>`, todos os que dispararam, principal primeiro). O Inbox mostra
+"Ciente" quando `motivos` contém `LESAO_REPORTADA` e "Manter restrição"/"Liberar" quando contém
+`LIBERACAO_SOLICITADA`, em qualquer posição do `primaryReason`; `primaryReason` segue só ordenando e
+escolhendo o rótulo principal.
+
 Avaliadores puros (`evaluateReportedInjury`, `evaluateClearanceRequest`) recebem records, como os
 outros. A query busca os eventos do episódio aberto **sem limite de idade** (pre-mortem Codex: uma
 janela de 90 dias faria pendências antigas sumirem da fila sem resolução), com `tenant_id` no
@@ -117,9 +127,13 @@ episódio não fecharia (D2).
 no caminho da descrição sem lesão ativa. O texto do atleta fica só em `tb_injury_event`, que é
 anonimizado no `deleteAtleta`; o histórico continua indo ao prompt, mas sem o texto clínico livre.
 
-**`deleteAtleta` anonimiza o texto clínico de `tb_atleta` (17/12):** além de `tb_injury_event.text
+**`deleteAtleta` anonimiza o texto clínico de `tb_atleta` (16/12, rodada 2):** além de `tb_injury_event.text
 = null`, anula `descricaoLesao` e `historicoLesoes` — o histórico gravado antes desta change pode
-ter texto livre do atleta (CA31). O soft delete continua, `ativo = INATIVO`.
+ter texto livre do atleta (CA31) — e anula os mesmos dois campos do rascunho
+`tb_perfil_onboarding_atleta`, que o `OnboardingMapper` devolve na leitura e que guarda o último
+rascunho mesmo depois de `COMPLETO` (CA33). O soft delete continua, `ativo = INATIVO`; `deleteAtleta`
+ganha `@Transactional` (hoje não tem, e passa a fazer até quatro escritas: atleta, evento, rascunho e
+ledger).
 
 ### D4 — Reporte do atleta é seguro sem o coach
 
@@ -130,9 +144,11 @@ sozinho e o ajuste de carga é decisão do treinador.
 
 ### D5 — Cache e consistência
 
-`updateAtleta` faz `@CacheEvict` de `atletas`, `atletas-list` e `metadados-atleta`. Os caminhos novos
-que mudam `tb_atleta` (reporte, confirmação) fazem o mesmo evict — senão a fila e o planner leem o
-estado antigo.
+`updateAtleta` faz `@CacheEvict` de `atletas`, `atletas-list` e `metadados-atleta`. Os cinco caminhos
+novos (reporte, sinal de liberação, confirmação, recusa e ciência) fazem o mesmo evict — sinal, recusa
+e ciência não mudam `tb_atleta`, mas mudam o que a fila deriva do atleta, e sem o evict a fila e o
+planner leem o estado antigo (rodada 2 de 16/12). `concluirOnboarding` hoje não tem `@CacheEvict` e
+ganha o mesmo, porque copia campos do atleta.
 
 ### D6 — Erros
 
@@ -146,10 +162,14 @@ estado antigo.
   - `SEM_LESAO_ATIVA` vale para o sinal de melhora e `POST /{id}/lesao/liberacao` quando o atleta
     não tem lesão ativa.
   - `PEDIDO_JA_PENDENTE` é o `code` do sinal de melhora com pedido `PENDING` aberto.
+  - `SEM_PEDIDO_PENDENTE` também vale para `POST /{id}/lesao/liberacao` sem `PENDING` quando o último
+    pedido do episódio foi `DECLINED`: a decisão do card ficou velha (a recusa já foi tomada) e o
+    treinador libera pelo `PUT` do cadastro, que segue permitido. Episódio sem `CLEARANCE_REQUESTED`
+    libera normalmente (rodada 2 de 16/12).
   - `POST /{id}/lesao/ciencia` é idempotente: sem `LESAO_REPORTADA` em aberto responde `204`, sem
     gravar evento; uma única ciência por atleta cobre todos os `REPORTED` pendentes do episódio.
     Sem rate limit nesta fatia (a ciência agrupada limita o custo).
-- **Contrato de resposta (17/12):** `POST /me/lesao` → `200` com `{temLesao, descricaoLesao}`
+- **Contrato de resposta (16/12):** `POST /me/lesao` → `200` com `{temLesao, descricaoLesao}`
   (o front atualiza o bloco com o que o servidor gravou; com lesão ativa volta a descrição
   antiga); `POST /me/lesao/sinal-liberacao`, `/{id}/lesao/liberacao`,
   `/{id}/lesao/sinal-liberacao/recusa` e `/{id}/lesao/ciencia` → `204` sem corpo. O `409` leva
@@ -173,11 +193,17 @@ O coach dá ciência e libera. Sem campo novo em `AtletaInputDto`/`AtletaOutputD
 linha do `Atleta` (`findByIdAndTenantIdForUpdate` no repositório), no reporte (`POST /me/lesao`), nos dois
 caminhos de liberação (`confirm` e a transição do `updateAtleta`) e também nas demais escritas do
 episódio (`POST /me/lesao/sinal-liberacao`, recusa e ciência), que decidem sobre o mesmo pedido
-`PENDING`. O reporte que
+`PENDING`. O `updateAtleta` lê com a trava em **toda** edição (não só na transição): o payload traz
+`temLesao` inteiro e um diálogo aberto antes do reporte sobrescreveria a lesão. `concluirOnboarding`
+também lê com a trava, nas duas situações, porque copia (ou decide não copiar) os campos de lesão
+(D8). O reporte que
 chega no mesmo instante da liberação serializa com ela: se o reporte entra primeiro, a liberação vê o
 `LESAO_REPORTADA` e dá `409`; se a liberação entra primeiro, o reporte cria um episódio novo. O mesmo
 vale para o pedido de liberação: pedido que entra antes é resolvido como `CONFIRMED` pela liberação;
-liberação que entra primeiro faz o pedido responder `409 SEM_LESAO_ATIVA`, sem `PENDING` órfão. **Não**
+liberação que entra primeiro faz o pedido responder `409 SEM_LESAO_ATIVA`, sem `PENDING` órfão. Recusa
+e liberação concorrentes também serializam: a que commita primeiro decide, e a segunda responde
+`409 SEM_PEDIDO_PENDENTE` (a recusa, por não haver `PENDING`; a liberação, porque o último pedido do
+episódio foi `DECLINED` — regra do D6). **Não**
 usar `@Version` em `tb_atleta` (o otimista quebraria edições do cadastro sem motivo). Teste de
 concorrência obrigatório (duas transações, a segunda espera a trava). O índice parcial do pendente
 (D1) segura pedidos duplicados.
@@ -188,7 +214,12 @@ concorrência obrigatório (duas transações, a segunda espera a trava). O índ
 `dataUltimaLesao` nem `historicoLesoes`; o restante segue como hoje. `salvarRascunho` continua
 aceitando os campos (o rascunho é staging), mas eles não têm efeito depois da primeira conclusão.
 Sem isso, o atleta se libera sozinho salvando outro rascunho
-(`services/onboarding/impl/OnboardingServiceImpl.java:225-228, 295-298`).
+(`services/onboarding/impl/OnboardingServiceImpl.java:225-228, 295-298`). Na primeira conclusão
+(perfil ainda não `COMPLETO`), os campos de lesão só são copiados quando o atleta não tem lesão
+ativa: o rascunho nunca vira `temLesao` de `true` para `false` nem apaga uma lesão reportada. A
+leitura do atleta nas duas situações usa `SELECT ... FOR UPDATE`
+(`services/onboarding/impl/OnboardingServiceImpl.java:267` hoje lê sem trava), para serializar com um
+reporte concorrente; teste de concorrência com `POST /me/lesao`.
 
 ### D9 e D10 — movidas para a fatia B (16/12)
 
@@ -225,15 +256,21 @@ treinador?"). O desenho está em `design/prompt-checkin-sinal-dor.md`, que subst
 ## Riscos e mitigações
 
 - **Dois escritores do mesmo estado:** D7 (liberar exige ciência do reporte) + trava de linha
-  (`SELECT ... FOR UPDATE`, ADR-0016) nos caminhos de reporte e liberação, com teste de
-  concorrência.
-- **Autoliberação pelo onboarding:** D8.
+  (`SELECT ... FOR UPDATE`, ADR-0016) em todas as escritas do episódio, no `updateAtleta` e no
+  `concluirOnboarding`, com teste de concorrência.
+- **Autoliberação pelo onboarding:** D8 (perfil `COMPLETO` não copia lesão; primeira conclusão só
+  copia se não há lesão ativa, com trava de linha).
 - **Pedido órfão**: lesão desmarcada por outro caminho deixa `PENDING` → D3 resolve no mesmo commit.
+- **Card sem a decisão do pedido:** outro motivo `ALTA` de peso maior viraria o principal; o item
+  ganha `motivos` e as ações saem por presença do motivo (CA32).
+- **Cache velho depois de sinal, recusa ou ciência:** os cinco writes fazem `@CacheEvict` (D5); o
+  `concluirOnboarding` ganha o evict que hoje não tem.
 - **Texto clínico do atleta no prompt e retenção**: o reporte vira `descricaoLesao`, que já vai ao
   prompt; o comentário do pedido não vai (CA13). `deleteAtleta` é soft delete, então o `CASCADE`
   nunca dispara: os textos de `tb_injury_event` são anonimizados no `deleteAtleta` com `text =
-  null`, no padrão do ledger (`responseJson = null`). A cobertura do consentimento foi decidida em
-  03/12: a Política passa a informar o uso
+  null`, no padrão do ledger (`responseJson = null`), junto de `tb_atleta` e do rascunho
+  `tb_perfil_onboarding_atleta` (CA33), com `@Transactional` no método. A cobertura do consentimento
+  foi decidida em 03/12: a Política passa a informar o uso
   (`update-privacy-policy-injury-report`, gate de deploy na task 0.2).
 - **`historicoLesoes` como vazamento de texto clínico:** D3 guarda só data e tipo; o texto fica em
   `tb_injury_event`, que é anonimizado no `deleteAtleta`, junto de `descricaoLesao` e do histórico
@@ -241,7 +278,7 @@ treinador?"). O desenho está em `design/prompt-checkin-sinal-dor.md`, que subst
 - **Cross-tenant nos `/{id}`:** sem `@RequireTenant`; `findByIdAndTenantId` e `404` (CA11).
 - **Fila inflada**: `LESAO_REPORTADA` some com ciência; `LIBERACAO_SOLICITADA` some com decisão.
 - **Check-in inline apagando dor:** o inline da Home não reenvia `doresMusculares` que o atleta
-  não editou (item 13 do proposal, CA23).
+  não editou (item 11 do proposal, CA23).
 
 ## Rollback
 

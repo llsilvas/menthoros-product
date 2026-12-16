@@ -22,16 +22,22 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
 ## 1. Persistência e regra compartilhada (backend)
 
 - [ ] 1.1 Migration `V125__create_injury_event.sql` (D1; V124 é `add_derived_review_fields` em
-      `develop`; revalidar no PR). `created_at` com default `clock_timestamp()`, não `NOW()` (17/12).
+      `develop`; revalidar no PR). `created_at` com default `clock_timestamp()`, não `NOW()` (16/12).
       verify: `./mvnw clean verify`
       sobe o Flyway nos `*IT`.
 - [ ] 1.2 Entidade `InjuryEvent` + enums (`InjuryEventKind`, `InjuryAuthorRole`,
       `ClearanceSignal`, `ClearanceRequestStatus`) + repositório com queries tenant-scoped, mais
       `findByIdAndTenantIdForUpdate` em `AtletaRepository` (D7, `SELECT ... FOR UPDATE`).
+      O repositório nasce com as três leituras do episódio aberto, usadas pela 2.2, pela 3.1 e pela
+      3.2: (a) "há `REPORTED` do atleta sem `ACKNOWLEDGED`/`CLEARED`/`CLEARANCE_DECLINED` posterior
+      no episódio aberto" (o predicado `LESAO_REPORTADA` em aberto), (b) o último pedido do episódio
+      com o `request_status` (para o `409 SEM_PEDIDO_PENDENTE` da liberação depois de recusa), e
+      (c) os eventos do episódio depois do último `CLEARED` (sem limite de idade, `tenant_id` no
+      `WHERE`). A 2.2 usa (a) e (b) direto do repositório — não depende da 3.1.
       `created_at` fica `insertable = false, updatable = false` (vem do banco) e a ordem das queries
-      é por ele (D1, 17/12).
-      verify: `@DataJpaTest` do índice `uk_injury_event_pending`, da trava de linha e de dois inserts
-      na mesma transação com `created_at` distintos.
+      é por ele (D1, 16/12).
+      verify: `@DataJpaTest` do índice `uk_injury_event_pending`, da trava de linha, dos três
+      predicados e de dois inserts na mesma transação com `created_at` distintos.
 - [ ] 1.3 Extrair `InjuryClearanceRule.apply(Atleta, LocalDate hoje)` de `updateAtleta` (D3) sem
       mudar comportamento, e **parar de copiar o texto livre** para `historicoLesoes`: a linha
       passa a ser só `<data> — <tipo>` (D3, 16/12). Os testes de `AtletaServiceImplTest` que
@@ -45,38 +51,54 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
 ## 2. Serviço e endpoints
 
 - [ ] 2.1 `InjuryClearanceService`: `report`, `requestClearance`, `confirm`, `decline`,
-      `acknowledge`, com JavaDoc de idempotência/efeitos/tenant e evict de cache (D5); todas as
-      escritas leem o `Atleta` com `SELECT ... FOR UPDATE` (D7, 17/12). Uma única
-      ciência cobre todos os `REPORTED` pendentes do episódio. Testes CA1, CA4–CA10.
+      `acknowledge`, com JavaDoc de idempotência/efeitos/tenant. Todas as cinco escritas leem o
+      `Atleta` com `SELECT ... FOR UPDATE` (D7, 16/12) e fazem `@CacheEvict` de `atletas`,
+      `atletas-list` e `metadados-atleta` (D5) — não só reporte e confirmação. Uma única
+      ciência cobre todos os `REPORTED` pendentes do episódio. `confirm` grava `author_user_id` =
+      `sub` do JWT (`author_role = COACH`); `report`/`requestClearance` gravam o usuário do atleta
+      (`ATHLETE`) (D1). Testes CA1, CA4–CA10 e o teste de cache das cinco escritas.
       verify: `./mvnw test -Dtest=InjuryClearanceServiceImplTest`.
 - [ ] 2.2 `updateAtleta` grava `CLEARED` e resolve o pendente na transição (D3, CA16); transição e
-      `confirm` com `LESAO_REPORTADA` em aberto → `409 LESAO_REPORTADA_NAO_VISTA` (D7, CA15);
-      leitura com `SELECT ... FOR UPDATE` nos dois caminhos (D7, ADR-0016).
-      verify: teste unitário (bloqueia sem ciência; libera depois da ciência).
-- [ ] 2.2b `concluirOnboarding` com perfil `COMPLETO` não copia os campos de lesão (D8, CA14).
-      verify: teste unitário de autoliberação recusada.
-- [ ] 2.2c `deleteAtleta` anonimiza os textos: `tb_injury_event.text = null` (padrão do ledger),
-      `descricaoLesao = null` e `historicoLesoes = null` em `tb_atleta` (CA31, 17/12). verify:
-      teste unitário dos três campos.
+      `confirm` com `LESAO_REPORTADA` em aberto → `409 LESAO_REPORTADA_NAO_VISTA` (D7, CA15); o
+      `updateAtleta` lê com `SELECT ... FOR UPDATE` em toda edição, não só na transição (o payload
+      traz `temLesao` inteiro) e o `confirm` também (D7, ADR-0016). O predicado de "reporte em
+      aberto" e o "último pedido do episódio" vêm das queries da 1.2, não de avaliador da fila;
+      `confirm` sem `PENDING` com último pedido `DECLINED` → `409 SEM_PEDIDO_PENDENTE` (D6).
+      verify: teste unitário (bloqueia sem ciência; libera depois da ciência; liberação após recusa
+      dá `SEM_PEDIDO_PENDENTE`; episódio sem pedido libera).
+- [ ] 2.2b `concluirOnboarding` com perfil `COMPLETO` não copia os campos de lesão (D8, CA14); na
+      primeira conclusão copia a lesão do rascunho só se o atleta não tem lesão ativa (nunca vira
+      `true → false`); lê o atleta com `SELECT ... FOR UPDATE` nas duas situações e ganha o
+      `@CacheEvict` de `atletas`, `atletas-list` e `metadados-atleta` (D5, D8).
+      verify: teste unitário de autoliberação recusada + teste de concorrência com `POST /me/lesao`
+      em duas transações (2.5).
+- [ ] 2.2c `deleteAtleta` ganha `@Transactional` e anonimiza os textos: `tb_injury_event.text = null`
+      (padrão do ledger), `descricaoLesao = null` e `historicoLesoes = null` em `tb_atleta`, e os
+      mesmos dois campos em `tb_perfil_onboarding_atleta` (rascunho de onboarding, que o
+      `OnboardingMapper` devolve) (CA31 e CA33, 16/12 rodada 2). verify: teste unitário dos campos
+      nas três tabelas; o rascunho continua existindo com os dois campos nulos.
 - [ ] 2.3 Endpoints `/me/lesao`, `/me/lesao/sinal-liberacao` (`ATLETA`) e `/{id}/lesao/liberacao`,
       `/{id}/lesao/sinal-liberacao/recusa`, `/{id}/lesao/ciencia` (`TECNICO`/`ADMIN`, **sem
       `@RequireTenant`**: o `404` vem de `findByIdAndTenantId`, D6), DTOs record,
       `@Operation`/`@ApiResponses`, `409` com `code` (D6: exceção e handler novos, `code` no corpo:
       `SEM_LESAO_ATIVA`, `PEDIDO_JA_PENDENTE`, `SEM_PEDIDO_PENDENTE`, `LESAO_REPORTADA_NAO_VISTA`;
       sem `LESAO_JA_ATIVA`; ciência idempotente `204` sem reporte aberto). Contrato de resposta
-      (D6, 17/12): `POST /me/lesao` → `200` com `{temLesao, descricaoLesao}`; os outros quatro →
+      (D6, 16/12): `POST /me/lesao` → `200` com `{temLesao, descricaoLesao}`; os outros quatro →
       `204` sem corpo. Os cinco num controller
       novo `InjuryClearanceController` em `/api/v1/atletas`, com `@PreAuthorize` por método; o `/me`
       resolve o atleta pelo `AuthenticatedAtletaResolver` (sem tocar `AtletaController` nem
-      `AtletaProgressController`).
-      verify: `@WebMvcTest` + `*IT` com `jwt()` para CA11 e CA12.
-- [ ] 2.5 Teste de concorrência reporte x liberação (D7, ADR-0016): duas transações, a segunda
-      espera a trava. Reporte que entra antes → liberação `409 LESAO_REPORTADA_NAO_VISTA`;
-      liberação que entra antes → reporte cria episódio novo. Mesmo teste para sinal x liberação:
-      pedido que entra antes → liberação resolve o `PENDING` como `CONFIRMED`; liberação que
-      entra antes → pedido responde `409 SEM_LESAO_ATIVA` e não sobra `PENDING` órfão. Sem
-      `@Version` em `tb_atleta`.
-      verify: `@SpringBootTest` com duas threads/transações.
+      `AtletaProgressController`). `author_user_id` sai do `sub` do JWT nos cinco (nunca o
+      `atleta_id`, D1). Os cinco chamam o serviço que faz o `@CacheEvict` (D5).
+      verify: `@WebMvcTest` + `*IT` com `jwt()` para CA11 e CA12 (afirmando o `author_user_id` do
+      token no evento).
+- [ ] 2.5 Teste de concorrência (D7, ADR-0016): duas transações, a segunda espera a trava.
+      Reporte x liberação: reporte que entra antes → liberação `409 LESAO_REPORTADA_NAO_VISTA`;
+      liberação que entra antes → reporte cria episódio novo. Sinal x liberação: pedido que entra
+      antes → liberação resolve o `PENDING` como `CONFIRMED`; liberação que entra antes → pedido
+      responde `409 SEM_LESAO_ATIVA` e não sobra `PENDING` órfão. Recusa x liberação: a que commita
+      primeiro decide e a segunda responde `409 SEM_PEDIDO_PENDENTE`. `concluirOnboarding` x reporte:
+      a conclusão não apaga a lesão reportada. Sem `@Version` em `tb_atleta`.
+      verify: `@SpringBootTest` com duas threads/transações para os quatro pares.
 - [ ] 2.6 `AtletaHomeDto` + `AtletaProgressServiceImpl.getHome`: `temLesao` e `descricaoLesao`
       (D11, CA27), omitindo `descricaoLesao` quando não há lesão ativa; sem endpoint novo, sem
       observação do treinador. verify: teste do `AtletaProgressServiceImpl.getHome` + contrato do
@@ -84,15 +106,20 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
 
 ## 3. Fila de atenção
 
-- [ ] 3.1 `MotivoAtencao` +`LESAO_REPORTADA`(60) +`LIBERACAO_SOLICITADA`(15); avaliadores puros (D2).
-      `LIBERACAO_SOLICITADA` com severidade `ALTA` (o corte da fila é `>= ALTA`, D2, 17/12).
+- [ ] 3.1 `MotivoAtencao` +`LESAO_REPORTADA`(60) +`LIBERACAO_SOLICITADA`(15); avaliadores puros (D2)
+      consumindo as queries do episódio aberto da 1.2 (não reescrever a query aqui).
+      `LIBERACAO_SOLICITADA` com severidade `ALTA` (o corte da fila é `>= ALTA`, D2, 16/12).
       verify: testes do `CoachAttentionSignalEvaluator`; item do pedido passa pelo corte de
       `CoachAttentionQueueServiceImpl`.
 - [ ] 3.2 `montarItem` com os dois sinais e evidências (CA2, CA3, CA6, CA8, CA17), só com eventos do
       episódio aberto (D2); com os dois no mesmo atleta, `primaryReason = LESAO_REPORTADA` e as
-      evidências dos dois no mesmo item (D2, 17/12). Decidido (16/12): `LESAO_REPORTADA` e
+      evidências dos dois no mesmo item (D2, 16/12). `CoachAttentionItemOutputDto` ganha `motivos`
+      (`List<MotivoAtencao>` com todos os motivos do item, principal primeiro); com `INATIVIDADE`
+      (ALTA, peso 20) principal e o pedido presente, o item traz `motivos` com
+      `LIBERACAO_SOLICITADA` (D2, CA32). Decidido (16/12): `LESAO_REPORTADA` e
       `LIBERACAO_SOLICITADA` entram em `MOTIVOS_IGNORADOS` do `SugestaoCoachGeneratorJob` (não
-      geram sugestão de IA). verify: `./mvnw clean verify`.
+      geram sugestão de IA). verify: `./mvnw clean verify` + teste do DTO com `INATIVIDADE`
+      principal.
 - [ ] 3.3 CA13: teste de que a observação do coach não aparece no prompt. verify: teste do
       `AlertasPromptFormatter`/builder.
 - [ ] 3.4 Evidência de dor (design.md, D2): função pura sobre check-ins e realizados dos últimos 28
@@ -102,8 +129,8 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
 
 ## 4. Frontend
 
-- [ ] 4.1 `src/api` (à mão) + tipos: endpoints novos, motivos novos em `types/Coach.ts`.
-      verify: `npm run build`.
+- [ ] 4.1 `src/api` (à mão) + tipos: endpoints novos, motivos novos em `types/Coach.ts`, e `motivos`
+      no tipo do item da fila (`CoachAttentionItem`). verify: `npm run build`.
 - [ ] 4.2 Atleta, check-in (design "Atleta · check-in com sinal", "Atleta · lesão nova"): bloco de
       lesão com descrição, aviso de que o plano não muda até o treinador decidir (o ajuste de carga
       é dele), os dois sinais e o botão vermelho "Senti dor ou lesão nova"; sem lesão, só o botão
@@ -115,14 +142,18 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       feedback pós-treino com a sensação `DOR` (CAs 28–30, design em
       `design/prompt-checkin-sinal-dor.md`).
       verify: teste Vitest + `npm run lint && npm run build && npm run test:run`.
-- [ ] 4.2c Check-in inline da Home não apaga dor (item 13, CA23): campo que o atleta não editou vai
+- [ ] 4.2c Check-in inline da Home não apaga dor (item 11, CA23): campo que o atleta não editou vai
       com o valor já salvo em `checkinHoje`, não remapeado para 3 níveis
       (`useInlineCheckin.ts`, `inlineCheckinMapping.ts`). verify: teste Vitest (editar o sono com
       `doresMusculares = 5` salvo mantém 5) + gate do front.
-- [ ] 4.3 Coach, Inbox: `REASON_LABEL`/`MOTIVO_TEXTO`, "Ciente" no item `LESAO_REPORTADA`
-      (design "Coach · dor reportada com Ciente"), decisão no card do `LIBERACAO_SOLICITADA`
-      ("Manter restrição" / "Liberar" com observação opcional), ajuda no `AtletaDialog`, que mostra
-      a mensagem do `409 LESAO_REPORTADA_NAO_VISTA`. verify: testes + gate do front.
+- [ ] 4.3 Coach, Inbox: `REASON_LABEL`/`MOTIVO_TEXTO`, "Ciente" quando `motivos` contém
+      `LESAO_REPORTADA` (design "Coach · dor reportada com Ciente"), decisão ("Manter restrição" /
+      "Liberar" com observação opcional) quando `motivos` contém `LIBERACAO_SOLICITADA`, em
+      qualquer posição do `primaryReason` (CA32; teste com `INATIVIDADE` principal), ajuda no
+      `AtletaDialog`, que mostra a mensagem do `409 LESAO_REPORTADA_NAO_VISTA`. O teste do
+      `AtletaDialog` (`AtletaDialog.test.tsx`) cobre explicitamente o `409` com
+      `code = LESAO_REPORTADA_NAO_VISTA`: mostra o texto pelo `code`, não fecha o diálogo e não
+      salva (rodada 2 de 16/12). verify: testes + gate do front.
 - [ ] 4.4 E2E: atleta pede liberação → item `LIBERACAO_SOLICITADA` na fila → coach decide no card
       → lesão liberada e o item sai da fila.
       verify: `E2E (Playwright)` verde.
@@ -158,3 +189,33 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
     comprovado)
 - [ ] 5.5 Atualizar a spec com o que divergiu.
   - responsável: sessão de engenharia, depois da 5.4
+- [ ] 5.6 Métricas de tempo (proposal, "Métrica de sucesso"): tempo entre o reporte e a primeira
+      ação do treinador (< 24 h) e tempo entre o pedido e a decisão (< 48 h), medidas pelos eventos
+      de `tb_injury_event` (o `created_at` do `REPORTED`/`CLEARANCE_REQUESTED` e o do primeiro evento
+      de decisão ou o `updated_at` do plano). Casos um a um, não só a mediana.
+  - responsável: fundador (query de leitura) · prazo: no fechamento de cada semana do piloto, a
+    partir da primeira semana; primeira leitura em 7 dias após a 5.3 · evidência: lista dos casos
+    com os dois tempos
+- [ ] 5.7 Métrica de valor em 30 dias: atletas liberados sem novo `REPORTED` em 30 dias
+      (`REPORTED` posterior ao `CLEARED` do mesmo atleta).
+  - responsável: fundador · prazo: D+30 depois da primeira liberação do piloto (data-alvo: 30 dias
+    após a 5.3) · evidência: contagem de liberados e de reincidentes
+
+## Cobertura de CA por task
+
+| CA | Task que testa |
+|----|----------------|
+| CA1, CA4, CA5, CA7, CA10 | 2.1 |
+| CA2, CA3, CA17 | 3.2 |
+| CA6 | 3.4 (e 3.2) |
+| CA8, CA9 | 2.1 (transição) e 3.2 (fila) |
+| CA11, CA12 | 2.3 |
+| CA13 | 3.3 |
+| CA14 | 2.2b e 2.5 |
+| CA15, CA16 | 2.2 |
+| CA23 | 4.2c |
+| CA27 | 2.6 |
+| CA28, CA29, CA30 | 4.2 |
+| CA31 | 2.2c |
+| CA32 | 3.2 (DTO) e 4.3 (Inbox) |
+| CA33 | 2.2c |

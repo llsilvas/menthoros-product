@@ -100,12 +100,18 @@ autor `COACH` com o `user_id` do treinador e, se houver pedido `PENDING`, resolv
 na mesma transação. O endpoint SHALL funcionar com ou sem pedido do atleta e SHALL aceitar
 `observacao` opcional com até 500 caracteres, gravada só no evento `CLEARED` (exibir ao atleta é da
 fatia B). Sem lesão ativa, o endpoint SHALL responder `409` com `code = SEM_LESAO_ATIVA` e nada SHALL
-ser gravado. A mesma regra e a mesma auditoria SHALL valer quando o treinador desmarca a lesão pelo
+ser gravado. Sem pedido `PENDING`, o endpoint SHALL responder `409` com `code = SEM_PEDIDO_PENDENTE`
+quando o último `CLEARANCE_REQUESTED` do episódio aberto tiver sido resolvido como `DECLINED` e não
+houver pedido posterior: a decisão do card ficou velha (a recusa já foi tomada), e o treinador que
+quiser liberar depois disso tem o `PUT` do cadastro, que segue permitido. Episódio sem nenhum
+`CLEARANCE_REQUESTED` libera normalmente (é o "sem pedido do atleta"). A mesma regra e a mesma
+auditoria SHALL valer quando o treinador desmarca a lesão pelo
 `AtletaDialog` (`PUT` na transição `true → false`): o `updateAtleta` SHALL registrar `CLEARED` com o
 `user_id` do treinador, com ou sem pedido, e resolver o pendente como `CONFIRMED`. Os dois caminhos
 SHALL usar a mesma regra compartilhada, `InjuryClearanceRule.apply`, que recebe a data de hoje e não
 copia o texto livre para `historicoLesoes`. Os dois caminhos SHALL ler o atleta com
-`SELECT ... FOR UPDATE`.
+`SELECT ... FOR UPDATE`; o `updateAtleta` SHALL ler com a trava em toda edição, porque o payload
+traz `temLesao` inteiro (um diálogo aberto antes de um reporte não sobrescreve a lesão ativa).
 
 #### Scenario: Treinador confirma pedido pendente
 - **WHEN** há pedido `PENDING` do atleta e o treinador confirma em 28/11
@@ -127,15 +133,21 @@ copia o texto livre para `historicoLesoes`. Os dois caminhos SHALL ler o atleta 
 - **WHEN** o atleta não tem lesão ativa e o treinador chama `POST /{id}/lesao/liberacao`
 - **THEN** a resposta é `409` com `code = SEM_LESAO_ATIVA` e nenhum evento é gravado
 
+#### Scenario: Liberação depois de uma recusa concorrente
+- **WHEN** o treinador recusa o pedido e, no mesmo instante, outro pedido de liberação (`POST /{id}/lesao/liberacao`) chega para o mesmo atleta
+- **THEN** as duas transações serializam pela trava da linha: se a recusa entra primeiro, o pedido fica `DECLINED` e a liberação responde `409 SEM_PEDIDO_PENDENTE`, sem gravar `CLEARED`; se a liberação entra primeiro, o pedido vira `CONFIRMED` e a recusa responde `409 SEM_PEDIDO_PENDENTE`
+
 ### Requirement: Treinador recusa o pedido de liberação
 
 `POST /api/v1/atletas/{id}/lesao/sinal-liberacao/recusa` (`TECNICO`/`ADMIN`, sem `@RequireTenant`) SHALL
 mudar o pedido `PENDING` para `DECLINED`, registrar um evento `CLEARANCE_DECLINED` de autor `COACH` e
 aceitar `observacao` opcional com até 500 caracteres, gravada só no evento. A recusa SHALL NOT alterar
 `temLesao`. Sem pedido pendente, o endpoint SHALL responder `409` com `code = SEM_PEDIDO_PENDENTE`. A
-leitura e a escrita SHALL rodar com a linha do atleta travada (`SELECT ... FOR UPDATE`): duas
-decisões concorrentes sobre o mesmo pedido serializam e a segunda responde `SEM_PEDIDO_PENDENTE`. A
-exibição da recusa ao atleta ("o treinador manteve a recuperação" e a observação) é da fatia B.
+leitura e a escrita SHALL rodar com a linha do atleta travada (`SELECT ... FOR UPDATE`): duas recusas
+concorrentes sobre o mesmo pedido serializam e a segunda responde `SEM_PEDIDO_PENDENTE`; uma liberação
+concorrente segue a regra do requisito anterior (também serializa e não sobrescreve a decisão que
+commita primeiro). A exibição da recusa ao atleta ("o treinador manteve a recuperação" e a observação)
+é da fatia B.
 
 #### Scenario: Treinador recusa com observação
 - **WHEN** há pedido `PENDING` e o treinador recusa com `observacao = "mais uma semana"`
@@ -190,11 +202,18 @@ de campo novo em `AtletaInputDto` ou `AtletaOutputDto`.
 `dataUltimaLesao` nem `historicoLesoes` do rascunho para o atleta; o restante da conclusão SHALL seguir
 como hoje. `salvarRascunho` SHALL continuar aceitando os campos de lesão, que MUST NOT ter efeito depois
 da primeira conclusão. A recusa SHALL NOT depender do guard de `409` por `atleta.updatedAt` posterior ao
-rascunho.
+rascunho. Na primeira conclusão, os campos de lesão do rascunho SHALL ser copiados só quando o atleta
+não tiver lesão ativa: o rascunho MUST NOT virar `temLesao` de `true` para `false` nem apagar uma lesão
+reportada pelo atleta. `concluirOnboarding` SHALL ler o atleta com `SELECT ... FOR UPDATE`
+(`findByIdAndTenantIdForUpdate`) nas duas situações, para serializar com um reporte concorrente.
 
 #### Scenario: Atleta tenta se liberar pelo onboarding
 - **WHEN** o atleta com onboarding `COMPLETO` e lesão ativa reporta em 29/11, salva depois um rascunho com `temLesao = false` e conclui de novo
 - **THEN** `temLesao`, `descricaoLesao`, `dataUltimaLesao` e `historicoLesoes` não mudam, sem que o `409` do `updatedAt` seja o que faz o teste passar
+
+#### Scenario: Conclusão do onboarding concorrente com o reporte
+- **WHEN** o atleta em primeiro onboardamento salva o rascunho com `temLesao = false` e, no mesmo instante em que chama `concluirOnboarding`, reporta lesão em `POST /me/lesao`, cada um em sua transação
+- **THEN** as duas transações serializam pela trava da linha e a conclusão não apaga a lesão reportada: se o reporte entra primeiro, `temLesao` segue `true` e existe o evento `REPORTED`; se a conclusão entra primeiro, o reporte cria a lesão ativa depois dela
 
 ### Requirement: Isolamento por tenant e por identidade
 
@@ -228,7 +247,10 @@ pelo atleta num reporte sem lesão ativa SHALL passar a ser uma das fontes de `d
 
 A tabela `tb_injury_event` SHALL guardar os eventos `REPORTED`, `CLEARANCE_REQUESTED`, `CLEARED`,
 `CLEARANCE_DECLINED` e `ACKNOWLEDGED`, com autor (`ATHLETE`/`COACH`), `author_user_id`, `signal`
-(`SEM_DOR`/`LIBERADO_MEDICO`), `text` (até 500) e `request_status`. `request_status` SHALL existir só em
+(`SEM_DOR`/`LIBERADO_MEDICO`), `text` (até 500) e `request_status`. `author_user_id` SHALL ser o
+identificador do usuário autenticado no token (`sub` do JWT), nunca o `atleta_id`: nos endpoints `/me`
+é o usuário do próprio atleta; em `/{id}/lesao/*` e no `PUT` do atleta é o `user_id` do treinador que
+agiu. `author_role` SHALL ser `ATHLETE` nos `/me` e `COACH` nos `/{id}` e no `PUT`. `request_status` SHALL existir só em
 `CLEARANCE_REQUESTED` e SHALL ser a única coluna alterada depois do insert (com `resolved_at`), nas
 transições `PENDING → CONFIRMED | DECLINED | CANCELLED`. O sinal do atleta SHALL NOT ter `text`. Um índice
 parcial único, `uk_injury_event_pending`, SHALL garantir um `PENDING` por atleta, e toda consulta SHALL
@@ -254,8 +276,11 @@ gravados na mesma transação tenham instantes distintos, e a ordem dos eventos 
 mesmo padrão do ledger de LLM (`add-plan-generation-ledger`, D7, que faz `responseJson = null`), porque
 o soft delete nunca dispara o `ON DELETE CASCADE`. As demais colunas SHALL permanecer. O
 `deleteAtleta` SHALL também anular `descricaoLesao` e `historicoLesoes` em `tb_atleta`: o histórico
-gravado antes desta change pode conter texto livre do atleta. `ativo = INATIVO` SHALL continuar, e
-a operação SHALL ser idempotente.
+gravado antes desta change pode conter texto livre do atleta. O rascunho de onboarding
+(`tb_perfil_onboarding_atleta`) SHALL ser anonimizado na mesma operação: `descricaoLesao` e
+`historicoLesoes` daquela linha ficam `null`, porque o `OnboardingMapper` devolve os dois e a tabela
+guarda o último rascunho salvo (inclusive depois de `COMPLETO`). `ativo = INATIVO` SHALL continuar, e
+a operação SHALL ser idempotente e atômica (`@Transactional` no `deleteAtleta`, hoje ausente).
 
 #### Scenario: Atleta excluído
 - **WHEN** o atleta com um `REPORTED` ("dor no joelho") e um `CLEARED` (observação do treinador) é excluído por `deleteAtleta`
@@ -264,6 +289,10 @@ a operação SHALL ser idempotente.
 #### Scenario: Texto clínico do atleta excluído
 - **WHEN** o atleta com `descricaoLesao = "dor no joelho"` e `historicoLesoes` com uma linha antiga de texto livre é excluído por `deleteAtleta`
 - **THEN** `descricaoLesao` e `historicoLesoes` ficam `null`, o `text` de todos os eventos fica `null` e o atleta fica `INATIVO`
+
+#### Scenario: Rascunho de onboarding excluído
+- **WHEN** o atleta com rascunho em `tb_perfil_onboarding_atleta` carregando `descricaoLesao` e `historicoLesoes` é excluído por `deleteAtleta`
+- **THEN** os dois campos do rascunho ficam `null`, e a leitura do onboarding não devolve mais texto de saúde
 
 ### Requirement: Contrato de resposta dos endpoints
 
@@ -293,13 +322,19 @@ fatia.
 
 ### Requirement: Escritas na lesão invalidam o cache
 
-Os caminhos novos que alteram `tb_atleta` (reporte e confirmação) SHALL fazer `@CacheEvict` de `atletas`,
-`atletas-list` e `metadados-atleta`, como o `updateAtleta`, para que a fila e o planner não leiam o
-estado antigo.
+Os cinco caminhos novos que escrevem a lesão (reporte, sinal de liberação, confirmação, recusa e
+ciência) SHALL fazer `@CacheEvict` de `atletas`, `atletas-list` e `metadados-atleta`, como o
+`updateAtleta`, para que a fila e o planner não leiam o estado antigo — sinal, recusa e ciência não
+mudam `tb_atleta`, mas mudam o que a fila deriva do atleta. `updateAtleta` mantém o evict que já tem; `concluirOnboarding` SHALL receber o mesmo evict quando
+copia campos para o atleta (hoje não tem `@CacheEvict`).
 
 #### Scenario: Reporte invalida o cache
 - **WHEN** o atleta reporta lesão e, em seguida, a fila ou o planner lê o atleta
 - **THEN** a leitura vê `temLesao = true`, sem estado antigo em `atletas`, `atletas-list` ou `metadados-atleta`
+
+#### Scenario: Sinal e ciência invalidam o cache
+- **WHEN** o atleta sinaliza `SEM_DOR` e o treinador dá ciência, e a fila lê o atleta logo depois
+- **THEN** as duas chamadas deixam `atletas`, `atletas-list` e `metadados-atleta` sem a entrada antiga do atleta
 
 ### Requirement: Conflitos 409 trazem code no corpo
 
@@ -409,11 +444,28 @@ Decisões de 16/12 que fecharam as questões abertas do delta de staging e da re
 - **Descrição:** o atleta não edita depois de reportar; reporta de novo.
 - **Corrida reporte x liberação:** trava de linha (`SELECT ... FOR UPDATE`) em todas as escritas do
   episódio (reporte, sinal, liberação, recusa e ciência), sem `@Version`, com teste de
-  concorrência (ADR-0016, 17/12).
+  concorrência (ADR-0016, 16/12).
 - **`historicoLesoes`:** só data e tipo; o texto livre fica em `tb_injury_event`.
 - **Cross-tenant:** sem `@RequireTenant` nos `/{id}`; `404` pelo `findByIdAndTenantId` (CA11).
 - **Ciência:** uma por atleta cobre todos os reportes pendentes; sem rate limit agora.
 - **Modo seguro:** aviso apenas; o plano não muda e o ajuste de carga é do treinador.
+
+Decisões da segunda rodada de revisão de 16/12 (NOT READY, spec-reviewer e Codex):
+
+- **Onboarding também trava:** `concluirOnboarding` lê o atleta com `SELECT ... FOR UPDATE` e, na
+  primeira conclusão, o rascunho não vira `temLesao` de `true` para `false` (D8). Sem isso a
+  conclusão concorrente apagava o reporte.
+- **Liberação depois de recusa:** `confirm` sem `PENDING` responde `409 SEM_PEDIDO_PENDENTE` quando o
+  último pedido do episódio foi `DECLINED` (decisão velha do card); o `PUT` do cadastro libera. Recusa
+  e liberação concorrentes serializam e a segunda não sobrescreve a primeira.
+- **`updateAtleta` sempre trava:** o `PUT` traz `temLesao` inteiro, então lê com `FOR UPDATE` em toda
+  edição, não só na transição.
+- **Cache em todas as escritas do episódio:** sinal, recusa e ciência também fazem `@CacheEvict`;
+  `concluirOnboarding` ganha o mesmo evict.
+- **`author_user_id`:** é o `sub` do JWT, nunca o `atleta_id` (`ATHLETE` nos `/me`, `COACH` nos `/{id}`
+  e no `PUT`).
+- **`deleteAtleta`:** ganha `@Transactional` e anonimiza também `descricaoLesao`/`historicoLesoes` de
+  `tb_perfil_onboarding_atleta` (CA33).
 
 ## Cobertura de critérios de aceite
 
@@ -442,3 +494,5 @@ Decisões de 16/12 que fecharam as questões abertas do delta de staging e da re
 | CA29 | Ponte "Está doendo? Avise seu treinador" só com Dores em "fortes" |
 | CA30 | Ponte no feedback pós-treino só com a sensação `DOR` |
 | CA31 | Texto clínico do atleta excluído |
+| CA32 | Coberto em `coach-injury-attention`: Decisão visível com outro motivo principal |
+| CA33 | Rascunho de onboarding excluído |

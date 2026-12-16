@@ -164,14 +164,19 @@ A fila SHALL mostrar os dois motivos só para o tenant do coach.
 ### Requirement: Contrato e rótulos do treinador
 
 `MotivoAtencao` SHALL ganhar `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA`, e `primaryReason`/`motivo` SHALL
-aceitar os dois valores. O front SHALL mostrar os rótulos "Dor reportada" (`LESAO_REPORTADA`) e
-"Liberação de lesão" (`LIBERACAO_SOLICITADA`) em `REASON_LABEL` e `MOTIVO_TEXTO`, e a evidência no card
-como a dos outros motivos. O item `LESAO_REPORTADA` SHALL ter a ação "Ciente", que chama
-`POST /{id}/lesao/ciencia`. O item `LIBERACAO_SOLICITADA` SHALL oferecer a decisão no próprio card,
-com observação opcional: "Manter restrição" chama `POST /{id}/lesao/sinal-liberacao/recusa` e
-"Liberar" chama `POST /{id}/lesao/liberacao`. A tela "Liberação de lesão" com a tabela de 4 semanas e
-a confirmação em dois passos é da fatia B (`refine-injury-clearance-ux`). O `AtletaDialog` SHALL
-mostrar o texto de ajuda "Desmarcar libera o retorno: 30 dias em volta aos treinos.".
+aceitar os dois valores. O item da fila (`CoachAttentionItemOutputDto`) SHALL ganhar `motivos`
+(`List<MotivoAtencao>` com todos os motivos que dispararam para o atleta, o principal primeiro):
+`primaryReason` continua sendo o de maior severidade e depois maior peso, mas a decisão do card não
+pode depender dele. Com `INATIVIDADE` (peso 20, `ALTA`) principal e `LIBERACAO_SOLICITADA` presente, o
+card SHALL oferecer a decisão do pedido do mesmo jeito. O front SHALL mostrar os rótulos "Dor reportada"
+(`LESAO_REPORTADA`) e "Liberação de lesão" (`LIBERACAO_SOLICITADA`) em `REASON_LABEL` e `MOTIVO_TEXTO`,
+e a evidência no card como a dos outros motivos. O item SHALL ter a ação "Ciente" quando `motivos`
+contiver `LESAO_REPORTADA` (chama `POST /{id}/lesao/ciencia`) e SHALL oferecer a decisão no próprio
+card quando `motivos` contiver `LIBERACAO_SOLICITADA`, com observação opcional: "Manter restrição"
+chama `POST /{id}/lesao/sinal-liberacao/recusa` e "Liberar" chama `POST /{id}/lesao/liberacao` — as
+duas ações valem em qualquer posição de `primaryReason`. A tela "Liberação de lesão" com a tabela de
+4 semanas e a confirmação em dois passos é da fatia B (`refine-injury-clearance-ux`). O `AtletaDialog`
+SHALL mostrar o texto de ajuda "Desmarcar libera o retorno: 30 dias em volta aos treinos.".
 
 #### Scenario: Rótulos novos
 - **WHEN** o Inbox renderiza itens com `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA`
@@ -180,6 +185,10 @@ mostrar o texto de ajuda "Desmarcar libera o retorno: 30 dias em volta aos trein
 #### Scenario: Decisão no card do pedido
 - **WHEN** o treinador clica "Liberar" no card do `LIBERACAO_SOLICITADA` com a observação "retorno gradual"
 - **THEN** o front chama `POST /{id}/lesao/liberacao` com o texto, e o item sai da fila depois da confirmação
+
+#### Scenario: Decisão visível com outro motivo principal
+- **WHEN** o atleta tem pedido `PENDING` e também está 20 dias sem atividade (`INATIVIDADE` em `ALTA`, peso 20), e a fila roda
+- **THEN** o item tem `primaryReason = INATIVIDADE` (peso 20 maior que 15) e `motivos` com `LIBERACAO_SOLICITADA`, e o card oferece "Manter restrição" e "Liberar" mesmo com o outro motivo principal
 
 ## Notas de elaboração
 
@@ -191,11 +200,15 @@ Decisões de 16/12 que fecharam as questões abertas do delta de staging:
 - **`SugestaoCoachGeneratorJob`:** os dois motivos entram em `MOTIVOS_IGNORADOS`.
 - **Tela de liberação:** o histórico de 4 semanas, a tela "Liberação de lesão" e a confirmação em
   dois passos saíram para a fatia B; na A a decisão sai no card do Inbox.
-- **Severidade do pedido (17/12):** `ALTA`, porque o corte da fila é `>= ALTA` e `MEDIA` nunca
+- **Severidade do pedido (16/12):** `ALTA`, porque o corte da fila é `>= ALTA` e `MEDIA` nunca
   chegaria ao Inbox; peso 15 mantido. Chip do Inbox: "Crítico" (o mapeamento é `MEDIA` →
   "Atenção", o resto → "Crítico").
-- **Dois motivos (17/12):** um item por atleta; com os dois, `LESAO_REPORTADA` é o principal e o
+- **Dois motivos (16/12):** um item por atleta; com os dois, `LESAO_REPORTADA` é o principal e o
   pedido continua na fila depois da ciência.
+- **Decisão fora do `primaryReason` (16/12, rodada 2):** o item ganha `motivos` (lista, principal
+  primeiro); as ações "Ciente" e "Manter restrição"/"Liberar" saem por presença do motivo em
+  `motivos`. Sem isso, `INATIVIDADE` (ALTA, peso 20) esconderia o pedido (peso 15) atrás de um card
+  sem decisão (CA32).
 
 ## Cobertura de critérios de aceite
 
@@ -219,3 +232,5 @@ Decisões de 16/12 que fecharam as questões abertas do delta de staging:
 | CA16 | Coberto em `athlete-injury-clearance`: Liberação pelo AtletaDialog grava trilha |
 | CA17 | Pedido de 120 dias continua na fila |
 | CA23 | Coberto em `athlete-injury-clearance`: Editar o sono mantém a dor salva |
+| CA32 | Decisão visível com outro motivo principal |
+| CA33 | Coberto em `athlete-injury-clearance`: Rascunho de onboarding excluído |

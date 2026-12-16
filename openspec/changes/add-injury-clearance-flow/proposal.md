@@ -71,7 +71,7 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
      Duas pontes contextuais levam à mesma tela, sem dado novo: Dores em "fortes" no card ("Está
      doendo? Avise seu treinador") e a sensação `DOR` no feedback pós-treino ("Quer explicar para
      seu treinador?"). CAs 28–30; prompt de redesenho em `design/prompt-checkin-sinal-dor.md`.
-   - O **check-in inline da Home** (item 13) manda o valor já salvo nos campos que o atleta não
+   - O **check-in inline da Home** (item 11) manda o valor já salvo nos campos que o atleta não
      editou.
 
 **Coach (`TECNICO`/`ADMIN`, sem `@RequireTenant` nos `/{id}`: o `404` vem do `findByIdAndTenantId`, como nos vizinhos `PUT`/`GET`/`DELETE /{id}` do `AtletaController`):**
@@ -79,7 +79,7 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
 4. **Fila de atenção:** dois motivos novos em `MotivoAtencao`:
    - `LESAO_REPORTADA` (peso 60, severidade `CRITICA`): lesão reportada pelo atleta ainda não vista
      pelo coach. Evidência: data e descrição.
-   - `LIBERACAO_SOLICITADA` (peso 15, severidade `ALTA`; ver revisão de 17/12): pedido pendente.
+   - `LIBERACAO_SOLICITADA` (peso 15, severidade `ALTA`; ver revisão de 16/12): pedido pendente.
      Evidência (a do design):
      tipo e data do sinal, lesão registrada e desde quando, dias seguidos sem dor, treinos feitos
      sem dor desde a última dor e última dor relatada (data e nível).
@@ -122,7 +122,8 @@ tabela é trilha e fonte da fila.
    rascunho (`services/onboarding/impl/OnboardingServiceImpl.java:225-228, 295-298`). O atleta
    consegue se liberar sozinho.
    Depois de `COMPLETO`, os campos de lesão do rascunho são ignorados na conclusão (o restante segue
-   como hoje).
+   como hoje); na primeira conclusão o rascunho não vira `temLesao` de `true` para `false`. A
+   conclusão lê o atleta com `SELECT ... FOR UPDATE`, para serializar com um reporte concorrente.
 10. **Liberar exige ter visto o reporte.** O diálogo aberto antes de um reporte mandaria o `false`
     antigo e liberaria uma lesão que o coach nunca avaliou. Regra: enquanto houver
     `LESAO_REPORTADA` em aberto (reporte do atleta sem ciência nem decisão do coach), a transição
@@ -201,9 +202,12 @@ compartilhado), controller novo `InjuryClearanceController` (`/me/lesao/*` e `/{
 endpoints de escrita), trava de linha (`SELECT ... FOR UPDATE`) nas escritas do episódio (reporte,
 pedido, liberação, recusa e ciência; ADR-0016), `historicoLesoes` só com data e tipo (sem texto livre), migration **V125**
 (próxima livre em `develop` em 16/12; `V124` é `add_derived_review_fields`; revalidar no PR),
-exceção `409` com `code` + handler (criada aqui; a fatia 2 da dor reusa), `AtletaHomeDto` +
+exceção `409` com `code` + handler (criada aqui; a fatia 2 da dor reusa), `CoachAttentionItemOutputDto`
+(+`motivos`, D2), `AtletaHomeDto` +
 `AtletaProgressServiceImpl.getHome` (+`temLesao`, +`descricaoLesao`, D11, CA27), `deleteAtleta`
-anonimiza `descricaoLesao`, `historicoLesoes` e `tb_injury_event.text` (CA31).
+(+`@Transactional`, anonimiza `descricaoLesao`, `historicoLesoes`, `tb_injury_event.text` e o rascunho
+`tb_perfil_onboarding_atleta`, CA31/CA33), `concluirOnboarding` (trava de linha, não apaga lesão
+reportada, `@CacheEvict`, D8).
 
 **Frontend:** check-in do atleta (bloco de lesão; linha fixa "Senti dor ou lesão nova" na Home e
 pontes de Dores em "fortes" e sensação `DOR`; inline preserva a dor não editada; rota
@@ -293,6 +297,12 @@ front quebra o build se faltar rótulo — é o aviso desejado.
   livre antigo e eventos com `text`, **quando** `deleteAtleta` roda, **então** `descricaoLesao` e
   `historicoLesoes` ficam `null`, o `text` de todos os eventos fica `null` e o atleta fica
   `INATIVO`.
+- **CA32** — **Dado** um atleta com pedido `PENDING` e 20 dias sem atividade, **quando** a fila roda,
+  **então** o item tem `primaryReason = INATIVIDADE` e `motivos` com `LIBERACAO_SOLICITADA`, e o
+  card oferece "Manter restrição" e "Liberar".
+- **CA33** — **Dado** um atleta com rascunho em `tb_perfil_onboarding_atleta` contendo
+  `descricaoLesao` e `historicoLesoes`, **quando** `deleteAtleta` roda, **então** os dois campos do
+  rascunho ficam `null`.
 
 **Da fatia B** (`refine-injury-clearance-ux`): CA18 (tabela de 4 semanas), CA19 (escala de 4 níveis),
 CA20 (`GET /me/lesao` e tela de espera), CA21 (`GET /{id}/lesao/liberacao` sem lesão ativa) e CA22
@@ -368,7 +378,7 @@ só a mediana.
   `MOTIVOS_IGNORADOS`.
 - **Migration:** `V125` (V124 já é `add_derived_review_fields` em `develop`).
 
-**Decisões da revisão de 17/12 (NOT READY)** (contra o código de `develop`):
+**Decisões da revisão de 16/12, segunda rodada (NOT READY — spec-reviewer e Codex)** (contra o código de `develop`):
 
 - **Corte da fila esconderia o pedido:** `CoachAttentionQueueServiceImpl` só devolve `severidade >=
   ALTA` (`CORTE_SEVERIDADE`, linhas 65, 113 e 137). Com `LIBERACAO_SOLICITADA` em `MEDIA` o pedido
@@ -395,6 +405,42 @@ só a mediana.
   `LESAO_REPORTADA` e o `LIBERACAO_SOLICITADA` segue na fila.
 - **Validação pós-deploy:** seção própria no `tasks.md`, como em `add-pain-attention-signal`.
 
+**DoR, terceira rodada (16/12, NOT READY no spec-reviewer e no Codex — 9 abertos e 4 achados
+novos):**
+
+- **D-B, onboarding na trava:** `concluirOnboarding` passa a ler o atleta com `SELECT ... FOR
+  UPDATE` nas duas situações (perfil `COMPLETO` e primeira conclusão); na primeira conclusão o
+  rascunho não vira `temLesao` de `true` para `false`. Teste de concorrência com `POST /me/lesao`
+  (task 2.2b + 2.5, D8).
+- **Decisão fora do `primaryReason` (item 1):** `CoachAttentionItemOutputDto` ganha `motivos`; o
+  card mostra "Ciente" e "Manter restrição"/"Liberar" pela presença do motivo em `motivos`, não
+  pelo principal. `INATIVIDADE` (`ALTA`, peso 20) esconderia o pedido (peso 15) (CA32, D2).
+- **Ordem das tasks (item 2):** as três queries do episódio aberto (predicado `LESAO_REPORTADA` em
+  aberto, último pedido do episódio, eventos depois do último `CLEARED`) nascem na 1.2; a 2.2 usa as
+  duas primeiras direto, sem depender da 3.1. Tabela "Cobertura de CA por task" no `tasks.md`.
+- **Recusa x liberação (item 4):** as duas serializam; a que commita primeiro decide e a segunda
+  responde `409 SEM_PEDIDO_PENDENTE`. `POST /{id}/lesao/liberacao` sem `PENDING` com último pedido
+  `DECLINED` devolve `409 SEM_PEDIDO_PENDENTE`; episódio sem pedido libera; o `PUT` do cadastro
+  segue liberando (D6, D7).
+- **Métricas com task e data (item 5):** tasks 5.6 (24 h e 48 h, leitura semanal no piloto) e 5.7
+  (30 dias sem novo `REPORTED`, D+30 da primeira liberação).
+- **`author_user_id` (item 6):** `sub` do JWT de quem chamou, nunca o `atleta_id` (`ATHLETE` nos
+  `/me`, `COACH` nos `/{id}` e no `PUT`) (D1, spec da trilha).
+- **`deleteAtleta` (item 7):** ganha `@Transactional` (hoje não tem).
+- **ADR-0016 (item 8):** atualizado para a decisão ampliada: trava em todas as escritas do episódio,
+  no `updateAtleta` inteiro e no `concluirOnboarding`; anonimização também do rascunho.
+- **Datas e referências (item 9):** a revisão é de 16/12 (as notas anteriores traziam a data adiantada
+  em um dia) e o item do check-in inline é o 11 (não 13).
+- **Achado, staging do onboarding:** `PerfilOnboardingAtleta` guarda `descricaoLesao` e
+  `historicoLesoes` e o `OnboardingMapper` devolve os dois; `deleteAtleta` passa a anulá-los (CA33,
+  D3, task 2.2c).
+- **Achado, `updateAtleta`:** o `PUT` grava `temLesao` do DTO inteiro; a leitura com
+  `SELECT ... FOR UPDATE` vale em toda edição, não só na transição (D7, task 2.2).
+- **Achado, cache:** os cinco writes do episódio fazem `@CacheEvict` (não só reporte e confirmação) e
+  o `concluirOnboarding` ganha o evict que hoje não tem (D5, tasks 2.1 e 2.2b).
+- **Achado, teste do front:** a task 4.3 nomeia `AtletaDialog.test.tsx` cobrindo o
+  `409 LESAO_REPORTADA_NAO_VISTA` (mostra pelo `code`, não fecha, não salva).
+
 ## Revisão ponytail (03/12)
 
 Cortes aprovados pelo usuário em 03/12 (L → M):
@@ -415,8 +461,9 @@ separada na fatia B em 16/12** (ver abaixo):
 - **Voltam ao escopo (hoje na fatia B):** tela própria "Liberação de lesão" com o histórico de dor
   por semana; escala de dor de 4 níveis no check-in; tela de espera em 3 passos.
 - **Seguem cortados:** volume e longão editáveis; reancorar a temporada.
-- **Custo:** duas leituras novas (itens 11 e 12; tasks 2.4 e 3.5) e os blocos 4.2 e 4.3 maiores.
-  Persistência, escritas, fila, D7 e a ordem com `add-pain-attention-signal` não mudam.
+- **Custo:** duas leituras novas (na época itens 11 e 12, depois tasks da fatia B) e os blocos 4.2
+  e 4.3 maiores. Persistência, escritas, fila, D7 e a ordem com `add-pain-attention-signal` não
+  mudam.
 
 ## Revisão de 16/12 (Full + grilling com o founder)
 
@@ -437,7 +484,7 @@ telas e leituras do atleta saem para a fatia B, `refine-injury-clearance-ux` (L 
 - **"Modo seguro":** é aviso apenas (o plano não muda; o ajuste de carga é decisão do treinador).
 - **Ciência (D7):** mantém o `409 LESAO_REPORTADA_NAO_VISTA`; uma única ciência por atleta cobre
   todos os reportes pendentes; sem rate limit agora (a ciência agrupada limita o custo).
-- **Check-in inline da Home (item 13):** não reenvia `doresMusculares` que o atleta não editou
+- **Check-in inline da Home (item 11):** não reenvia `doresMusculares` que o atleta não editou
   (task nova com teste, CA23).
 - **Liberação sem pedido:** a observação fica só no registro do treinador (`tb_injury_event`);
   "exibida ao atleta" sai. O canal do atleta nasce com `GET /me/lesao` na B.
