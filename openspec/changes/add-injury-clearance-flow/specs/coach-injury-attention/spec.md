@@ -142,29 +142,25 @@ A fila SHALL mostrar os dois motivos só para o tenant do coach.
 - **WHEN** um atleta de outro tenant tem reporte sem ciência e pedido pendente
 - **THEN** ele não aparece na fila deste tenant
 
-### Requirement: Contrato e rótulos do coach
+### Requirement: Contrato e rótulos do treinador
 
 `MotivoAtencao` SHALL ganhar `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA`, e `primaryReason`/`motivo` SHALL
 aceitar os dois valores. O front SHALL mostrar os rótulos "Dor reportada" (`LESAO_REPORTADA`) e
 "Liberação de lesão" (`LIBERACAO_SOLICITADA`) em `REASON_LABEL` e `MOTIVO_TEXTO`, e a evidência no card
 como a dos outros motivos. O item `LESAO_REPORTADA` SHALL ter a ação "Ciente", que chama
-`POST /{id}/lesao/ciencia`. O item `LIBERACAO_SOLICITADA` SHALL ter "Revisar liberação", que abre a tela
-"Liberação de lesão" (rota nova, com retorno para o Inbox), lendo `GET /{id}/lesao/liberacao` e com três
-blocos: "Sinal do atleta" (tipo e data do sinal, lesão registrada e desde quando), "Histórico de dor ·
-últimas 4 semanas" (os três números e a tabela por semana) e "Sua decisão" (efeito de liberar em texto
-fixo — "volta aos treinos por 30 dias, até <data>; a lesão fica no histórico com a data de hoje como
-fim; a carga volta de forma gradual" —, link "Ajustar temporada", observação opcional, "Manter restrição"
-e "Liberar…" com confirmação em dois passos). A tela SHALL NOT permitir editar volume nem longão nem
-reancorar a temporada. O `AtletaDialog` SHALL mostrar o texto de ajuda "Desmarcar libera o retorno: 30
-dias em volta aos treinos."
+`POST /{id}/lesao/ciencia`. O item `LIBERACAO_SOLICITADA` SHALL oferecer a decisão no próprio card,
+com observação opcional: "Manter restrição" chama `POST /{id}/lesao/sinal-liberacao/recusa` e
+"Liberar" chama `POST /{id}/lesao/liberacao`. A tela "Liberação de lesão" com a tabela de 4 semanas e
+a confirmação em dois passos é da fatia B (`refine-injury-clearance-ux`). O `AtletaDialog` SHALL
+mostrar o texto de ajuda "Desmarcar libera o retorno: 30 dias em volta aos treinos.".
 
 #### Scenario: Rótulos novos
 - **WHEN** o Inbox renderiza itens com `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA`
 - **THEN** os cards mostram "Dor reportada" e "Liberação de lesão", com a evidência do item
 
-#### Scenario: Revisar liberação abre a tela
-- **WHEN** o coach clica "Revisar liberação" em 28/11
-- **THEN** a tela "Liberação de lesão" traz o sinal do atleta, a tabela de 4 semanas, o texto "volta aos treinos por 30 dias, até 28/12; a lesão fica no histórico com a data de hoje como fim; a carga volta de forma gradual", a observação opcional, "Manter restrição", "Liberar…" e o link "Ajustar temporada", sem campo de volume nem checkbox de reancoragem
+#### Scenario: Decisão no card do pedido
+- **WHEN** o treinador clica "Liberar" no card do `LIBERACAO_SOLICITADA` com a observação "retorno gradual"
+- **THEN** o front chama `POST /{id}/lesao/liberacao` com o texto, e o item sai da fila depois da confirmação
 
 ## Notas de elaboração
 
@@ -174,6 +170,8 @@ Decisões de 16/12 que fecharam as questões abertas do delta de staging:
 - **Última dor vinda de `Sensacao.DOR`:** sem nível; rótulo `treino` ("última dor 23/11 · treino").
   Check-in manda quando os dois existem no mesmo dia.
 - **`SugestaoCoachGeneratorJob`:** os dois motivos entram em `MOTIVOS_IGNORADOS`.
+- **Tela de liberação:** o histórico de 4 semanas, a tela "Liberação de lesão" e a confirmação em
+  dois passos saíram para a fatia B; na A a decisão sai no card do Inbox.
 
 ## Cobertura de critérios de aceite
 
@@ -186,18 +184,14 @@ Decisões de 16/12 que fecharam as questões abertas do delta de staging:
 | CA5 | Reporte com lesão ativa volta à fila (cancelamento em `athlete-injury-clearance`: Dor volta com pedido pendente) |
 | CA6 | Pedido com evidência de dor |
 | CA7 | Coberto em `athlete-injury-clearance`: Sinal com pedido pendente |
-| CA8 | Confirmação tira o pedido da fila (transição em `athlete-injury-clearance`: Coach confirma pedido pendente) |
-| CA9 | Coberto em `athlete-injury-clearance`: Coach recusa com observação |
+| CA8 | Confirmação tira o pedido da fila (transição em `athlete-injury-clearance`: Treinador confirma pedido pendente) |
+| CA9 | Coberto em `athlete-injury-clearance`: Treinador recusa com observação |
 | CA10 | Coberto em `athlete-injury-clearance`: Sinal sem lesão ativa |
-| CA11 | Coberto em `athlete-injury-clearance`: Coach de outro tenant (fila: Outro tenant) |
+| CA11 | Coberto em `athlete-injury-clearance`: Treinador de outro tenant (fila: Outro tenant) |
 | CA12 | Coberto em `athlete-injury-clearance`: Endpoints /me afetam só o próprio atleta |
 | CA13 | Coberto em `athlete-injury-clearance`: Observação fora do prompt |
 | CA14 | Coberto em `athlete-injury-clearance`: Atleta tenta se liberar pelo onboarding |
 | CA15 | Coberto em `athlete-injury-clearance`: Liberação bloqueada com reporte sem ciência |
 | CA16 | Coberto em `athlete-injury-clearance`: Liberação pelo AtletaDialog grava trilha |
 | CA17 | Pedido de 120 dias continua na fila |
-| CA18 | Coberto em `athlete-injury-clearance`: Revisão traz as 4 semanas de dor |
-| CA19 | Coberto em `athlete-injury-clearance`: Check-in grava o valor da faixa |
-| CA20 | Coberto em `athlete-injury-clearance`: Pedido pendente de liberado pelo médico (e Decisão visível depois da recusa) |
-| CA21 | Coberto em `athlete-injury-clearance`: Revisão sem lesão ativa |
-| CA22 | Coberto em `athlete-injury-clearance`: Confirmar em dois passos |
+| CA23 | Coberto em `athlete-injury-clearance`: Editar o sono mantém a dor salva |
