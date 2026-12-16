@@ -4,7 +4,7 @@
     "v": 1,
     "at": "2026-11-28T12:00:00Z"
   },
-  "title": "Liberação de lesão — sinal do atleta, aprovação do coach",
+  "title": "Liberação de lesão — sinal do atleta, aprovação do treinador",
   "launch": {
     "view": "canvas"
   },
@@ -23,7 +23,7 @@
       "y": 0,
       "w": 1360,
       "h": 760,
-      "title": "Coach · inbox com sinal de lesão",
+      "title": "Treinador · inbox com sinal de lesão",
       "expand": "fill",
       "is_interactive": true
     },
@@ -39,26 +39,21 @@
       "y": 1300,
       "w": 1360,
       "h": 760,
-      "title": "Coach · dor reportada com Ciente",
+      "title": "Treinador · dor reportada com Ciente",
       "expand": "fill"
     }
   },
   "order": [
     "Main.dc.html",
-    "AtletaAguardando.dc.html",
     "CoachFila.dc.html",
-    "CoachLiberacao.dc.html",
     "AtletaLesaoNova.dc.html",
-    "AtletaAguardandoMedico.dc.html",
-    "AtletaDecisaoMantida.dc.html",
-    "AtletaDecisaoLiberada.dc.html",
     "CoachDorReportada.dc.html"
   ],
   "notes": {
     "titulo": {
       "x": 0,
       "y": -300,
-      "text": "Liberação de lesão: atleta sinaliza, coach libera",
+      "text": "Liberação de lesão: atleta sinaliza, treinador libera",
       "kind": "title1",
       "maxW": 3740
     }

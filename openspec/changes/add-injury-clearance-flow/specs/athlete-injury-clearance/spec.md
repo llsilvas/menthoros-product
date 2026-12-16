@@ -322,9 +322,12 @@ o atleta SHALL ver o bloco "Lesão em acompanhamento"
 os dois sinais (`SEM_DOR`, `LIBERADO_MEDICO`) e o botão vermelho "Senti dor ou lesão nova". O "modo
 seguro" é **aviso apenas**: nenhum campo ou estado novo no plano. Sem lesão, o atleta SHALL ver só o
 botão vermelho no card e o controle de dor 0–10 de hoje, além da linha fixa da Home (requisito
-"Entrada fixa do sinal de dor na Home"). Os textos SHALL ser neutros, sem conselho clínico, e
-usar "treinador", não "coach". A tela de espera em 3 passos, a escala de 4 níveis e o resultado da
-decisão no check-in são da fatia B.
+"Entrada fixa do sinal de dor na Home"). O controle de dor 0–10 SHALL ser o mesmo campo que já existe
+no check-in, com e sem lesão ativa. A copy SHALL ser: bloco "Lesão em acompanhamento" com a descrição e
+a linha "Seu plano não muda até o treinador decidir. Ajustar a carga é com ele.", sem volume nem km da
+semana; sob o botão vermelho, "Vale na hora: o treinador é avisado e os próximos treinos saem em modo
+seguro.". Os textos SHALL ser neutros, sem conselho clínico, e usar "treinador", não "coach".
+A tela de espera em 3 passos, a escala de 4 níveis e o resultado da decisão no check-in são da fatia B.
 
 #### Scenario: Bloco de lesão no check-in
 - **WHEN** o atleta com lesão ativa, sem pedido pendente, abre o check-in

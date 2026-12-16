@@ -26,31 +26,35 @@ a{color:#F8FAFC}a:hover{color:#FFFFFF}
       <span style="font-size: 11px; line-height: 14px; letter-spacing: 0.04em; padding: 4px 8px; border-radius: 4px; border: 1px solid #F59E0B; color: #F59E0B">MODO SEGURO</span>
     </div>
     <span style="font-size: 16px; line-height: 22px; font-weight: 500">[descrição da lesão]</span>
-    <span style="font-size: 13px; line-height: 18px; color: #94A3B8">Plano reduzido: <span style="font-family: 'JetBrains Mono', monospace; color: #F8FAFC">9 km</span> nesta semana</span>
+    <span style="font-size: 13px; line-height: 18px; color: #94A3B8">Seu plano não muda até o treinador decidir. Ajustar a carga é com ele.</span>
   </div>
 
-  <div style="display: flex; flex-direction: column; gap: 12px">
-    <h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 500">Como está a dor hoje?</h2>
-    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
-      <button type="button" aria-pressed="true" style="height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 6px; border: 2px solid #10B981; background: rgba(16,185,129,0.16); color: #F8FAFC; font-family: inherit; font-size: 13px; font-weight: 600"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"></circle><path d="M9 9.5v1"></path><path d="M15 9.5v1"></path><path d="M8 14c1 1.5 2.3 2.2 4 2.2s3-.7 4-2.2"></path></svg>Sem dor</button>
-      <button type="button" aria-pressed="false" style="height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 6px; border: 1px solid #E8C547; background: transparent; color: #F8FAFC; font-family: inherit; font-size: 13px"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#E8C547" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"></circle><path d="M9 9.5v1"></path><path d="M15 9.5v1"></path><path d="M8.5 15h7"></path></svg>Leve</button>
-      <button type="button" aria-pressed="false" style="height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 6px; border: 1px solid #F59E0B; background: transparent; color: #F8FAFC; font-family: inherit; font-size: 13px"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"></circle><path d="M9 9.5v1"></path><path d="M15 9.5v1"></path><path d="M8.5 16c1-1 2.2-1.5 3.5-1.5s2.5.5 3.5 1.5"></path></svg>Moderada</button>
-      <button type="button" aria-pressed="false" style="height: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 6px; border: 1px solid #EF4444; background: transparent; color: #F8FAFC; font-family: inherit; font-size: 13px"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"></circle><path d="M7.5 8.5l2.5 1.5-2.5 1.5"></path><path d="M16.5 8.5l-2.5 1.5 2.5 1.5"></path><path d="M8 17c1-2 2.4-3 4-3s3 1 4 3"></path></svg>Forte</button>
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
+      <h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 500">Dores hoje</h2>
+      <span style="font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 600">3<span style="color: #94A3B8">/10</span></span>
     </div>
+    <div role="slider" aria-label="Dores hoje, de 0 a 10" aria-valuemin="0" aria-valuemax="10" aria-valuenow="3" style="position: relative; height: 24px; display: flex; align-items: center">
+      <div style="height: 6px; width: 100%; border-radius: 9999px; background: #1E293B; overflow: hidden">
+        <div style="width: 30%; height: 100%; background: #BDDE5A"></div>
+      </div>
+      <span aria-hidden="true" style="position: absolute; left: 30%; transform: translateX(-50%); width: 18px; height: 18px; border-radius: 9999px; border: 2px solid #BDDE5A; background: #0A1628"></span>
+    </div>
+    <div style="display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #94A3B8"><span>0</span><span>10</span></div>
   </div>
 
   <div style="display: flex; flex-direction: column; gap: 12px; padding: 16px; background: #131F35; border: 1px solid #1E293B; border-radius: 8px">
     <h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 500">Acha que já pode voltar?</h2>
     <p style="margin: 0; font-size: 13px; line-height: 18px; color: #94A3B8">Avise seu treinador. Seu plano só muda depois que ele confirmar.</p>
-    <a href="AtletaAguardando.dc.html" style="display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 6px; background: #BDDE5A; color: #0A1628; font-size: 14px; font-weight: 600; text-decoration: none">Estou sem dor — avisar meu treinador</a>
-    <a href="AtletaAguardando.dc.html" style="display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 6px; border: 1px solid #475569; color: #F8FAFC; font-size: 14px; font-weight: 500; text-decoration: none">Fui liberado pelo médico</a>
+    <button type="button" style="display: flex; align-items: center; justify-content: center; height: 48px; border: none; border-radius: 6px; background: #BDDE5A; color: #0A1628; font-family: inherit; font-size: 14px; font-weight: 600">Estou sem dor — avisar meu treinador</button>
+    <button type="button" style="display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 6px; border: 1px solid #475569; background: transparent; color: #F8FAFC; font-family: inherit; font-size: 14px; font-weight: 500">Fui liberado pelo médico</button>
   </div>
 
   <div style="flex-grow: 1"></div>
 
   <div style="display: flex; flex-direction: column; gap: 8px">
     <button type="button" style="height: 48px; border-radius: 6px; border: 1px solid #EF4444; background: transparent; color: #FCA5A5; font-family: inherit; font-size: 14px; font-weight: 500">Senti dor ou lesão nova</button>
-    <p style="margin: 0; font-size: 13px; line-height: 18px; color: #94A3B8; text-align: center">Vale na hora: o plano entra em modo seguro e o treinador é avisado.</p>
+    <p style="margin: 0; font-size: 13px; line-height: 18px; color: #94A3B8; text-align: center">Vale na hora: o treinador é avisado e os próximos treinos saem em modo seguro.</p>
   </div>
 </div>
 </x-dc>

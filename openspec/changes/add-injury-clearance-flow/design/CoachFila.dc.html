@@ -82,7 +82,8 @@ a{color:#0A1628}a:hover{color:#0A1628}
           </div>
         </div>
         <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
-          <a href="CoachLiberacao.dc.html" style="display: flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 6px; background: #BDDE5A; color: #0A1628; font-size: 14px; font-weight: 700; text-decoration: none">Revisar liberação</a>
+          <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 6px; border: 1px solid #475569; background: transparent; color: #E2E8F0; font-family: inherit; font-size: 14px">Manter restrição</button>
+          <button type="button" style="display: flex; align-items: center; min-height: 40px; padding: 0 16px; border: none; border-radius: 6px; background: #BDDE5A; color: #0A1628; font-family: inherit; font-size: 14px; font-weight: 700">Liberar</button>
           <button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 6px; border: 1px solid #475569; background: transparent; color: #E2E8F0; font-family: inherit; font-size: 14px">Ajustar plano</button>
         </div>
       </div>
@@ -157,7 +158,12 @@ a{color:#0A1628}a:hover{color:#0A1628}
 
           <div style="display: flex; flex-direction: column; gap: 4px">
             <span style="font-size: 11px; letter-spacing: 0.06em; color: #94A3B8">AÇÃO SUGERIDA</span>
-            <p style="margin: 0; font-size: 14px; line-height: 1.45; color: #F1F5F9">Revisar o histórico de dor e decidir a liberação. Liberando, o plano entra em volta aos treinos por <span style="font-family: 'JetBrains Mono', monospace">30</span> dias.</p>
+            <p style="margin: 0; font-size: 14px; line-height: 1.45; color: #F1F5F9">Decida aqui mesmo, no card. Liberando, o plano entra em volta aos treinos por <span style="font-family: 'JetBrains Mono', monospace">30</span> dias.</p>
+            <label style="display: flex; flex-direction: column; gap: 6px; margin-top: 8px">
+              <span style="font-size: 11px; letter-spacing: 0.06em; color: #94A3B8">OBSERVAÇÃO (OPCIONAL)</span>
+              <textarea rows="2" placeholder="Ex.: retorno gradual, sem tiros nas duas primeiras semanas" style="box-sizing: border-box; width: 100%; resize: none; padding: 10px 12px; border-radius: 6px; border: 1px solid #334155; background: #0A1628; color: #F8FAFC; font-family: inherit; font-size: 13px; line-height: 1.4"></textarea>
+              <span style="font-size: 12px; color: #94A3B8">Vale para os dois caminhos e fica gravada no registro da lesão.</span>
+            </label>
           </div>
         </section>
 
