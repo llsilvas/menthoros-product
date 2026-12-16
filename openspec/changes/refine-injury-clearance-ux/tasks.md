@@ -46,9 +46,11 @@ vem depois do design e do DoR. Onde a task veio da A, o número antigo está ent
 - [ ] 2.3 (ex-4.2b) Resultado da decisão no check-in: "o treinador manteve a recuperação" /
       "o treinador liberou" e a observação (CA9, CA20), texto neutro, sem conselho clínico; fechar
       por quanto tempo fica visível. verify: teste Vitest.
-- [ ] 2.4 Bloco de lesão no perfil do atleta (CA25): exploração de UX/UI antes de codar; mostrar
-      lesão ativa, desde quando e o pedido ou a última decisão. verify: revisão de design +
-      teste Vitest.
+- [ ] 2.4 Bloco de lesão no perfil do atleta (CA25), no app dele (`AthleteProfilePage.tsx`):
+      bloco de leitura, não aba (a página é placeholder e o app do atleta não tem shell de abas);
+      lê `GET /me/lesao` e mostra lesão ativa, desde quando, o pedido pendente ou a última decisão
+      com a observação; sem lesão ativa, o bloco não aparece. Desenho visual no design (0.2).
+      verify: revisão de design + teste Vitest.
 
 ## 3. Frontend: treinador
 

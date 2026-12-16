@@ -314,7 +314,9 @@ só a mediana.
 - **Decidido (15/12):** os textos que o atleta lê usam "treinador" (como o CA9); o canvas foi
   ajustado.
 - **Aberto (fatia B):** por quanto tempo o resultado da decisão fica visível no check-in do atleta.
-  É pergunta de tela: o canal nasce com `GET /me/lesao` na B.
+  É pergunta de tela: o canal nasce com `GET /me/lesao` na B. Na B (16/12) a leitura durável foi
+  para um bloco no perfil do app do atleta, o que permite o aviso do check-in sumir no próximo
+  check-in salvo (proposto, aguarda confirmação).
 - **Decidido (16/12):** o atleta não edita a descrição depois de reportar; não há endpoint nem campo
   de edição, e um novo `POST /me/lesao` com lesão ativa registra outro `REPORTED` sem trocar
   `descricaoLesao`.

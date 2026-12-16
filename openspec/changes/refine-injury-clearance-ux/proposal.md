@@ -42,7 +42,9 @@ olhando o histórico de dor das últimas 4 semanas, sem sair do Inbox.
    "A dor voltou". O estado vem do item 4.
 3. **Resultado da decisão no check-in**: "o treinador manteve a recuperação" / "o treinador
    liberou" e a observação do treinador no bloco do check-in, texto neutro e sem conselho
-   clínico. Fechar nesta spec por quanto tempo o resultado fica visível (pergunta aberta da A).
+   clínico. Fechar nesta spec por quanto tempo o resultado fica visível (pergunta aberta da A);
+   proposto em 16/12: some no próximo check-in salvo, com a leitura durável no bloco do perfil
+   (item 7).
 4. **`GET /api/v1/atletas/me/lesao`** (`ATLETA`): `temLesao`, `descricaoLesao` e o último
    `CLEARANCE_REQUESTED` (tipo, `status`, data do pedido, data e observação da decisão). A
    observação vem do primeiro `CLEARED` ou `CLEARANCE_DECLINED` posterior ao pedido; `CANCELLED`
@@ -60,9 +62,12 @@ olhando o histórico de dor das últimas 4 semanas, sem sair do Inbox.
    decisão" (efeito de liberar em texto fixo, "Ajustar temporada", observação, "Manter restrição",
    "Liberar…" com confirmação em dois passos). Sem volume/longão editáveis e sem reancorar. Sem
    lesão ativa → `409 SEM_LESAO_ATIVA`.
-7. **Como mostrar a informação de lesão no perfil do atleta** (UX/UI a explorar): o perfil hoje
-   só mostra a descrição no cadastro; esta fatia desenha o bloco de leitura (lesão ativa, desde
-   quando, pedido pendente ou última decisão).
+7. **Bloco de lesão no perfil do atleta** (decidido 16/12: é o perfil no app dele,
+   `/athlete/profile`): um bloco de leitura na página de perfil, não uma aba — a página é
+   placeholder ("Em construção") e o app do atleta não tem shell de abas; o gesto de reportar
+   continua no check-in. O bloco lê o `GET /me/lesao` e mostra lesão ativa, desde quando, o pedido
+   pendente ou a última decisão com a observação. É a leitura durável do episódio: o aviso do
+   check-in (item 3) pode sumir no próximo check-in salvo sem perder a informação.
 
 Fora de escopo: reabrir a semana atual; reancorar a temporada; ler o texto do atleta com LLM;
 notificação push.
@@ -99,14 +104,19 @@ notificação push.
 - **CA24** — **Dado** atleta com lesão ativa, sem pedido, **quando** o treinador libera com a
   observação "retorno gradual", **então** o atleta lê a decisão e a observação pelo canal desta
   fatia.
-- **CA25** — **Dado** atleta com lesão ativa e pedido pendente, **quando** ele abre o perfil,
-  **então** vê o bloco de lesão com estado, desde quando e o pedido (a definir no design).
+- **CA25** — **Dado** atleta com lesão ativa e pedido pendente, **quando** ele abre o perfil no
+  app dele, **então** vê o bloco de lesão com estado, desde quando e o pedido; **dado** um
+  treinador que liberou com observação, o mesmo bloco mostra a decisão e a observação; **dado**
+  atleta sem lesão ativa, o bloco não aparece.
 
 ## Open Questions & Assumptions
 
 - **Iniciativa:** a confirmar com o fundador (ID não informado; não adivinhar).
 - **Fila:** só entra depois que o piloto da A mostrar uso.
 - **Por quanto tempo** o resultado da decisão fica visível no check-in (aberta desde a A).
-- **Perfil do atleta:** exploração de UX/UI, sem desenho fechado.
+  Proposto em 16/12: o aviso do check-in some no próximo check-in salvo, porque a leitura durável
+  passa a ficar no bloco do perfil (item 7). Aguarda confirmação do fundador.
+- **Perfil do atleta:** decidido em 16/12 — bloco na página de perfil do app do atleta, não aba
+  (página placeholder, sem shell de abas no app do atleta). O desenho visual fica para o design.
 - **Rebaes:** `add-pain-attention-signal`, `add-attention-reason-sem-sincronizacao`,
   `add-aviso-mensalidade`, `add-retention-radar-lite` (mesmos pontos da A).
