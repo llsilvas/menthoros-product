@@ -8,7 +8,8 @@ vem depois do design e do DoR. Onde a task veio da A, o número antigo está ent
 - [ ] 0.1 Gate de fila: piloto da A (`add-injury-clearance-flow`) com uso observado. Sem isso, não
       iniciar. verify: registros do piloto (eventos de `tb_injury_event`).
 - [ ] 0.2 Design das telas desta fatia (tela de espera em 3 passos, escala de 4 níveis com
-      carinhas, tela "Liberação de lesão", bloco de lesão no perfil do atleta). Falta.
+      carinhas, tela "Liberação de lesão", perfil do atleta com o brief de conteúdo do proposal).
+      Falta. Prompt do perfil em `design/prompt-perfil-atleta.md`.
 - [ ] 0.3 Product review, pre-mortem e DoR: rodar depois da A, não agora.
 - [ ] 0.4 Spec delta (`openspec/changes/refine-injury-clearance-ux/specs/`): escrever depois do
       design; a A já tem `athlete-injury-clearance` e `coach-injury-attention` para delta.
@@ -31,6 +32,11 @@ vem depois do design e do DoR. Onde a task veio da A, o número antigo está ent
 - [ ] 1.4 Canal da observação de decisão sem pedido (CA24): o que o `GET /me/lesao` devolve (ou a
       rota que o design fixar) quando o treinador libera sem pedido do atleta. Depende de 1.3 e do
       design (0.2). verify: teste do caso "sem pedido, com observação".
+- [ ] 1.5 (condicional à decisão de Open Question) `GET /api/v1/atletas/me/perfil` (`ATLETA`):
+      campos do `Atleta` (objetivo, nível, dias, volume, longão) e o onboarding quando concluído
+      (duração, restrições, modalidade, canal, marca/modelo), se a opção (a) for a escolhida; na
+      (b), nenhum endpoint novo e o front lê o onboarding e só exibe concluído. verify:
+      `@WebMvcTest` + `*IT` com `jwt()`.
 
 ## 2. Frontend: atleta
 
@@ -44,13 +50,23 @@ vem depois do design e do DoR. Onde a task veio da A, o número antigo está ent
       "Nada muda no seu plano até o treinador confirmar" e o botão vermelho "A dor voltou"
       (CA20, CA5). verify: teste Vitest + gate do front.
 - [ ] 2.3 (ex-4.2b) Resultado da decisão no check-in: "o treinador manteve a recuperação" /
-      "o treinador liberou" e a observação (CA9, CA20), texto neutro, sem conselho clínico; fechar
-      por quanto tempo fica visível. verify: teste Vitest.
-- [ ] 2.4 Bloco de lesão no perfil do atleta (CA25), no app dele (`AthleteProfilePage.tsx`):
-      bloco de leitura, não aba (a página é placeholder e o app do atleta não tem shell de abas);
-      lê `GET /me/lesao` e mostra lesão ativa, desde quando, o pedido pendente ou a última decisão
-      com a observação; sem lesão ativa, o bloco não aparece. Desenho visual no design (0.2).
-      verify: revisão de design + teste Vitest.
+      "o treinador liberou" e a observação (CA9, CA20), texto neutro, sem conselho clínico. O
+      aviso some no próximo check-in que o atleta salvar (decidido 16/12; a leitura durável é o
+      bloco do perfil, 2.4). verify: teste Vitest.
+- [ ] 2.4 Perfil do atleta: bloco de lesão (CA25), no app dele (`AthleteProfilePage.tsx`): bloco
+      de leitura, não aba; lê `GET /me/lesao` e mostra lesão ativa, desde quando, o pedido
+      pendente ou a última decisão com a observação; sem lesão ativa, o bloco não aparece.
+      Desenho visual no design (0.2).
+- [ ] 2.5 Perfil do atleta: seções de leitura (CA26), na mesma página e na ordem do brief:
+      identidade (nome, e-mail, assessoria, logo), "Como eu treino" (objetivo, nível, dias,
+      volume, longão, resumo da próxima prova com link para a tela de provas), relógio
+      (`IntervalsIcuConnectionCard` fica) e privacidade (aceite, versão e data; aviso quando
+      `lgpdConsentGranted = false`). CTA "Completar meu perfil" quando o onboarding está em
+      rascunho, abrindo o onboarding de 5 passos. Fonte conforme a Open Question de 1.5.
+      verify: teste Vitest + gate do front.
+- [ ] 2.6 Estados do perfil no design e no front: perfil incompleto, sem lesão, lesão ativa sem
+      sinal, pedido pendente, decisão recente e relógio desconectado (CA25, CA26). verify:
+      revisão de design + teste Vitest.
 
 ## 3. Frontend: treinador
 

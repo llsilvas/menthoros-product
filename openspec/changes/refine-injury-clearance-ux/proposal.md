@@ -42,9 +42,8 @@ olhando o histórico de dor das últimas 4 semanas, sem sair do Inbox.
    "A dor voltou". O estado vem do item 4.
 3. **Resultado da decisão no check-in**: "o treinador manteve a recuperação" / "o treinador
    liberou" e a observação do treinador no bloco do check-in, texto neutro e sem conselho
-   clínico. Fechar nesta spec por quanto tempo o resultado fica visível (pergunta aberta da A);
-   proposto em 16/12: some no próximo check-in salvo, com a leitura durável no bloco do perfil
-   (item 7).
+   clínico. Fechado em 16/12: o aviso fica visível só até o próximo check-in que o atleta
+   salvar; a leitura durável é o bloco do perfil (item 7).
 4. **`GET /api/v1/atletas/me/lesao`** (`ATLETA`): `temLesao`, `descricaoLesao` e o último
    `CLEARANCE_REQUESTED` (tipo, `status`, data do pedido, data e observação da decisão). A
    observação vem do primeiro `CLEARED` ou `CLEARANCE_DECLINED` posterior ao pedido; `CANCELLED`
@@ -63,14 +62,19 @@ olhando o histórico de dor das últimas 4 semanas, sem sair do Inbox.
    "Liberar…" com confirmação em dois passos). Sem volume/longão editáveis e sem reancorar. Sem
    lesão ativa → `409 SEM_LESAO_ATIVA`.
 7. **Bloco de lesão no perfil do atleta** (decidido 16/12: é o perfil no app dele,
-   `/athlete/profile`): um bloco de leitura na página de perfil, não uma aba — a página é
-   placeholder ("Em construção") e o app do atleta não tem shell de abas; o gesto de reportar
+   `/athlete/profile`): um bloco de leitura na página de perfil, não uma aba (a página é
+   placeholder "Em construção" e o app do atleta não tem shell de abas); o gesto de reportar
    continua no check-in. O bloco lê o `GET /me/lesao` e mostra lesão ativa, desde quando, o pedido
    pendente ou a última decisão com a observação. É a leitura durável do episódio: o aviso do
-   check-in (item 3) pode sumir no próximo check-in salvo sem perder a informação.
+   check-in (item 3) some no próximo check-in salvo sem perder a informação.
+7b. **Brief de conteúdo do Perfil do atleta** (16/12): o perfil passa a ter seções de leitura
+   (identidade, lesão, como eu treino, relógio, privacidade e dados, conta). O conteúdo, a fonte
+   de cada bloco e os estados estão na seção "Brief de conteúdo do Perfil do atleta" abaixo; o
+   prompt para o design está em `design/prompt-perfil-atleta.md`.
 
 Fora de escopo: reabrir a semana atual; reancorar a temporada; ler o texto do atleta com LLM;
-notificação push.
+notificação push; edição de dados do perfil (nome e e-mail vêm do Keycloak, o resto edita pelo
+onboarding); mensalidade e preferências de notificação.
 
 ## Capabilities
 
@@ -109,14 +113,69 @@ notificação push.
   treinador que liberou com observação, o mesmo bloco mostra a decisão e a observação; **dado**
   atleta sem lesão ativa, o bloco não aparece.
 
+- **CA26** — **Dado** atleta com onboarding concluído, **quando** abre o perfil no app dele,
+  **então** vê identidade (nome, e-mail, assessoria), "Como eu treino" (objetivo, nível,
+  experiência, dias, volume e longão) e o aceite de privacidade com versão e data; **dado**
+  onboarding em rascunho, "Como eu treino" mostra o disponível e o link "Completar meu perfil";
+  **dado** atleta sem lesão ativa, o bloco de lesão não aparece.
+
+## Brief de conteúdo do Perfil do atleta
+
+Decidido em 16/12: `athlete/profile` no app do atleta, seções de leitura (não aba). O gesto de
+reportar e pedir liberação continua no check-in; o perfil é só leitura. Insumo do desenho, prompt
+em `design/prompt-perfil-atleta.md`.
+
+Ordem na tela: Identidade, Lesão em acompanhamento (só com lesão ativa), Como eu treino, Relógio
+e integração, Privacidade e dados, Conta.
+
+1. **Identidade.** Avatar, nome, e-mail e assessoria (nome e logo). Fonte: `GET /api/v1/users/me`
+   (`avatarUrl`, `nome`, `email`, `assessoria.nome`, `assessoria.logoUrl`). Sem edição aqui: nome e
+   e-mail vêm do Keycloak. "Membro desde" fica fora: não há `createdAt` no DTO.
+2. **Lesão em acompanhamento.** Fonte: `GET /api/v1/atletas/me/lesao` (item 4 e 5). Estados:
+   - lesão ativa sem pedido: "Lesão em acompanhamento", desde quando, descrição e a fase de volta
+     aos treinos com data-fim;
+   - reporte sem decisão: "Reportado em dd/mm" e "aguardando seu treinador";
+   - pedido pendente: "Pedido de liberação em dd/mm" e "aguardando seu treinador";
+   - liberado: "Treinador liberou em dd/mm" e a observação, quando houver;
+   - mantido: "Treinador manteve a restrição em dd/mm" e a observação, quando houver.
+   Contrato em aberto (ver Open Questions): o `GET /me/lesao` precisa devolver a última decisão
+   do episódio haja ou não pedido, a fase de volta aos treinos (hoje `plannerPhase` não sai em
+   DTO) e "desde quando" (primeiro evento do episódio aberto; lesão marcada pelo treinador não
+   tem evento, então a linha não aparece).
+3. **Como eu treino.** Campos que vivem no `Atleta`: objetivo, nível de experiência, dias
+   disponíveis, volume semanal e longão máximo, mais o resumo da próxima prova (nome, data,
+   distância; fonte `GET /api/v1/atletas/me/provas`, que a tela de provas já usa, então aqui é
+   resumo e link, sem duplicar a lista). Campos que só existem no onboarding: duração por sessão,
+   restrições, modalidade, canal (Garmin/Intervals) e marca/modelo do relógio; fonte
+   `GET /api/v1/atletas/{atletaId}/onboarding` (o `ATLETA` pode ler o próprio id), que devolve
+   rascunho e só copia parte dos campos para o `Atleta` na conclusão. Editar é abrir o onboarding
+   de 5 passos: não há edição campo a campo.
+4. **Relógio e integração.** O `IntervalsIcuConnectionCard` já está na página e fica; marca e
+   modelo do relógio aparecem em um lugar só (aqui ou no item 3).
+5. **Privacidade e dados.** O `TrajectoryPrivacyCard` já está na página e fica. Aceite e
+   vigência: `lgpdConsentGranted`, `lgpdAcceptedPolicyVersion`, `lgpdConsentedAt` e
+   `lgpdCurrentPolicyVersion` (de `GET /users/me`); com `lgpdConsentGranted = false`, aviso de
+   política nova e o caminho para aceitar (mesmo componente do coach). Exportar ou apagar dados
+   não existe para o atleta: fica fora.
+6. **Conta.** Sair, que já está na página.
+
+Estados a desenhar: perfil incompleto (onboarding em rascunho), sem lesão, lesão ativa sem
+sinal, pedido pendente, decisão recente (liberado ou mantido), relógio desconectado.
+
 ## Open Questions & Assumptions
 
 - **Iniciativa:** a confirmar com o fundador (ID não informado; não adivinhar).
 - **Fila:** só entra depois que o piloto da A mostrar uso.
-- **Por quanto tempo** o resultado da decisão fica visível no check-in (aberta desde a A).
-  Proposto em 16/12: o aviso do check-in some no próximo check-in salvo, porque a leitura durável
-  passa a ficar no bloco do perfil (item 7). Aguarda confirmação do fundador.
-- **Perfil do atleta:** decidido em 16/12 — bloco na página de perfil do app do atleta, não aba
-  (página placeholder, sem shell de abas no app do atleta). O desenho visual fica para o design.
+- **Decidido (16/12):** o aviso de decisão no check-in some no próximo check-in que o atleta
+  salvar; a leitura durável é o bloco do perfil (item 7).
+- **Perfil do atleta:** decidido em 16/12: bloco na página de perfil do app do atleta, não aba
+  (página placeholder, sem shell de abas no app do atleta).
+- **Perfil, fonte de "Como eu treino":** `GET /atletas/{id}` é `TECNICO`/`ADMIN` hoje e o
+  onboarding devolve rascunho. Opções: (a) criar `GET /api/v1/atletas/me/perfil` com os campos do
+  `Atleta` e o onboarding quando concluído; (b) ler o onboarding e exibir só com status
+  concluído. Decidir antes da spec delta.
+- **Perfil, contrato do `GET /me/lesao`:** precisa devolver a última decisão do episódio mesmo
+  sem pedido (CA24) e a fase de volta aos treinos (`plannerPhase` não sai em DTO hoje). Ver
+  pontos 5 e 7 da revisão do design de 16/12; ajustar o item 4 na spec delta.
 - **Rebaes:** `add-pain-attention-signal`, `add-attention-reason-sem-sincronizacao`,
   `add-aviso-mensalidade`, `add-retention-radar-lite` (mesmos pontos da A).
