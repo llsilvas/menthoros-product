@@ -117,11 +117,11 @@ onboarding); mensalidade e preferências de notificação.
 
 - **CA26** — **Dado** atleta com onboarding concluído, **quando** abre o perfil no app dele,
   **então** vê identidade (nome, e-mail, assessoria), "O que eu contei" (objetivo, nível,
-  modalidade, dias, duração por sessão, volume semanal máximo declarado, maior treino recente,
-  próxima prova) e o aceite de privacidade com versão e data, e **não** vê volume nem longão do
-  plano, fase, FC, pace ou limiar; **dado** onboarding em rascunho, "O que eu contei" mostra o
-  disponível e o link "Completar meu perfil"; **dado** atleta sem lesão ativa, o bloco de lesão
-  não aparece.
+  modalidade, dias, tempo por treino, próxima prova) e o aceite de privacidade com versão e data;
+  **não** vê volume semanal declarado, maior treino recente, percepção de condicionamento,
+  restrições nem histórico de lesões, e **não** vê volume nem longão do plano, fase, FC, pace ou
+  limiar; **dado** onboarding em rascunho, "O que eu contei" mostra o disponível e o link
+  "Completar meu perfil"; **dado** atleta sem lesão ativa, o bloco de lesão não aparece.
 
 ## Brief de conteúdo do Perfil do atleta
 
@@ -150,12 +150,12 @@ CTL/ATL e volume executado são do treinador e não aparecem no perfil.
    do episódio haja ou não pedido, a fase de volta aos treinos (hoje `plannerPhase` não sai em
    DTO) e "desde quando" (primeiro evento do episódio aberto; lesão marcada pelo treinador não
    tem evento, então a linha não aparece).
-3. **O que eu contei.** Só o que o atleta declarou no onboarding: objetivo, nível de
-   experiência, modalidade, dias disponíveis, duração por sessão, volume semanal máximo ("até
-   12 km", é limite que ele declarou, não volume de plano), maior treino recente, restrições e o
-   resumo da próxima prova (nome, data, distância; fonte `GET /api/v1/atletas/me/provas`, que a
-   tela de provas já usa, então aqui é resumo e link, sem duplicar a lista). Relógio (marca,
-   modelo, canal Garmin/Intervals) vai para o bloco 4. Fonte: `GET /api/v1/atletas/{atletaId}/onboarding`
+3. **O que eu contei.** Só o que o atleta declarou no onboarding, e só o que ele consegue
+   responder ao entrar na assessoria: objetivo, nível de experiência, modalidade (quando
+   declarada), dias disponíveis, tempo por treino e o resumo da próxima prova (nome, data,
+   distância; fonte `GET /api/v1/atletas/me/provas`, que a tela de provas já usa, então aqui é
+   resumo e link, sem duplicar a lista). Relógio (marca, modelo, canal Garmin/Intervals) vai para
+   o bloco 4. Fonte: `GET /api/v1/atletas/{atletaId}/onboarding`
    (o `ATLETA` pode ler o próprio id), que devolve todos os campos declarados inclusive em
    rascunho, mais o `Atleta` para os campos que o treinador edita no AtletaDialog (objetivo,
    nível, dias). Na conclusão o onboarding copia para o `Atleta` só objetivo, nível, dias, volume
@@ -165,6 +165,11 @@ CTL/ATL e volume executado são do treinador e não aparecem no perfil.
    Fica fora do perfil, porque é do treinador ou derivado: volume e longão do plano,
    `distanciaMaximaLongo` (não tem writer no backend), dia preferido do longão, FC, limiar, pace,
    VO2max, CTL/ATL, fase do plano e percepção de condicionamento (insumo do treinador).
+   Fica fora também, decidido em 16/12, o que o atleta declarou no onboarding mas não sabe
+   responder enquanto iniciante: volume semanal máximo (no onboarding é obrigatório, ver Open
+   Questions), maior treino recente e percepção de condicionamento. "Restrições" não tem campo no
+   onboarding do atleta e "histórico de lesões" é texto clínico do onboarding: os dois ficam fora
+   (a lesão atual é o bloco 2).
 4. **Relógio e integração.** O `IntervalsIcuConnectionCard` já está na página e fica, com a
    marca, o modelo e o canal declarados no onboarding ao lado do estado da conexão. Não repetir no
    item 3.
@@ -197,5 +202,11 @@ sinal, pedido pendente, decisão recente (liberado ou mantido), relógio descone
 - **Perfil, contrato do `GET /me/lesao`:** precisa devolver a última decisão do episódio mesmo
   sem pedido (CA24) e a fase de volta aos treinos (`plannerPhase` não sai em DTO hoje). Ver
   pontos 5 e 7 da revisão do design de 16/12; ajustar o item 4 na spec delta.
+- **Onboarding pede dado que o iniciante não sabe (fora do escopo desta fatia):** o passo
+  Disponibilidade exige `volumeSemanalMax` para avançar
+  (`AthleteOnboardingPage.tsx`, `isValid` da etapa) e ainda pergunta `maiorTreinoRecenteKm` e
+  `percepcaoCondicionamento`; o perfil deixou de mostrar esses três. O onboarding precisa de
+  change própria para não obrigar o iniciante a inventar um volume (ex.: "não sei, quero que o
+  treinador defina" ou derivar do histórico). Não muda nesta fatia.
 - **Rebaes:** `add-pain-attention-signal`, `add-attention-reason-sem-sincronizacao`,
   `add-aviso-mensalidade`, `add-retention-radar-lite` (mesmos pontos da A).

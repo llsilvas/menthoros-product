@@ -52,17 +52,20 @@ A observação é texto do treinador: mostre como citação, nunca como conselho
 
 ### 3. O que eu contei
 
-Só o que o atleta declarou no onboarding. Linhas rotuladas, leitura, sem edição campo a campo:
+Só o que o atleta declarou no onboarding, e só o que ele consegue responder ao entrar na
+assessoria. Linhas rotuladas, leitura, sem edição campo a campo:
 
-- Objetivo: `[Correr 21 km em 1h50]`
+- Objetivo: `[Correr 5 km sem parar]`
 - Nível: `[Iniciante / Intermediário / Avançado]`
-- Modalidade: `[Corrida de rua]`
+- Modalidade: `[Corrida de rua]` (quando declarada; vazio, a linha não aparece)
 - Dias disponíveis: `[ter, qui, sáb]`
-- Duração por sessão: `até [45 min]`
-- Volume semanal: `até [12 km]` (limite que ele declarou ter disponibilidade, não o volume do plano)
-- Maior treino recente: `[10 km]`
-- Restrições: `[joelho direito]` (quando houver; vazio, a linha não aparece)
-- Próxima prova: `[Meia de Serra] · 07 dez · 21 km`, com link "Ver minhas provas"
+- Tempo por treino: `até [40 min]`
+- Próxima prova: `[Corrida da Cidade] · 07 dez · 5 km`, com link "Ver minhas provas"
+
+Não desenhe neste bloco volume semanal, maior treino recente nem percepção de condicionamento:
+são insumo do treinador para montar o plano e o atleta iniciante não sabe respondê-los. Também
+não desenhe "restrições" (não existe campo no onboarding do atleta) nem histórico de lesões (a
+lesão atual é o bloco 2; histórico é texto clínico do onboarding e não entra no perfil).
 
 Quando o onboarding está em rascunho (perfil incompleto), o bloco mostra o que existe e um botão
 secundário "Completar meu perfil". Diga em uma linha o que falta ("faltam 2 passos").
@@ -119,6 +122,11 @@ mesma estrutura do canvas existente, com `title` em PT-BR.
 - O perfil só mostra o que o atleta declarou (onboarding) ou o dado da conta. Não desenhe dados
   do treinador ou derivados: volume e longão do plano, fase, FC, pace, limiar, VO2max, CTL/ATL,
   volume executado.
+- Também não aparecem no perfil os insumos de plano que o atleta declarou no onboarding mas não
+  sabe responder enquanto iniciante: volume semanal máximo, maior treino recente e percepção de
+  condicionamento. Eles ficam com o treinador.
+- "Restrições" não tem campo no onboarding do atleta e "histórico de lesões" é texto clínico:
+  não desenhe nenhum dos dois.
 - "Membro desde" não existe: não desenhe.
 - Mensalidade e preferências de notificação não existem para o atleta: não desenhe.
 - O app não usa abas em nenhuma tela do atleta: o perfil é uma página só.
@@ -141,6 +149,9 @@ forem dados do atleta ou da assessoria.
 
 - Ordem fixa: Identidade, Lesão (só com lesão ativa), O que eu contei, Relógio, Privacidade,
   Conta.
+- O bloco "O que eu contei" só traz objetivo, nível, modalidade, dias, tempo por treino e próxima
+  prova; não traz volume, maior treino recente, percepção de condicionamento, restrições nem
+  histórico de lesões.
 - Os cinco estados de lesão existem e são visualmente distintos entre si.
 - Bloco de lesão não aparece sem lesão ativa.
 - Texto em "treinador", sem termo clínico e sem jargão técnico.

@@ -59,13 +59,13 @@ vem depois do design e do DoR. Onde a task veio da A, o número antigo está ent
       Desenho visual no design (0.2).
 - [ ] 2.5 Perfil do atleta: seções de leitura (CA26), na mesma página e na ordem do brief:
       identidade (nome, e-mail, assessoria, logo), "O que eu contei" (objetivo, nível, modalidade,
-      dias, duração por sessão, volume semanal máximo e maior treino recente declarados,
-      restrições, resumo da próxima prova com link para a tela de provas), relógio
-      (`IntervalsIcuConnectionCard` com marca, modelo e canal do onboarding) e privacidade
-      (aceite, versão e data; aviso quando `lgpdConsentGranted = false`). Não mostrar dados do
-      treinador (volume/longão do plano, fase, FC, pace, limiar). CTA "Completar meu perfil"
-      quando o onboarding está em rascunho, abrindo o onboarding de 5 passos. Fonte conforme a
-      Open Question de 1.5. verify: teste Vitest + gate do front.
+      dias, tempo por treino e resumo da próxima prova com link para a tela de provas; sem volume
+      semanal, maior treino recente, percepção de condicionamento, restrições nem histórico de
+      lesões), relógio (`IntervalsIcuConnectionCard` com marca, modelo e canal do onboarding) e
+      privacidade (aceite, versão e data; aviso quando `lgpdConsentGranted = false`). Não mostrar
+      dados do treinador (volume/longão do plano, fase, FC, pace, limiar). CTA "Completar meu
+      perfil" quando o onboarding está em rascunho, abrindo o onboarding de 5 passos. Fonte
+      conforme a Open Question de 1.5. verify: teste Vitest + gate do front.
 - [ ] 2.6 Estados do perfil no design e no front: perfil incompleto, sem lesão, lesão ativa sem
       sinal, pedido pendente, decisão recente e relógio desconectado (CA25, CA26). verify:
       revisão de design + teste Vitest.
