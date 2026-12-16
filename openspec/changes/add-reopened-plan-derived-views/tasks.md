@@ -106,7 +106,7 @@ contra produção.
 
 **Estado:** VALIDATION_PENDING
 
-Engenharia concluída em 2026-12-15: backend #292 (`20fa9c7f`) e front #251 (`9e076065`) mergeados em `develop`. Deploy no ambiente de testes **não observado** por esta sessão; a V1 depende de verificar o SHA em execução.
+Engenharia concluída em 2026-12-15: backend #292 (`20fa9c7f`) e front #251 (`9e076065`) mergeados em `develop`. Deploy em testes (Railway, ambiente `develop`) observado em 2026-12-15: backend `20fa9c7f` (SUCCESS, depois `SLEEPING` por ociosidade) e front `9e076065` (idem), os commits de merge dos PRs. A V1 ainda não foi executada; o primeiro acesso acorda os serviços. Produção (`main`) segue em `421da059`/`3df23bdf`, sem esta change.
 
 Depende de autorização específica do fundador. Nenhum gap se encerra com o merge.
 
