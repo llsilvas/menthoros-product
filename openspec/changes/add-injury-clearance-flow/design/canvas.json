@@ -18,13 +18,6 @@
       "title": "Atleta · check-in com sinal",
       "is_interactive": true
     },
-    "AtletaAguardando.dc.html": {
-      "x": 470,
-      "y": 0,
-      "w": 390,
-      "h": 844,
-      "title": "Atleta · aguardando o coach"
-    },
     "CoachFila.dc.html": {
       "x": 940,
       "y": 0,
@@ -34,42 +27,12 @@
       "expand": "fill",
       "is_interactive": true
     },
-    "CoachLiberacao.dc.html": {
-      "x": 2380,
-      "y": 0,
-      "w": 1360,
-      "h": 1080,
-      "title": "Coach · decisão de liberação",
-      "expand": "fill",
-      "is_interactive": true
-    },
     "AtletaLesaoNova.dc.html": {
       "x": 0,
       "y": 1300,
       "w": 390,
       "h": 844,
       "title": "Atleta · lesão nova (sem lesão ativa)"
-    },
-    "AtletaAguardandoMedico.dc.html": {
-      "x": 470,
-      "y": 1300,
-      "w": 390,
-      "h": 844,
-      "title": "Atleta · aguardando (liberado pelo médico)"
-    },
-    "AtletaDecisaoMantida.dc.html": {
-      "x": 940,
-      "y": 1300,
-      "w": 390,
-      "h": 844,
-      "title": "Atleta · treinador manteve a recuperação"
-    },
-    "AtletaDecisaoLiberada.dc.html": {
-      "x": 1410,
-      "y": 1300,
-      "w": 390,
-      "h": 844,
-      "title": "Atleta · treinador liberou"
     },
     "CoachDorReportada.dc.html": {
       "x": 1880,

@@ -65,6 +65,43 @@
       "w": 390,
       "h": 1349,
       "title": "Perfil · relógio desconectado e aceite vencido"
+    },
+    "CoachLiberacao.dc.html": {
+      "x": 0,
+      "y": 1500,
+      "w": 1360,
+      "h": 1080,
+      "title": "Coach · decisão de liberação",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "AtletaAguardando.dc.html": {
+      "x": 1440,
+      "y": 1500,
+      "w": 390,
+      "h": 844,
+      "title": "Atleta · aguardando o coach"
+    },
+    "AtletaAguardandoMedico.dc.html": {
+      "x": 1910,
+      "y": 1500,
+      "w": 390,
+      "h": 844,
+      "title": "Atleta · aguardando (liberado pelo médico)"
+    },
+    "AtletaDecisaoLiberada.dc.html": {
+      "x": 2380,
+      "y": 1500,
+      "w": 390,
+      "h": 844,
+      "title": "Atleta · treinador liberou"
+    },
+    "AtletaDecisaoMantida.dc.html": {
+      "x": 2850,
+      "y": 1500,
+      "w": 390,
+      "h": 844,
+      "title": "Atleta · treinador manteve a recuperação"
     }
   },
   "order": [
