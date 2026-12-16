@@ -1,0 +1,98 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-16T12:00:00Z"
+  },
+  "title": "Perfil do atleta — leitura dos dados, da lesão e da privacidade",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "PerfilSemLesao.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 1146,
+      "title": "Perfil · sem lesão"
+    },
+    "PerfilLesaoAtiva.dc.html": {
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 1279,
+      "title": "Perfil · lesão ativa, sem pedido"
+    },
+    "PerfilLesaoReportada.dc.html": {
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 1344,
+      "title": "Perfil · lesão reportada, sem decisão"
+    },
+    "PerfilPedidoPendente.dc.html": {
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 1374,
+      "title": "Perfil · pedido de liberação pendente"
+    },
+    "PerfilDecisaoLiberado.dc.html": {
+      "x": 1880,
+      "y": 0,
+      "w": 390,
+      "h": 1400,
+      "title": "Perfil · treinador liberou"
+    },
+    "PerfilDecisaoMantido.dc.html": {
+      "x": 2350,
+      "y": 0,
+      "w": 390,
+      "h": 1400,
+      "title": "Perfil · treinador manteve a restrição"
+    },
+    "PerfilIncompleto.dc.html": {
+      "x": 2820,
+      "y": 0,
+      "w": 390,
+      "h": 1084,
+      "title": "Perfil · onboarding em rascunho"
+    },
+    "PerfilRelogioDesconectado.dc.html": {
+      "x": 3290,
+      "y": 0,
+      "w": 390,
+      "h": 1349,
+      "title": "Perfil · relógio desconectado e aceite vencido"
+    }
+  },
+  "order": [
+    "PerfilSemLesao.dc.html",
+    "PerfilLesaoAtiva.dc.html",
+    "PerfilLesaoReportada.dc.html",
+    "PerfilPedidoPendente.dc.html",
+    "PerfilDecisaoLiberado.dc.html",
+    "PerfilDecisaoMantido.dc.html",
+    "PerfilIncompleto.dc.html",
+    "PerfilRelogioDesconectado.dc.html"
+  ],
+  "notes": {
+    "titulo": {
+      "x": 0,
+      "y": -300,
+      "text": "Perfil do atleta: leitura dos dados, da lesão e da privacidade",
+      "kind": "title1",
+      "maxW": 3680
+    }
+  },
+  "designSystems": [
+    {
+      "title": "Menthoros",
+      "namespace": "menthoros",
+      "artifact": "https://claude.ai/artifact/BGqq4n6Y83Mw8ovomXUnk2",
+      "version": "1795272577-0f05",
+      "copiedAt": "2026-11-28T12:00:00Z"
+    }
+  ]
+}
