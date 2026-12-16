@@ -107,10 +107,11 @@ tela de liberação, sem endpoint próprio de evidência nem campo de perfil.
 e `LIBERACAO_SOLICITADA` (`ALTA`, peso 15) no mesmo atleta, o item SHALL ter `primaryReason =
 LESAO_REPORTADA`, severidade `CRITICA`, e as evidências dos dois sinais no mesmo item, com as do
 principal primeiro. A ciência SHALL tirar só o `LESAO_REPORTADA`; o `LIBERACAO_SOLICITADA` SHALL
-continuar na fila sem nova avaliação.
+continuar na fila sem nova avaliação. Os dois motivos só coexistem com o `REPORTED` ainda sem ciência
+e o pedido vindo depois: reportar com pedido `PENDING` cancela o pedido (`athlete-injury-clearance`).
 
-#### Scenario: Reporte com pedido pendente no mesmo item
-- **WHEN** o atleta com pedido `PENDING` reporta "a dor voltou" e a fila roda
+#### Scenario: Reporte sem ciência e pedido pendente no mesmo item
+- **WHEN** o atleta com lesão ativa reporta "a dor voltou" em 30/11, o treinador ainda não dá ciência, o atleta sinaliza `SEM_DOR` em 02/12 e a fila roda
 - **THEN** o item tem `primaryReason = LESAO_REPORTADA`, severidade `CRITICA`, e as evidências dos dois motivos
 
 #### Scenario: Ciência deixa o pedido na fila

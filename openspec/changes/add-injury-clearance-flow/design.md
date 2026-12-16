@@ -32,12 +32,20 @@ CREATE TABLE IF NOT EXISTS tb_injury_event (
     text VARCHAR(500),
     request_status VARCHAR(20) CHECK (request_status IN ('PENDING','CONFIRMED','DECLINED','CANCELLED')),
     resolved_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX IF NOT EXISTS idx_injury_event_tenant_athlete ON tb_injury_event(tenant_id, athlete_id, created_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS uk_injury_event_pending
     ON tb_injury_event(athlete_id) WHERE request_status = 'PENDING';
 ```
+
+`created_at` usa `clock_timestamp()`, não `NOW()`: em PostgreSQL `NOW()` é o início da transação, e
+mais de um evento é gravado na mesma transação (reporte com pedido pendente grava `REPORTED` e resolve
+o pedido; a ciência e a liberação também), o que daria o mesmo instante a eventos em ordem.
+`clock_timestamp()` avança dentro da transação. O mesmo vale para `resolved_at`, preenchido no
+`UPDATE` com `clock_timestamp()` (ou pelo service com `Instant.now()`), e a entidade não escreve
+`created_at` (`insertable = false, updatable = false`): o valor vem do banco. A ordem dos eventos no
+episódio e a do índice são por `created_at`.
 
 `request_status` só existe em `CLEARANCE_REQUESTED`; é a única coluna que muda depois do insert
 (`PENDING → CONFIRMED | DECLINED | CANCELLED`; `CANCELLED` quando o atleta reporta dor com o pedido
@@ -80,7 +88,10 @@ sinal de dor: realizado sem feedback não conta nem como dor nem como sem dor. O
 **Dois motivos no mesmo atleta:** `montarItem` gera um item por atleta e escolhe o principal por
 severidade e depois por peso. Com `LESAO_REPORTADA` (`CRITICA`, 60) e `LIBERACAO_SOLICITADA`
 (`ALTA`, 15) juntos, `primaryReason = LESAO_REPORTADA`, as evidências dos dois vão no mesmo item
-(principal primeiro) e a ciência tira só o `LESAO_REPORTADA` — o pedido continua na fila.
+(principal primeiro) e a ciência tira só o `LESAO_REPORTADA` — o pedido continua na fila. Eles só
+coexistem com o `REPORTED` sem ciência e o pedido vindo depois: reportar com pedido `PENDING` cancela
+o pedido (spec `athlete-injury-clearance`, "Reporte com lesão ativa cancela o pedido pendente"), então
+não há caminho de "reporte que mantém o pedido".
 
 Avaliadores puros (`evaluateReportedInjury`, `evaluateClearanceRequest`) recebem records, como os
 outros. A query busca os eventos do episódio aberto **sem limite de idade** (pre-mortem Codex: uma

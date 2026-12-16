@@ -232,7 +232,13 @@ A tabela `tb_injury_event` SHALL guardar os eventos `REPORTED`, `CLEARANCE_REQUE
 `CLEARANCE_REQUESTED` e SHALL ser a única coluna alterada depois do insert (com `resolved_at`), nas
 transições `PENDING → CONFIRMED | DECLINED | CANCELLED`. O sinal do atleta SHALL NOT ter `text`. Um índice
 parcial único, `uk_injury_event_pending`, SHALL garantir um `PENDING` por atleta, e toda consulta SHALL
-filtrar por `tenant_id`. O estado da lesão SHALL continuar em `tb_atleta`.
+filtrar por `tenant_id`. O estado da lesão SHALL continuar em `tb_atleta`. `created_at` SHALL ser gerado
+pelo banco com `clock_timestamp()` (não `NOW()`, que é o início da transação), para que dois eventos
+gravados na mesma transação tenham instantes distintos, e a ordem dos eventos SHALL ser por `created_at`.
+
+#### Scenario: Eventos da mesma transação em ordem
+- **WHEN** o atleta com pedido `PENDING` reporta "a dor voltou" em 30/11 e o serviço grava o `REPORTED` e muda o pedido para `CANCELLED` na mesma transação
+- **THEN** os dois eventos têm `created_at` distintos e o `REPORTED` é o mais recente
 
 #### Scenario: Segundo pendente rejeitado pelo índice
 - **WHEN** um segundo `CLEARANCE_REQUESTED` com `request_status = PENDING` é inserido para o atleta que já tem um pendente
