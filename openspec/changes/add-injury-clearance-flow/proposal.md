@@ -48,8 +48,9 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
    A semana já gerada ou aprovada **não** é reaberta (decisão de 28/11): quem mexe nela é o coach.
 2. **Sinalizar melhora** — `POST /api/v1/atletas/me/lesao/sinal-liberacao` com
    `tipo ∈ {SEM_DOR, LIBERADO_MEDICO}`, sem texto (o design não tem campo; menos dado sensível).
-   **Não** muda `temLesao`. Sem lesão ativa → `409`; com pedido pendente → `409` (revisão de
-   produto: sem estado `SUPERSEDED`; o atleta espera a decisão do coach).
+   **Não** muda `temLesao`. Sem lesão ativa → `409 SEM_LESAO_ATIVA`; com pedido pendente → `409
+   PEDIDO_JA_PENDENTE` (revisão de produto: sem estado `SUPERSEDED`; o atleta espera a decisão do
+   coach).
 3. **Atleta, no check-in de prontidão** (design: "Atleta · check-in com sinal"): com lesão ativa,
    o bloco "Lesão em acompanhamento" (descrição e selo de modo seguro), a dor do dia, os dois
    sinais e o botão vermelho.
@@ -80,7 +81,8 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
 5. **Confirmar liberação** — `POST /api/v1/atletas/{id}/lesao/liberacao`: aplica a regra da
    `add-injury-clearance-coach` (`dataUltimaLesao = hoje`, descrição para o histórico, `temLesao =
    false`), resolve o pedido pendente como `CONFIRMED` e grava quem liberou. Funciona com ou sem
-   pedido do atleta. Aceita `observacao` opcional (até 500), mostrada ao atleta.
+   pedido do atleta. Aceita `observacao` opcional (até 500), mostrada ao atleta. Sem lesão ativa →
+   `409 SEM_LESAO_ATIVA`.
 6. **Recusar pedido** ("Manter restrição" no design) —
    `POST /api/v1/atletas/{id}/lesao/sinal-liberacao/recusa` com a mesma `observacao` opcional:
    pedido vira `DECLINED`; o atleta vê "o treinador manteve a recuperação" e a observação.
@@ -88,7 +90,7 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
    `LESAO_REPORTADA` da fila. Não muda a lesão. Mantido apesar da sugestão de corte da revisão de
    produto: sem ciência explícita, um item `CRITICA` só sairia da fila se o coach editasse o plano ou
    liberasse. O caso comum ("vi, a recuperação gerada está certa, não preciso mexer") ficaria preso
-   no topo da fila.
+   no topo da fila. Idempotente: sem `LESAO_REPORTADA` em aberto, responde `204` sem gravar evento.
 8. **Front do coach, a partir do Inbox:**
    - Rótulos "Liberação de lesão" e "Dor reportada" (`REASON_LABEL`, `MOTIVO_TEXTO`). A evidência do
      item 4 aparece no card como a dos outros motivos.
@@ -116,7 +118,8 @@ tabela é trilha e fonte da fila.
 
 9. **Onboarding concluído não mexe mais na lesão.** Hoje `salvarRascunho` não bloqueia depois de
    `COMPLETO` e `concluirOnboarding` pode rodar de novo, copiando `temLesao`, data e histórico do
-   rascunho (`OnboardingServiceImpl.java:225-228, 295-298`). O atleta consegue se liberar sozinho.
+   rascunho (`services/onboarding/impl/OnboardingServiceImpl.java:225-228, 295-298`). O atleta
+   consegue se liberar sozinho.
    Depois de `COMPLETO`, os campos de lesão do rascunho são ignorados na conclusão (o restante segue
    como hoje).
 10. **Liberar exige ter visto o reporte.** O diálogo aberto antes de um reporte mandaria o `false`
@@ -188,10 +191,10 @@ passos.
 
 - `athlete-injury-clearance`: reporte de lesão pelo atleta, pedido de liberação, confirmação ou recusa
   pelo coach, e a trilha de eventos.
-
-### Modified Capabilities
-
-- `coach-attention-queue` (fila): motivos `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA`.
+- `coach-injury-attention`: motivos `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA` na fila de atenção,
+  evidência de dor e regra de episódio. (Era `Modified Capabilities` → `coach-attention-queue`, que
+  não existe em `openspec/specs/`; mesmo caminho do irmão `add-pain-attention-signal`, que criou
+  `coach-pain-attention`.)
 
 ## Impact
 
@@ -200,8 +203,9 @@ passos.
 `InjuryClearanceService` (reusa a regra de liberação da change anterior, extraída para um método
 compartilhado), controller novo `InjuryClearanceController` (`/me/lesao/*` e `/{id}/lesao/*`, com
 as duas leituras dos itens 11 e 12), função pura do histórico de dor por semana,
-migration **V123 ou posterior** (última em `develop` em 03/12: `V122`;
-revalidar no PR), exceção `409` com `code` + handler (criada aqui; a fatia 2 da dor reusa).
+migration **V125** (próxima livre em `develop` em 16/12; `V124` é
+`add_derived_review_fields`; revalidar no PR), exceção `409` com `code` + handler (criada aqui;
+a fatia 2 da dor reusa).
 
 **Frontend:** check-in do atleta (bloco de lesão, dor em 4 níveis, tela de espera),
 `coachInboxHelpers.ts`, `types/Coach.ts`, tela nova "Liberação de lesão" do coach (rota nova, aberta
@@ -241,15 +245,15 @@ front quebra o build se faltar rótulo — é o aviso desejado.
   conta), **quando** o atleta sinaliza `SEM_DOR` em 28/11, **então**
   `temLesao` segue `true`, existe pedido `PENDING`, e a fila mostra `LIBERACAO_SOLICITADA` com
   "9 dias seguidos sem dor", "4 treinos sem dor" e "última dor 19/11 · leve".
-- **CA7** — **Dado** pedido pendente, **quando** o atleta sinaliza `LIBERADO_MEDICO`, **então** `409`
-  e o pedido pendente continua o mesmo.
+- **CA7** — **Dado** pedido pendente, **quando** o atleta sinaliza `LIBERADO_MEDICO`, **então** `409
+  PEDIDO_JA_PENDENTE` e o pedido pendente continua o mesmo.
 - **CA8** — **Dado** pedido pendente, **quando** o coach confirma em 28/11, **então** a regra da
   `add-injury-clearance-coach` é aplicada, o pedido vira `CONFIRMED`, o evento `CLEARED` tem o
   `user_id` do coach, e o motivo sai da fila.
 - **CA9** — **Dado** pedido pendente, **quando** o coach recusa com a observação "mais uma semana",
   **então** o pedido vira `DECLINED`, a lesão continua ativa e o check-in do atleta mostra "o
   treinador manteve a recuperação" e "mais uma semana".
-- **CA10** — **Dado** atleta sem lesão, **quando** sinaliza melhora, **então** `409`.
+- **CA10** — **Dado** atleta sem lesão, **quando** sinaliza melhora, **então** `409 SEM_LESAO_ATIVA`.
 - **CA11** — **Dado** coach de outro tenant, **quando** chama qualquer `/{id}/lesao/*`, **então**
   `404`, sem efeito.
 - **CA12** — **Dado** atleta autenticado, **quando** chama os endpoints `/me`, **então** só o próprio
@@ -325,14 +329,35 @@ só a mediana.
     `production` antes do deploy que habilita o relato (task 0.2);
   - definir retenção: `deleteAtleta` é soft delete, então o `ON DELETE CASCADE` de
     `tb_injury_event` nunca dispara. Os textos de `tb_injury_event` são anonimizados no
-    `deleteAtleta`, no mesmo padrão do ledger de LLM (`add-plan-generation-ledger`, D7).
+    `deleteAtleta`, no mesmo padrão do ledger de LLM (`add-plan-generation-ledger`, D7), gravando
+    `text = null` (o ledger faz `set responseJson = null`).
 - **Aberto:** lesão ativa sem nenhum sinal por muitas semanas deveria gerar lembrete ao coach? Fora
   desta change; anotado para a fila.
 - **Decidido (15/12):** os textos que o atleta lê usam "treinador" (como o CA9); o canvas foi
   ajustado.
 - **Aberto:** por quanto tempo o resultado da decisão fica visível no check-in do atleta.
-- **Aberto:** o atleta deveria poder editar a descrição depois de reportar? Proposta: não; ele reporta
-  de novo pelo coach ou pelo canal de mensagem.
+- **Decidido (16/12):** o atleta não edita a descrição depois de reportar; não há endpoint nem campo
+  de edição, e um novo `POST /me/lesao` com lesão ativa registra outro `REPORTED` sem trocar
+  `descricaoLesao`.
+
+**Decisões da revisão de 16/12** (specs do delta, contra o código de `develop`):
+
+- **Capabilities:** duas novas, `athlete-injury-clearance` e `coach-injury-attention` (ver
+  "Capabilities").
+- **`LESAO_JA_ATIVA` sai:** nenhum fluxo o produz (reportar com lesão ativa é permitido), então não
+  está na lista de `code` do D6.
+- **`PEDIDO_JA_PENDENTE`:** `code` do `409` do sinal de melhora com pedido pendente.
+- **Sem lesão ativa:** `POST /{id}/lesao/liberacao` responde `409 SEM_LESAO_ATIVA`;
+  `POST /{id}/lesao/ciencia` é idempotente (`204`, sem gravar evento) quando não há
+  `LESAO_REPORTADA` em aberto.
+- **Dias seguidos sem dor:** só conta o dia com evidência explícita (`doresMusculares = 0` ou
+  realizado com sensações informadas e sem `DOR`); dia sem check-in nem realizado quebra a
+  sequência.
+- **Última dor vinda de `Sensacao.DOR`:** não tem nível 0–10; a evidência mostra "última dor 23/11 ·
+  treino" (check-in mantém leve/moderada/forte).
+- **`SugestaoCoachGeneratorJob`:** `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA` entram em
+  `MOTIVOS_IGNORADOS`.
+- **Migration:** `V125` (V124 já é `add_derived_review_fields` em `develop`).
 
 ## Revisão ponytail (03/12)
 

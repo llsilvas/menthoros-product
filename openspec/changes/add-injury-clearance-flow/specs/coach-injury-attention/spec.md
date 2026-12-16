@@ -1,0 +1,203 @@
+# Spec delta: coach-injury-attention
+
+> Capability nova: lesão reportada pelo atleta e pedido de liberação viram motivos da fila de atenção do
+> treinador, com a evidência para decidir em um clique. Os eventos, endpoints e regras de decisão são a
+> capability `athlete-injury-clearance`.
+
+## ADDED Requirements
+
+### Requirement: Lesão reportada entra na fila de atenção
+
+A fila de atenção SHALL produzir o motivo `LESAO_REPORTADA` (peso 60, severidade `CRITICA`) quando
+existe um evento `REPORTED` de autor `ATHLETE` sem `ACKNOWLEDGED`, `CLEARED` ou `CLEARANCE_DECLINED`
+posterior do coach, e `temLesao = true`. A evidência SHALL trazer a data do reporte e a descrição. O
+motivo SHALL sair da fila com a ciência, a liberação ou a recusa do coach. A avaliação SHALL respeitar o
+tenant e SHALL continuar sem escrita (leitura pura).
+
+#### Scenario: Lesão reportada aparece como CRITICA
+- **WHEN** o atleta sem lesão reporta "dor no joelho" em 26/11 e a fila roda em 27/11
+- **THEN** o item do atleta tem `primaryReason = LESAO_REPORTADA`, severidade `CRITICA` e a evidência traz 26/11 e "dor no joelho"
+
+#### Scenario: Ciência tira o motivo da fila
+- **WHEN** o coach chama `POST /{id}/lesao/ciencia` para o reporte de 26/11
+- **THEN** `LESAO_REPORTADA` sai da fila e a lesão continua ativa
+
+#### Scenario: Lesão já liberada
+- **WHEN** existe `REPORTED` de 26/11 sem ciência, mas `temLesao = false`
+- **THEN** não há `LESAO_REPORTADA`
+
+#### Scenario: Reporte com lesão ativa volta à fila
+- **WHEN** o coach deu ciência em 27/11 e o atleta reporta de novo em 30/11 ("a dor voltou")
+- **THEN** `LESAO_REPORTADA` volta à fila com a evidência de 30/11
+
+### Requirement: Pedido de liberação entra na fila de atenção
+
+A fila SHALL produzir o motivo `LIBERACAO_SOLICITADA` (peso 15, severidade `MEDIA`) enquanto existir
+pedido `PENDING`. O motivo SHALL sair da fila com a decisão do coach (confirmação ou recusa) ou com o
+cancelamento do pedido pelo atleta. O pedido SHALL permanecer na fila sem limite de idade. A evidência
+SHALL trazer: tipo e data do sinal, lesão registrada e desde quando, dias seguidos sem dor, treinos
+feitos sem dor desde a última dor, e última dor relatada (data e nível).
+
+#### Scenario: Pedido com evidência de dor
+- **WHEN** a lesão está ativa, os check-ins têm `doresMusculares` 3 em 19/11 e 0 de 20/11 a 28/11, há 4 realizados com sensações informadas e sem `DOR` depois de 19/11 (um realizado sem feedback não conta), e o atleta sinaliza `SEM_DOR` em 28/11
+- **THEN** `temLesao` segue `true`, existe pedido `PENDING` e a fila mostra `LIBERACAO_SOLICITADA` com "9 dias seguidos sem dor", "4 treinos sem dor" e "última dor 19/11 · leve"
+
+#### Scenario: Confirmação tira o pedido da fila
+- **WHEN** o coach confirma o pedido pendente em 28/11
+- **THEN** `LIBERACAO_SOLICITADA` sai da fila
+
+#### Scenario: Pedido de 120 dias continua na fila
+- **WHEN** existe um pedido `PENDING` criado há 120 dias e a fila roda
+- **THEN** `LIBERACAO_SOLICITADA` aparece
+
+### Requirement: Evidência de dor sem tabela nova
+
+A evidência de dor SHALL vir de duas fontes existentes, nos últimos 28 dias (de hoje − 27 a hoje): o
+`doresMusculares` do `CheckinProntidao` e o `Sensacao.DOR` dos `TreinoRealizado`. Um dia SHALL ter dor
+quando `doresMusculares ≥ 1` ou quando um realizado dele tem `DOR`. O nível da dor do check-in SHALL ser
+0 = sem dor, 1–3 leve, 4–6 moderada e 7–10 forte. "Treino sem dor" SHALL ser o realizado com sensações
+informadas e sem `DOR`; o realizado sem feedback SHALL NOT contar nem como dor nem como sem dor. Os
+realizados SHALL vir de `findWithSensacoesForPainWindow`, criada por `add-pain-attention-signal`, com
+início próprio de 28 dias; o helper `realizadosComSensacoes` (janela de 7 dias) SHALL NOT ser reusado. O
+cálculo SHALL ser uma função pura, entregue como evidência do item da fila e reusado pela leitura da
+tela de liberação, sem endpoint próprio de evidência nem campo de perfil.
+
+**Regras de contagem (16/12):**
+
+- "Dias seguidos sem dor" SHALL contar só o dia com evidência explícita: check-in com
+  `doresMusculares = 0` ou realizado com sensações informadas e sem `DOR`. Dia sem check-in nem
+  realizado SHALL quebrar a sequência.
+- "Última dor relatada" SHALL usar o nível do check-in quando houver check-in com `doresMusculares ≥ 1`
+  no dia; quando o dia só tiver `Sensacao.DOR`, SHALL usar o rótulo `treino` ("última dor 23/11 ·
+  treino"). Havendo os dois no mesmo dia, SHALL valer o nível do check-in.
+
+#### Scenario: Última dor leve de check-in
+- **WHEN** a última dor da janela é o check-in de 19/11 com `doresMusculares = 3`
+- **THEN** a evidência traz "última dor 19/11 · leve"
+
+#### Scenario: Dor moderada no check-in
+- **WHEN** a última dor da janela é um check-in com `doresMusculares = 5`
+- **THEN** a evidência traz o nível "moderada"
+
+#### Scenario: Realizado sem feedback
+- **WHEN** há 5 realizados depois da última dor, sendo 1 sem sensações informadas e 4 com sensações sem `DOR`
+- **THEN** a evidência traz "4 treinos sem dor"
+
+#### Scenario: Realizado com DOR conta como dor
+- **WHEN** a última dor do check-in é de 19/11 e há um realizado com `Sensacao.DOR` em 23/11
+- **THEN** a última dor relatada é "23/11 · treino" e os dias sem dor contam a partir dela
+
+#### Scenario: Dia sem check-in nem realizado quebra a sequência
+- **WHEN** há check-ins com 0 de 20/11 a 24/11, nenhum check-in nem realizado em 25/11, check-ins com 0 de 26/11 a 28/11, e o atleta sinaliza `SEM_DOR` em 28/11
+- **THEN** a evidência traz "3 dias seguidos sem dor"
+
+#### Scenario: Check-in e realizado com dor no mesmo dia
+- **WHEN** em 19/11 há check-in com `doresMusculares = 4` e realizado com `Sensacao.DOR`
+- **THEN** a última dor relatada é "19/11 · moderada"
+
+#### Scenario: Dor fora da janela de 28 dias
+- **WHEN** a única dor é de 80 dias atrás
+- **THEN** a evidência não traz dor na janela de 28 dias
+
+### Requirement: Os sinais olham só o episódio aberto
+
+`LESAO_REPORTADA` e `LIBERACAO_SOLICITADA` SHALL considerar só os eventos posteriores ao `CLEARED` mais
+recente do atleta. Um `REPORTED` ou um pedido de uma lesão já encerrada SHALL NOT contaminar a fila da
+lesão seguinte. A query dos eventos do episódio aberto SHALL NOT ter limite de idade e SHALL filtrar por
+`tenant_id` no `WHERE`. O cálculo SHALL NOT adicionar N+1 além do padrão atual de `montarItem`.
+
+#### Scenario: Reporte de uma lesão encerrada
+- **WHEN** existe `REPORTED` de 10/09 sem ciência, `CLEARED` de 05/10, e uma nova lesão sem reporte do atleta
+- **THEN** não há `LESAO_REPORTADA`
+
+#### Scenario: Pendência antiga do episódio aberto
+- **WHEN** o último `CLEARED` é de 05/10 e há um pedido `PENDING` de 20/10
+- **THEN** o pedido continua na fila em 15/12, sem sumir por idade
+
+### Requirement: Os sinais não dependem do flag de dor
+
+`LESAO_REPORTADA` e `LIBERACAO_SOLICITADA` SHALL ser avaliados independentemente de
+`app.coach.atencao.dor.enabled`, e a evidência de dor do pedido SHALL ser calculada mesmo com o flag em
+`false`. O flag SHALL continuar controlando só `DOR_RECORRENTE`.
+
+#### Scenario: Flag de dor desligado
+- **WHEN** `app.coach.atencao.dor.enabled = false`, o atleta reportou lesão e pediu liberação
+- **THEN** a fila mostra `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA`, com a evidência de dor do pedido
+
+### Requirement: Os motivos de lesão não geram sugestão de IA
+
+`LESAO_REPORTADA` e `LIBERACAO_SOLICITADA` SHALL ficar em `MOTIVOS_IGNORADOS` do
+`SugestaoCoachGeneratorJob`: quando forem o motivo principal de um atleta, o job SHALL NOT criar
+`SugestaoCoach`.
+
+#### Scenario: Job de sugestões ignora os motivos de lesão
+- **WHEN** o job de sugestões roda e o motivo principal de um atleta é `LESAO_REPORTADA` ou `LIBERACAO_SOLICITADA`
+- **THEN** nenhuma `SugestaoCoach` é criada para esses motivos
+
+### Requirement: Isolamento por tenant na fila
+
+A fila SHALL mostrar os dois motivos só para o tenant do coach.
+
+#### Scenario: Outro tenant
+- **WHEN** um atleta de outro tenant tem reporte sem ciência e pedido pendente
+- **THEN** ele não aparece na fila deste tenant
+
+### Requirement: Contrato e rótulos do coach
+
+`MotivoAtencao` SHALL ganhar `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA`, e `primaryReason`/`motivo` SHALL
+aceitar os dois valores. O front SHALL mostrar os rótulos "Dor reportada" (`LESAO_REPORTADA`) e
+"Liberação de lesão" (`LIBERACAO_SOLICITADA`) em `REASON_LABEL` e `MOTIVO_TEXTO`, e a evidência no card
+como a dos outros motivos. O item `LESAO_REPORTADA` SHALL ter a ação "Ciente", que chama
+`POST /{id}/lesao/ciencia`. O item `LIBERACAO_SOLICITADA` SHALL ter "Revisar liberação", que abre a tela
+"Liberação de lesão" (rota nova, com retorno para o Inbox), lendo `GET /{id}/lesao/liberacao` e com três
+blocos: "Sinal do atleta" (tipo e data do sinal, lesão registrada e desde quando), "Histórico de dor ·
+últimas 4 semanas" (os três números e a tabela por semana) e "Sua decisão" (efeito de liberar em texto
+fixo — "volta aos treinos por 30 dias, até <data>; a lesão fica no histórico com a data de hoje como
+fim; a carga volta de forma gradual" —, link "Ajustar temporada", observação opcional, "Manter restrição"
+e "Liberar…" com confirmação em dois passos). A tela SHALL NOT permitir editar volume nem longão nem
+reancorar a temporada. O `AtletaDialog` SHALL mostrar o texto de ajuda "Desmarcar libera o retorno: 30
+dias em volta aos treinos."
+
+#### Scenario: Rótulos novos
+- **WHEN** o Inbox renderiza itens com `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA`
+- **THEN** os cards mostram "Dor reportada" e "Liberação de lesão", com a evidência do item
+
+#### Scenario: Revisar liberação abre a tela
+- **WHEN** o coach clica "Revisar liberação" em 28/11
+- **THEN** a tela "Liberação de lesão" traz o sinal do atleta, a tabela de 4 semanas, o texto "volta aos treinos por 30 dias, até 28/12; a lesão fica no histórico com a data de hoje como fim; a carga volta de forma gradual", a observação opcional, "Manter restrição", "Liberar…" e o link "Ajustar temporada", sem campo de volume nem checkbox de reancoragem
+
+## Notas de elaboração
+
+Decisões de 16/12 que fecharam as questões abertas do delta de staging:
+
+- **Dia sem check-in nem realizado:** quebra a sequência de "dias seguidos sem dor".
+- **Última dor vinda de `Sensacao.DOR`:** sem nível; rótulo `treino` ("última dor 23/11 · treino").
+  Check-in manda quando os dois existem no mesmo dia.
+- **`SugestaoCoachGeneratorJob`:** os dois motivos entram em `MOTIVOS_IGNORADOS`.
+
+## Cobertura de critérios de aceite
+
+| CA | Cenário |
+|----|---------|
+| CA1 | Coberto em `athlete-injury-clearance`: Atleta sem lesão reporta dor no joelho |
+| CA2 | Lesão reportada aparece como CRITICA |
+| CA3 | Ciência tira o motivo da fila |
+| CA4 | Coberto em `athlete-injury-clearance`: Reporte não reabre a semana aprovada |
+| CA5 | Reporte com lesão ativa volta à fila (cancelamento em `athlete-injury-clearance`: Dor volta com pedido pendente) |
+| CA6 | Pedido com evidência de dor |
+| CA7 | Coberto em `athlete-injury-clearance`: Sinal com pedido pendente |
+| CA8 | Confirmação tira o pedido da fila (transição em `athlete-injury-clearance`: Coach confirma pedido pendente) |
+| CA9 | Coberto em `athlete-injury-clearance`: Coach recusa com observação |
+| CA10 | Coberto em `athlete-injury-clearance`: Sinal sem lesão ativa |
+| CA11 | Coberto em `athlete-injury-clearance`: Coach de outro tenant (fila: Outro tenant) |
+| CA12 | Coberto em `athlete-injury-clearance`: Endpoints /me afetam só o próprio atleta |
+| CA13 | Coberto em `athlete-injury-clearance`: Observação fora do prompt |
+| CA14 | Coberto em `athlete-injury-clearance`: Atleta tenta se liberar pelo onboarding |
+| CA15 | Coberto em `athlete-injury-clearance`: Liberação bloqueada com reporte sem ciência |
+| CA16 | Coberto em `athlete-injury-clearance`: Liberação pelo AtletaDialog grava trilha |
+| CA17 | Pedido de 120 dias continua na fila |
+| CA18 | Coberto em `athlete-injury-clearance`: Revisão traz as 4 semanas de dor |
+| CA19 | Coberto em `athlete-injury-clearance`: Check-in grava o valor da faixa |
+| CA20 | Coberto em `athlete-injury-clearance`: Pedido pendente de liberado pelo médico (e Decisão visível depois da recusa) |
+| CA21 | Coberto em `athlete-injury-clearance`: Revisão sem lesão ativa |
+| CA22 | Coberto em `athlete-injury-clearance`: Confirmar em dois passos |

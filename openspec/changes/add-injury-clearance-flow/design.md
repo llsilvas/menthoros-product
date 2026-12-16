@@ -62,6 +62,15 @@ está. "Treino sem dor" = realizado **com sensações informadas** e sem `DOR`, 
 sinal de dor: realizado sem feedback não conta nem como dor nem como sem dor. Os dois sinais novos
 **não** dependem do flag `app.coach.atencao.dor.enabled`, que segue só para `DOR_RECORRENTE`.
 
+**Regras da evidência (16/12):**
+
+- **Dias seguidos sem dor** contam só o dia com evidência explícita: check-in com `doresMusculares =
+  0` ou realizado com sensações informadas e sem `DOR`. Dia sem check-in nem realizado quebra a
+  sequência.
+- **Última dor:** dia com check-in e `doresMusculares ≥ 1` usa o nível do check-in (leve/moderada/
+  forte); dia que só tem `Sensacao.DOR` usa o rótulo `treino` ("última dor 23/11 · treino"). Se os
+  dois existem no mesmo dia, vale o nível do check-in.
+
 **Episódio:** os sinais olham só os eventos depois do `CLEARED` mais recente do atleta. Assim, um
 `REPORTED` de uma lesão já encerrada não contamina a fila da lesão seguinte.
 
@@ -97,12 +106,18 @@ estado antigo.
 
 ### D6 — Erros
 
-- `409` com `code` (`LESAO_JA_ATIVA`, `SEM_LESAO_ATIVA`, `SEM_PEDIDO_PENDENTE`,
+- `409` com `code` (`SEM_LESAO_ATIVA`, `PEDIDO_JA_PENDENTE`, `SEM_PEDIDO_PENDENTE`,
   `LESAO_REPORTADA_NAO_VISTA`): exceção com `code` + handler criados aqui (a fatia 1 da dor não
   cria; a fatia 2, `add-pain-adjust-suggestion`, reusa). Hoje o `DomainConflictException`
   (`GlobalExceptionHandler.handleDomainConflict`) devolve só `status`, `error` e `message`; o handler
   novo acrescenta `code` ao corpo, e o front (`AtletaDialog`, check-in) decide pela `code`, nunca pela
   `message`. O `DomainConflictException` existente não muda.
+  - `LESAO_JA_ATIVA` não existe: nenhum fluxo o produz (reportar com lesão ativa é permitido).
+  - `SEM_LESAO_ATIVA` vale para o sinal de melhora, `POST /{id}/lesao/liberacao` e
+    `GET /{id}/lesao/liberacao` quando o atleta não tem lesão ativa.
+  - `PEDIDO_JA_PENDENTE` é o `code` do sinal de melhora com pedido `PENDING` aberto.
+  - `POST /{id}/lesao/ciencia` é idempotente: sem `LESAO_REPORTADA` em aberto responde `204`, sem
+    gravar evento.
 - `404` para atleta de outro tenant (lookup por `findByIdAndTenantId`).
 
 ### D7 — Liberar exige ter visto o reporte
@@ -121,8 +136,8 @@ segura pedidos duplicados.
 `concluirOnboarding` com perfil já `COMPLETO` não copia `temLesao`, `descricaoLesao`,
 `dataUltimaLesao` nem `historicoLesoes`; o restante segue como hoje. `salvarRascunho` continua
 aceitando os campos (o rascunho é staging), mas eles não têm efeito depois da primeira conclusão.
-Sem isso, o atleta se libera sozinho salvando outro rascunho (`OnboardingServiceImpl.java:225-228,
-295-298`).
+Sem isso, o atleta se libera sozinho salvando outro rascunho
+(`services/onboarding/impl/OnboardingServiceImpl.java:225-228, 295-298`).
 
 ### D9 — Leituras para as telas (15/12)
 
@@ -167,8 +182,9 @@ borda do botão (e no fundo do selecionado); o rótulo em texto continua, o íco
 - **Pedido órfão**: lesão desmarcada por outro caminho deixa `PENDING` → D3 resolve no mesmo commit.
 - **Texto clínico do atleta no prompt e retenção**: o reporte vira `descricaoLesao`, que já vai ao
   prompt; o comentário do pedido não vai (CA13). `deleteAtleta` é soft delete, então o `CASCADE`
-  nunca dispara: os textos de `tb_injury_event` são anonimizados no `deleteAtleta`, no padrão do
-  ledger. A cobertura do consentimento foi decidida em 03/12: a Política passa a informar o uso
+  nunca dispara: os textos de `tb_injury_event` são anonimizados no `deleteAtleta` com `text =
+  null`, no padrão do ledger (`responseJson = null`). A cobertura do consentimento foi decidida em
+  03/12: a Política passa a informar o uso
   (`update-privacy-policy-injury-report`, gate de deploy na task 0.2).
 - **Leitura de dado de saúde pelo coach** (`GET /{id}/lesao/liberacao`): `findByIdAndTenantId`
   e `404` para outro tenant, como as escritas (CA11).

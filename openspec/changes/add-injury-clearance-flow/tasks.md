@@ -13,10 +13,14 @@ Pré-requisito: `add-injury-clearance-coach` e `add-pain-attention-signal` merge
       `production` antes do deploy que habilita o relato do atleta (blocos 2 e 4). Implementar e
       mergear em `develop` pode seguir antes. — 05/12: Política `2026-12-04` em `production`
       (front#244, backend#279)
+- [x] 0.3 Promover `specs/` do staging (`athlete-injury-clearance`, `coach-injury-attention`) para
+      `openspec/changes/add-injury-clearance-flow/specs/`, com as decisões de 16/12. verify: `verify.py`
+      do staging 100% PASS.
 
 ## 1. Persistência e regra compartilhada (backend)
 
-- [ ] 1.1 Migration `V<próxima livre>__create_injury_event.sql` (D1). verify: `./mvnw clean verify`
+- [ ] 1.1 Migration `V125__create_injury_event.sql` (D1; V124 é `add_derived_review_fields` em
+      `develop`; revalidar no PR). verify: `./mvnw clean verify`
       sobe o Flyway nos `*IT`.
 - [ ] 1.2 Entidade `InjuryEvent` + enums (`InjuryEventKind`, `InjuryAuthorRole`,
       `ClearanceSignal`, `ClearanceRequestStatus`) + repositório com queries tenant-scoped.
@@ -35,12 +39,14 @@ Pré-requisito: `add-injury-clearance-coach` e `add-pain-attention-signal` merge
       verify: teste unitário (bloqueia sem ciência; libera depois da ciência).
 - [ ] 2.2b `concluirOnboarding` com perfil `COMPLETO` não copia os campos de lesão (D8, CA14).
       verify: teste unitário de autoliberação recusada.
-- [ ] 2.2c `deleteAtleta` anonimiza os textos de `tb_injury_event` (padrão do ledger).
-      verify: teste unitário.
+- [ ] 2.2c `deleteAtleta` anonimiza os textos de `tb_injury_event` com `text = null` (padrão do
+      ledger). verify: teste unitário.
 - [ ] 2.3 Endpoints `/me/lesao`, `/me/lesao/sinal-liberacao` (`ATLETA`) e `/{id}/lesao/liberacao`,
       `/{id}/lesao/sinal-liberacao/recusa`, `/{id}/lesao/ciencia` (`TECNICO`/`ADMIN`,
       `@RequireTenant`), DTOs record, `@Operation`/`@ApiResponses`, `409` com `code` (D6: exceção e
-      handler novos, `code` no corpo). Os cinco num controller novo `InjuryClearanceController` em
+      handler novos, `code` no corpo: `SEM_LESAO_ATIVA`, `PEDIDO_JA_PENDENTE`,
+      `SEM_PEDIDO_PENDENTE`, `LESAO_REPORTADA_NAO_VISTA`; sem `LESAO_JA_ATIVA`; ciência idempotente
+      `204` sem reporte aberto). Os cinco num controller novo `InjuryClearanceController` em
       `/api/v1/atletas`, com `@PreAuthorize` por método; o `/me` resolve o atleta pelo
       `AuthenticatedAtletaResolver` (sem tocar `AtletaController` nem `AtletaProgressController`).
       verify: `@WebMvcTest` + `*IT` com `jwt()` para CA11 e CA12.
@@ -54,8 +60,9 @@ Pré-requisito: `add-injury-clearance-coach` e `add-pain-attention-signal` merge
 - [ ] 3.1 `MotivoAtencao` +`LESAO_REPORTADA`(60) +`LIBERACAO_SOLICITADA`(15); avaliadores puros (D2).
       verify: testes do `CoachAttentionSignalEvaluator`.
 - [ ] 3.2 `montarItem` com os dois sinais e evidências (CA2, CA3, CA6, CA8, CA17), só com eventos do
-      episódio aberto (D2). Conferir
-      `MOTIVOS_IGNORADOS`/`MOTIVO_TIPO` do `SugestaoCoachGeneratorJob`. verify: `./mvnw clean verify`.
+      episódio aberto (D2). Decidido (16/12): `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA` entram em
+      `MOTIVOS_IGNORADOS` do `SugestaoCoachGeneratorJob` (não geram sugestão de IA). verify:
+      `./mvnw clean verify`.
 - [ ] 3.3 CA13: teste de que a observação do coach não aparece no prompt. verify: teste do
       `AlertasPromptFormatter`/builder.
 - [ ] 3.4 Evidência de dor (design.md, D2): função pura sobre check-ins e realizados dos últimos 28
