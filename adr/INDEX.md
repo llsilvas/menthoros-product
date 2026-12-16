@@ -29,6 +29,8 @@ This index tracks all Architecture Decision Records (ADRs) for Menthoros, their 
 | [ADR-0012-modelo-de-carga-cold-start-e-recuperacao.md](./ADR-0012-modelo-de-carga-cold-start-e-recuperacao.md) | Modelo de carga do cold-start e reducao de RECOVERY no planner | Aceito | 2026-09-12 | - | - |
 | [ADR-0013-garmin-direto-como-canal-dos-atletas-garmin.md](./ADR-0013-garmin-direto-como-canal-dos-atletas-garmin.md) | Garmin Connect direto como canal dos atletas Garmin, intervals.icu para os demais | Aceito | 2026-10-23 | - | - |
 | [ADR-0014-temporada-como-teto-da-carga-semanal.md](./ADR-0014-temporada-como-teto-da-carga-semanal.md) | Temporada como teto da carga semanal, não piso | Aceito | 2026-11-24 | - | - |
+| [ADR-0015-liberacao-de-lesao-assimetrica.md](./ADR-0015-liberacao-de-lesao-assimetrica.md) | Liberação de lesão é assimétrica: o reporte vale na hora, só o treinador libera | Aceito | 2026-12-16 | - | - |
+| [ADR-0016-trava-de-linha-na-corrida-reporte-liberacao.md](./ADR-0016-trava-de-linha-na-corrida-reporte-liberacao.md) | Trava de linha na corrida entre reporte e liberação, e sem texto livre em historicoLesoes | Aceito | 2026-12-16 | - | - |
 
 ## Update Checklist
 
