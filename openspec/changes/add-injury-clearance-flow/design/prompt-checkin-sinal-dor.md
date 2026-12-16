@@ -70,6 +70,14 @@ AtletaLesaoNova.dc.html, com seta de voltar, texto de até 500 caracteres, "O qu
 e o botão "Enviar ao treinador"); o botão vermelho preenchido só existe no card com lesão ativa e na
 tela de descrição, nunca na Home. Com lesão ativa, a linha fixa da Home continua visível.
 
+Dados (não invente endpoint): a Home já recebe no próprio payload se há lesão ativa e a descrição
+(`temLesao` e `descricaoLesao` em `GET /api/v1/atletas/me/home`); é isso que faz o bloco "Lesão em
+acompanhamento" aparecer no check-in e persistir depois de recarregar. Sem lesão ativa, o bloco não
+existe. O toque na entrada fixa abre a tela de descrição em página cheia na rota `/athlete/lesao/nova`,
+fora da barra inferior; a seta de voltar retorna à Home. Não há leitura de estado do pedido nesta fatia:
+depois de enviar, a confirmação é na própria tela de descrição (a tela de espera em 3 passos é da outra
+fatia) e um segundo envio com pedido pendente recebe erro; não desenhe histórico nem status de pedido.
+
 Tokens (os mesmos do canvas): fundo #0A1628, card #131F35, borda #1E293B, texto #F8FAFC, secundário
 #CBD5E1, apoio #94A3B8, atenção #F59E0B, verde #10B981, vermelho #EF4444. Inter no corpo, Space
 Grotesk nos títulos, JetBrains Mono em números e datas. Raio 8, padding da tela 28 20 24, respiro
@@ -82,5 +90,5 @@ barra inferior.
 Critérios de aceite do design: a Home mostra a entrada fixa com o check-in pendente e com o check-in
 feito; o card expandido mantém os cinco sinais; a ponte de dor aparece só com Dores em "fortes" e some
 nos outros níveis; o card com lesão ativa traz o bloco, os dois sinais e o botão vermelho; o feedback
-com "Dor" marcado traz a ponte; nenhum texto promete alteração de plano nem usa termo clínico; em
+com "Dor" marcado traz a ponte; o bloco de lesão só aparece quando a Home informa lesão ativa; nenhum texto promete alteração de plano nem usa termo clínico; em
 todo o conjunto aparece "treinador".
