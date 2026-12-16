@@ -50,20 +50,19 @@ Os cinco estados (um artboard cada):
 
 A observação é texto do treinador: mostre como citação, nunca como conselho do app.
 
-### 3. Como eu treino
+### 3. O que eu contei
 
-Linhas rotuladas, leitura, sem edição campo a campo:
+Só o que o atleta declarou no onboarding. Linhas rotuladas, leitura, sem edição campo a campo:
 
 - Objetivo: `[Correr 21 km em 1h50]`
 - Nível: `[Iniciante / Intermediário / Avançado]`
-- Dias disponíveis: `[ter, qui, sáb]`
-- Volume semanal: `12 km`
-- Longão máximo: `18 km`
-- Próxima prova: `[Meia de Serra] · 07 dez · 21 km`, com link "Ver minhas provas"
-- Duração por sessão: `[45 min]`
-- Restrições: `[joelho direito]` (quando houver; vazio, a linha não aparece)
 - Modalidade: `[Corrida de rua]`
-- Relógio: `[Garmin Forerunner 265]`
+- Dias disponíveis: `[ter, qui, sáb]`
+- Duração por sessão: `até [45 min]`
+- Volume semanal: `até [12 km]` (limite que ele declarou ter disponibilidade, não o volume do plano)
+- Maior treino recente: `[10 km]`
+- Restrições: `[joelho direito]` (quando houver; vazio, a linha não aparece)
+- Próxima prova: `[Meia de Serra] · 07 dez · 21 km`, com link "Ver minhas provas"
 
 Quando o onboarding está em rascunho (perfil incompleto), o bloco mostra o que existe e um botão
 secundário "Completar meu perfil". Diga em uma linha o que falta ("faltam 2 passos").
@@ -71,8 +70,9 @@ secundário "Completar meu perfil". Diga em uma linha o que falta ("faltam 2 pas
 ### 4. Relógio e integração
 
 Mantenha o card de conexão do Intervals/Garmin que já existe na página, com o estado (conectado
-com a data da última sincronização, ou desconectado com a ação de conectar). Marca e modelo do
-relógio ficam só no bloco 3, não repita aqui.
+com a data da última sincronização, ou desconectado com a ação de conectar), e ao lado o relógio
+que o atleta declarou: marca e modelo (`[Garmin Forerunner 265]`) e canal (`[Garmin]`). Não repita
+marca e modelo no bloco 3.
 
 ### 5. Privacidade e dados
 
@@ -116,6 +116,9 @@ mesma estrutura do canvas existente, com `title` em PT-BR.
 ## Regras de dados (não invente)
 
 - O atleta não edita nada aqui.
+- O perfil só mostra o que o atleta declarou (onboarding) ou o dado da conta. Não desenhe dados
+  do treinador ou derivados: volume e longão do plano, fase, FC, pace, limiar, VO2max, CTL/ATL,
+  volume executado.
 - "Membro desde" não existe: não desenhe.
 - Mensalidade e preferências de notificação não existem para o atleta: não desenhe.
 - O app não usa abas em nenhuma tela do atleta: o perfil é uma página só.
@@ -136,7 +139,7 @@ forem dados do atleta ou da assessoria.
 
 ## Critérios de aceite do design
 
-- Ordem fixa: Identidade, Lesão (só com lesão ativa), Como eu treino, Relógio, Privacidade,
+- Ordem fixa: Identidade, Lesão (só com lesão ativa), O que eu contei, Relógio, Privacidade,
   Conta.
 - Os cinco estados de lesão existem e são visualmente distintos entre si.
 - Bloco de lesão não aparece sem lesão ativa.

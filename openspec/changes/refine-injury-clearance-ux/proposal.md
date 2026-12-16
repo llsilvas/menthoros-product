@@ -68,9 +68,11 @@ olhando o histórico de dor das últimas 4 semanas, sem sair do Inbox.
    pendente ou a última decisão com a observação. É a leitura durável do episódio: o aviso do
    check-in (item 3) some no próximo check-in salvo sem perder a informação.
 7b. **Brief de conteúdo do Perfil do atleta** (16/12): o perfil passa a ter seções de leitura
-   (identidade, lesão, como eu treino, relógio, privacidade e dados, conta). O conteúdo, a fonte
+   (identidade, lesão, o que eu contei, relógio, privacidade e dados, conta). O conteúdo, a fonte
    de cada bloco e os estados estão na seção "Brief de conteúdo do Perfil do atleta" abaixo; o
-   prompt para o design está em `design/prompt-perfil-atleta.md`.
+   prompt para o design está em `design/prompt-perfil-atleta.md`. Decidido em 16/12: o perfil só
+   mostra o que é declaração do atleta; volume e longão do plano, fase, FC e derivados são do
+   treinador e ficam fora.
 
 Fora de escopo: reabrir a semana atual; reancorar a temporada; ler o texto do atleta com LLM;
 notificação push; edição de dados do perfil (nome e e-mail vêm do Keycloak, o resto edita pelo
@@ -114,10 +116,12 @@ onboarding); mensalidade e preferências de notificação.
   atleta sem lesão ativa, o bloco não aparece.
 
 - **CA26** — **Dado** atleta com onboarding concluído, **quando** abre o perfil no app dele,
-  **então** vê identidade (nome, e-mail, assessoria), "Como eu treino" (objetivo, nível,
-  experiência, dias, volume e longão) e o aceite de privacidade com versão e data; **dado**
-  onboarding em rascunho, "Como eu treino" mostra o disponível e o link "Completar meu perfil";
-  **dado** atleta sem lesão ativa, o bloco de lesão não aparece.
+  **então** vê identidade (nome, e-mail, assessoria), "O que eu contei" (objetivo, nível,
+  modalidade, dias, duração por sessão, volume semanal máximo declarado, maior treino recente,
+  próxima prova) e o aceite de privacidade com versão e data, e **não** vê volume nem longão do
+  plano, fase, FC, pace ou limiar; **dado** onboarding em rascunho, "O que eu contei" mostra o
+  disponível e o link "Completar meu perfil"; **dado** atleta sem lesão ativa, o bloco de lesão
+  não aparece.
 
 ## Brief de conteúdo do Perfil do atleta
 
@@ -125,8 +129,12 @@ Decidido em 16/12: `athlete/profile` no app do atleta, seções de leitura (não
 reportar e pedir liberação continua no check-in; o perfil é só leitura. Insumo do desenho, prompt
 em `design/prompt-perfil-atleta.md`.
 
-Ordem na tela: Identidade, Lesão em acompanhamento (só com lesão ativa), Como eu treino, Relógio
-e integração, Privacidade e dados, Conta.
+Ordem na tela: Identidade, Lesão em acompanhamento (só com lesão ativa), O que eu contei,
+Relógio e integração, Privacidade e dados, Conta.
+
+Só entra aqui o que o atleta declarou (onboarding, 5 passos: Perfil, Objetivo, Disponibilidade,
+Saúde, Prova alvo) ou o dado da conta. Volume e longão do plano, fase, FC, pace, limiar, VO2max,
+CTL/ATL e volume executado são do treinador e não aparecem no perfil.
 
 1. **Identidade.** Avatar, nome, e-mail e assessoria (nome e logo). Fonte: `GET /api/v1/users/me`
    (`avatarUrl`, `nome`, `email`, `assessoria.nome`, `assessoria.logoUrl`). Sem edição aqui: nome e
@@ -142,16 +150,24 @@ e integração, Privacidade e dados, Conta.
    do episódio haja ou não pedido, a fase de volta aos treinos (hoje `plannerPhase` não sai em
    DTO) e "desde quando" (primeiro evento do episódio aberto; lesão marcada pelo treinador não
    tem evento, então a linha não aparece).
-3. **Como eu treino.** Campos que vivem no `Atleta`: objetivo, nível de experiência, dias
-   disponíveis, volume semanal e longão máximo, mais o resumo da próxima prova (nome, data,
-   distância; fonte `GET /api/v1/atletas/me/provas`, que a tela de provas já usa, então aqui é
-   resumo e link, sem duplicar a lista). Campos que só existem no onboarding: duração por sessão,
-   restrições, modalidade, canal (Garmin/Intervals) e marca/modelo do relógio; fonte
-   `GET /api/v1/atletas/{atletaId}/onboarding` (o `ATLETA` pode ler o próprio id), que devolve
-   rascunho e só copia parte dos campos para o `Atleta` na conclusão. Editar é abrir o onboarding
-   de 5 passos: não há edição campo a campo.
-4. **Relógio e integração.** O `IntervalsIcuConnectionCard` já está na página e fica; marca e
-   modelo do relógio aparecem em um lugar só (aqui ou no item 3).
+3. **O que eu contei.** Só o que o atleta declarou no onboarding: objetivo, nível de
+   experiência, modalidade, dias disponíveis, duração por sessão, volume semanal máximo ("até
+   12 km", é limite que ele declarou, não volume de plano), maior treino recente, restrições e o
+   resumo da próxima prova (nome, data, distância; fonte `GET /api/v1/atletas/me/provas`, que a
+   tela de provas já usa, então aqui é resumo e link, sem duplicar a lista). Relógio (marca,
+   modelo, canal Garmin/Intervals) vai para o bloco 4. Fonte: `GET /api/v1/atletas/{atletaId}/onboarding`
+   (o `ATLETA` pode ler o próprio id), que devolve todos os campos declarados inclusive em
+   rascunho, mais o `Atleta` para os campos que o treinador edita no AtletaDialog (objetivo,
+   nível, dias). Na conclusão o onboarding copia para o `Atleta` só objetivo, nível, dias, volume
+   máximo, lesão e histórico (`OnboardingServiceImpl:260-271`); duração, restrições, modalidade,
+   marca e modelo ficam só no onboarding. Editar é abrir o onboarding de 5 passos: não há edição
+   campo a campo.
+   Fica fora do perfil, porque é do treinador ou derivado: volume e longão do plano,
+   `distanciaMaximaLongo` (não tem writer no backend), dia preferido do longão, FC, limiar, pace,
+   VO2max, CTL/ATL, fase do plano e percepção de condicionamento (insumo do treinador).
+4. **Relógio e integração.** O `IntervalsIcuConnectionCard` já está na página e fica, com a
+   marca, o modelo e o canal declarados no onboarding ao lado do estado da conexão. Não repetir no
+   item 3.
 5. **Privacidade e dados.** O `TrajectoryPrivacyCard` já está na página e fica. Aceite e
    vigência: `lgpdConsentGranted`, `lgpdAcceptedPolicyVersion`, `lgpdConsentedAt` e
    `lgpdCurrentPolicyVersion` (de `GET /users/me`); com `lgpdConsentGranted = false`, aviso de
@@ -170,10 +186,14 @@ sinal, pedido pendente, decisão recente (liberado ou mantido), relógio descone
   salvar; a leitura durável é o bloco do perfil (item 7).
 - **Perfil do atleta:** decidido em 16/12: bloco na página de perfil do app do atleta, não aba
   (página placeholder, sem shell de abas no app do atleta).
-- **Perfil, fonte de "Como eu treino":** `GET /atletas/{id}` é `TECNICO`/`ADMIN` hoje e o
-  onboarding devolve rascunho. Opções: (a) criar `GET /api/v1/atletas/me/perfil` com os campos do
-  `Atleta` e o onboarding quando concluído; (b) ler o onboarding e exibir só com status
-  concluído. Decidir antes da spec delta.
+- **Perfil, fonte de "O que eu contei":** o atleta lê o próprio onboarding
+  (`GET /api/v1/atletas/{atletaId}/onboarding`, que já permite o próprio id e devolve rascunho),
+  mas objetivo, nível e dias também são editáveis pelo treinador no `AtletaDialog`.
+  `GET /atletas/{id}` é `TECNICO`/`ADMIN` hoje. Opções: (a) criar
+  `GET /api/v1/atletas/me/perfil` com os campos do `Atleta` (objetivo, nível, dias, volume máximo)
+  e completar com duração, restrições, modalidade, marca e modelo do onboarding; (b) ler só o
+  onboarding e aceitar que uma edição do treinador no `AtletaDialog` não aparece no perfil.
+  Recomendado (a), porque apresenta a informação atual. Decidir antes da spec delta.
 - **Perfil, contrato do `GET /me/lesao`:** precisa devolver a última decisão do episódio mesmo
   sem pedido (CA24) e a fase de volta aos treinos (`plannerPhase` não sai em DTO hoje). Ver
   pontos 5 e 7 da revisão do design de 16/12; ajustar o item 4 na spec delta.
