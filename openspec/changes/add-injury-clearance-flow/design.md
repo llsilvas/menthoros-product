@@ -256,8 +256,7 @@ sobrescrito com o `temLesao` antigo. Cada um precisa de um tratamento diferente:
   `syncUsuarioFromJwt` é `@Transactional`, mas ler com `FOR UPDATE` ali serializaria cada requisição
   do atleta com o reporte e o check-in e prenderia conexão — o comentário em `:124-127` registra que
   o pool esgotado do incidente de 2026-09-04 veio desse caminho. A leitura continua **sem trava**;
-  só quando `atleta.getUsuario() == null` (primeiro acesso, caso raro) o serviço relê com
-  `entityManager.refresh(atleta, LockModeType.PESSIMISTIC_WRITE)`, confere que `usuario` ainda é
+  só quando `atleta.getUsuario() == null` (primeiro acesso, caso raro) o serviço trava a linha (`lockRow`) e relê com `entityManager.refresh(atleta)`, confere que `usuario` ainda é
   `null` e só então grava. **Refresh, não consulta com lock:** a leitura sem trava já deixou o
   `Atleta` no contexto de persistência (`syncUsuarioFromJwt` é `@Transactional`), e uma query com
   `PESSIMISTIC_WRITE` na mesma transação devolveria essa mesma instância sem reler as colunas — o
@@ -267,8 +266,7 @@ sobrescrito com o `temLesao` antigo. Cada um precisa de um tratamento diferente:
   vinculado não toma lock nenhum (CA36 cobre os dois caminhos).
 
 **Regra geral da trava (16/12, rodada 6):** a leitura travada é a **primeira** leitura do `Atleta` na
-transação; se algum caminho já carregou a entidade antes (validação, mapper, leitura sem trava), a
-trava usa `refresh` com `PESSIMISTIC_WRITE`, nunca uma consulta com lock. Vale para `updateAtleta`,
+transação; se algum caminho já carregou a entidade antes (validação, mapper, leitura sem trava), a trava é `lockRow` seguido de `refresh`, nunca uma consulta com lock. `refresh(atleta, PESSIMISTIC_WRITE)` não serve: no `Atleta` o Hibernate lê (com JOIN) antes de travar, em outro SELECT (follow-on locking, HHH000444), e devolve o estado anterior ao commit concorrente (reproduzido na 2.5, `InjuryClearanceConcurrencyIT`). Vale para `updateAtleta`,
 `concluirOnboarding`, os cinco writes do `InjuryClearanceService` e o vínculo. **O resolver de atleta
 contamina o contexto quando roda dentro de uma transação já aberta** (rodada 7):
 `AuthenticatedAtletaResolver.resolverAtletaIdAtual` devolve só o id, mas faz
@@ -277,8 +275,7 @@ contamina o contexto quando roda dentro de uma transação já aberta** (rodada 
 contexto próprio quando chamado fora de transação. Caminhos afetados:
 - `concluirOnboarding` (`OnboardingServiceImpl:259-267`): é `@Transactional` e chama
   `validarPosseOuCoach` (`:266`, resolver em `:373`) antes de ler o atleta. A leitura travada que
-  vem depois devolveria a instância já carregada. Vale `entityManager.refresh(atleta,
-  PESSIMISTIC_WRITE)` logo depois da leitura (`:267`) e **antes** de qualquer setter (`:287` em
+  vem depois devolveria a instância já carregada. Vale `lockRow` e `entityManager.refresh(atleta)` logo depois da leitura (`:267`) e **antes** de qualquer setter (`:287` em
   diante). Vale para o chamador atleta; o coach não passa pelo resolver.
 - Os cinco writes do `InjuryClearanceService` em `/me/...`: o atleta é resolvido **no controller,
   fora da transação do serviço**, e o serviço recebe o `atletaId`. A spec exige isso (task 2.3); um

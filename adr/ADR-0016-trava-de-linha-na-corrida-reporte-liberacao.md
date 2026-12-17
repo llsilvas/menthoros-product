@@ -78,8 +78,7 @@ Os outros escritores de `tb_atleta` regravam a linha inteira e precisam de prote
 convite trava na releitura, por `findByIdAndTenantIdForUpdate`, dentro do `transactionTemplate` que
 já tem — depois do claim e das chamadas ao Keycloak; o vínculo de usuário no primeiro acesso lê sem
 trava (roda em toda requisição de `ATLETA`; travar ali prenderia conexão) e só faz
-`refresh` com `PESSIMISTIC_WRITE` (a entidade já está no contexto; consulta com lock devolveria a instância velha), conferindo que o usuário ainda é nulo, quando o atleta não
-tem usuário. Atleta já vinculado não toma lock. A varredura fecha em seis chamadas de
+trava a linha (`lockRow`) e relê com `refresh`, nessa ordem, conferindo que o usuário ainda é nulo, quando o atleta não tem usuário (a entidade já está no contexto; consulta com lock devolveria a instância velha, e o `refresh` com `PESSIMISTIC_WRITE` leria antes de travar, ver a correção no fim). Atleta já vinculado não toma lock. A varredura fecha em seis chamadas de
 `atletaRepository.save`: `createAtleta` (insert), `updateAtleta`, `deleteAtleta` (só `ativo`),
 `concluirOnboarding`, o aceite e o vínculo. As duas atualizações em massa de `ativo` escrevem só
 `ativo` e ficam fora. `@DynamicUpdate` segue fora porque mudaria todo `save` de `Atleta`.
@@ -124,3 +123,13 @@ valer a pena.
 ## Referências
 - `openspec/changes/add-injury-clearance-flow/design.md` (D3, D5, D6, D7, D8).
 - ADR-0015 (liberação assimétrica).
+
+## Correção de 16/12/2026 (implementação, task 2.5)
+
+Onde este ADR e o design dizem `entityManager.refresh(atleta, PESSIMISTIC_WRITE)`, o mecanismo correto é
+`AtletaRepository.lockRow(id, tenantId)` (`SELECT id ... FOR NO KEY UPDATE`, sem carregar nada) seguido de
+`entityManager.refresh(atleta)`. No `Atleta` o Hibernate, ao receber um modo de lock no refresh, lê primeiro
+a entidade com JOIN e trava depois em outro SELECT (follow-on locking, aviso `HHH000444`): o commit
+concorrente que a trava esperou não aparecia no estado relido, e o `save` apagava o reporte. O teste de duas
+transações com a segunda bloqueada (`InjuryClearanceConcurrencyIT.vinculoDeUsuario`) reproduziu o defeito.
+A decisão (trava de linha, sem `@Version`, sem `@DynamicUpdate`) não muda; só o jeito de relê-la.

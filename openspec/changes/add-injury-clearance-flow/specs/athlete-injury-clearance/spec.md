@@ -213,8 +213,7 @@ não tiver lesão ativa: o rascunho MUST NOT virar `temLesao` de `true` para `fa
 reportada pelo atleta. `concluirOnboarding` SHALL ler o atleta com `SELECT ... FOR UPDATE`
 (`findByIdAndTenantIdForUpdate`) nas duas situações, para serializar com um reporte concorrente. Quando
 o chamador é o atleta, a posse é validada antes pelo resolver, que já carrega o `Atleta` na mesma
-transação: a trava MUST usar `entityManager.refresh(atleta, PESSIMISTIC_WRITE)` logo depois da leitura
-e antes de qualquer alteração (D7); uma consulta com lock devolveria a instância velha.
+transação: a trava MUST ser `AtletaRepository.lockRow` seguido de `entityManager.refresh(atleta)` logo depois da leitura e antes de qualquer alteração (D7); uma consulta com lock devolveria a instância velha, e `refresh(atleta, PESSIMISTIC_WRITE)` leria antes de travar.
 
 #### Scenario: Atleta tenta se liberar pelo onboarding
 - **WHEN** o atleta com onboarding `COMPLETO` e lesão ativa reporta em 29/11, salva depois um rascunho com `temLesao = false` e conclui de novo
@@ -234,8 +233,7 @@ por `findByIdAndTenantIdForUpdate` dentro do `transactionTemplate` que já exist
 releitura, depois do claim e das chamadas ao Keycloak). No vínculo de usuário do primeiro acesso
 (`UsuarioSyncServiceImpl`) a leitura SHALL continuar sem trava, porque roda em toda requisição de
 `ATLETA` e o `FOR UPDATE` ali prenderia conexão em cada uma: só quando o atleta ainda não tem usuário
-(`atleta.getUsuario() == null`) o serviço faz `entityManager.refresh` com `PESSIMISTIC_WRITE` (a
-entidade já está no contexto; uma consulta com lock devolveria a instância velha), confere que o
+(`atleta.getUsuario() == null`) o serviço trava a linha (`lockRow`) e faz `entityManager.refresh` (a entidade já está no contexto; uma consulta com lock devolveria a instância velha), confere que o
 usuário segue nulo e grava o vínculo. Atleta já vinculado MUST NOT tomar lock. As atualizações em
 massa que escrevem só `ativo` MUST NOT ser convertidas para leitura e `save`. `@Version` MUST NOT ser
 usado em `tb_atleta`.

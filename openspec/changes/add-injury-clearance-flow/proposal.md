@@ -472,8 +472,7 @@ novos):**
   `save` dentro do `transactionTemplate`) e `UsuarioSyncServiceImpl` (vínculo de usuário no primeiro
   acesso, mesmo padrão, em `syncUsuarioFromJwt` que é `@Transactional`) liam sem trava e regravavam a
   linha inteira. Decisão (recomendação dos dois revisores, aplicada): os dois leem com
-  `SELECT ... FOR UPDATE`, o aceite por `findByIdAndTenantIdForUpdate` e o vínculo por
-  `entityManager.refresh` com `PESSIMISTIC_WRITE` (a entidade já está no contexto), cada um na transação que já tem; `@DynamicUpdate` fica fora.
+  `SELECT ... FOR UPDATE`, o aceite por `findByIdAndTenantIdForUpdate` e o vínculo por `lockRow` e `entityManager.refresh` (a entidade já está no contexto), cada um na transação que já tem; `@DynamicUpdate` fica fora.
   Teste de concorrência do aceite com o reporte (CA36, tasks 2.2d e 2.5, ADR-0016). As duas
   atualizações em massa de `ativo` escrevem só `ativo` e não entram.
 - **Métrica de 24 h (item 2):** `PlanoSemanal` não mapeia `updated_at` e editar o plano não gera
@@ -503,7 +502,7 @@ novos):**
 - **Trava do vínculo (item 2):** corrigida a recomendação da rodada 4. `vincularAtletaSeNecessario`
   roda em toda requisição de `ATLETA` e travar ali prenderia conexão (incidente de 2026-09-04,
   comentário `:124-127`): a leitura continua sem trava, e só quando `atleta.getUsuario() == null` o
-  serviço faz `refresh` com `PESSIMISTIC_WRITE` (não consulta com lock: devolveria a instância velha, rodada 6), reconfere e grava. CA36 cobre o caminho
+  serviço trava a linha (`lockRow`) e faz `refresh` (não consulta com lock: devolveria a instância velha, rodada 6), reconfere e grava. CA36 cobre o caminho
   sem trava.
 - **`sub` não-UUID (item 3):** `IllegalArgumentException` é mapeada para `400`, mas devolve
   `ex.getMessage()` cru (com o `sub`); passa a exceção própria `SubjectInvalidoException` → `400`

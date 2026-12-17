@@ -28,8 +28,7 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
 - [x] 1.2 Entidade `InjuryEvent` + enums (`InjuryEventKind`, `InjuryAuthorRole`,
       `ClearanceSignal`, `ClearanceRequestStatus`) + repositório com queries tenant-scoped, mais
       `findByIdAndTenantIdForUpdate` em `AtletaRepository` (D7, `SELECT ... FOR UPDATE`).
-      O vínculo de usuário não ganha query travada: usa `entityManager.refresh` com
-      `PESSIMISTIC_WRITE` (D7, rodada 6).
+      O vínculo de usuário não ganha query travada: usa `AtletaRepository.lockRow` e `entityManager.refresh`, nessa ordem (D7, rodada 6; corrigido na 2.5, ver 2.2b).
       O repositório nasce com as três leituras do episódio aberto, usadas pela 2.2, pela 3.1 e pela
       3.2: (a) "há `REPORTED` do atleta sem `ACKNOWLEDGED`/`CLEARED`/`CLEARANCE_DECLINED` posterior
       no episódio aberto" (o predicado `LESAO_REPORTADA` em aberto), (b) o último pedido do episódio
@@ -52,7 +51,7 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
 
 ## 2. Serviço e endpoints
 
-- [ ] 2.1 `InjuryClearanceService`: `report`, `requestClearance`, `confirm`, `decline`,
+- [x] 2.1 `InjuryClearanceService`: `report`, `requestClearance`, `confirm`, `decline`,
       `acknowledge`, com JavaDoc de idempotência/efeitos/tenant. Todas as cinco escritas leem o
       `Atleta` com `SELECT ... FOR UPDATE` (D7, 16/12) e fazem `@CacheEvict` de `atletas`,
       `atletas-list` e `metadados-atleta` (D5) — não só reporte e confirmação. Uma única
@@ -60,7 +59,7 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       `sub` do JWT (`author_role = COACH`); `report`/`requestClearance` gravam o usuário do atleta
       (`ATHLETE`) (D1). Testes CA1, CA4–CA10 e o teste de cache das cinco escritas.
       verify: `./mvnw test -Dtest=InjuryClearanceServiceImplTest`.
-- [ ] 2.2 `updateAtleta` grava `CLEARED` e resolve o pendente na transição (D3, CA16); transição e
+- [x] 2.2 `updateAtleta` grava `CLEARED` e resolve o pendente na transição (D3, CA16); transição e
       `confirm` com `LESAO_REPORTADA` em aberto → `409 LESAO_REPORTADA_NAO_VISTA` (D7, CA15); o
       `updateAtleta` lê com `SELECT ... FOR UPDATE` em toda edição, não só na transição (o payload
       traz `temLesao` inteiro) e o `confirm` também (D7, ADR-0016). O predicado de "reporte em
@@ -68,18 +67,18 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       `confirm` sem `PENDING` com último pedido `DECLINED` → `409 SEM_PEDIDO_PENDENTE` (D6).
       verify: teste unitário (bloqueia sem ciência; libera depois da ciência; liberação após recusa
       dá `SEM_PEDIDO_PENDENTE`, CA34; episódio sem pedido libera).
-- [ ] 2.2b `concluirOnboarding` com perfil `COMPLETO` não copia os campos de lesão (D8, CA14); na
+- [x] 2.2b `concluirOnboarding` com perfil `COMPLETO` não copia os campos de lesão (D8, CA14); na
       primeira conclusão copia a lesão do rascunho só se o atleta não tem lesão ativa (nunca vira
       `true → false`); lê o atleta com `SELECT ... FOR UPDATE` nas duas situações e ganha o
       `@CacheEvict` de `atletas`, `atletas-list` e `metadados-atleta` (D5, D8). **Para o chamador
       atleta, `validarPosseOuCoach` (`:266`) já carregou o `Atleta` no contexto** (o resolver junta a
-      transação): a trava é `entityManager.refresh(atleta, PESSIMISTIC_WRITE)` logo depois de
+      transação): a trava é `atletaRepository.lockRow` seguido de `entityManager.refresh(atleta)` (`refresh(atleta, PESSIMISTIC_WRITE)` não serve: no `Atleta` o Hibernate lê (com JOIN) antes de travar, em outro SELECT (follow-on locking, HHH000444), e devolve o estado anterior ao commit concorrente (reproduzido na 2.5, `InjuryClearanceConcurrencyIT`)) logo depois de
       `findByIdAndTenantId` (`:267`) e antes dos setters (`:287`); para o coach, a leitura com
       `FOR UPDATE` basta (D7, rodada 7).
       verify: teste unitário de autoliberação recusada + teste de concorrência com `POST /me/lesao`
       em duas transações (2.5), **rodado com o chamador atleta** (o caminho do resolver) e com o
       coach, em uma única transação que lê, recebe o reporte commitado por outra e conclui.
-- [ ] 2.2c `deleteAtleta` ganha `@Transactional`, que cobre as três escritas, e anonimiza os textos:
+- [x] 2.2c `deleteAtleta` ganha `@Transactional`, que cobre as três escritas, e anonimiza os textos:
       `tb_injury_event.text = null` (padrão do ledger), `descricaoLesao = null` e
       `historicoLesoes = null` em `tb_atleta`, e os mesmos dois campos em
       `tb_perfil_onboarding_atleta` (rascunho de onboarding, que o `OnboardingMapper` devolve)
@@ -94,24 +93,23 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       existindo com os dois campos nulos; teste de falha no ledger: as três escritas e o fim do
       contrato permanecem, o atleta fica `INATIVO`, sobra aviso no log e uma nova chamada fecha o que
       faltou.
-- [ ] 2.2d Os outros escritores de `tb_atleta` preservam a lesão reportada (D7 rodadas 4 e 5, CA36):
+- [x] 2.2d Os outros escritores de `tb_atleta` preservam a lesão reportada (D7 rodadas 4 e 5, CA36):
       no aceite de convite (`AthleteInviteServiceImpl`), a trava entra só na releitura
       (`findByIdAndTenantIdForUpdate`), dentro do `transactionTemplate` que já tem — depois do claim
       (`:211`) e das chamadas ao Keycloak; no vínculo de usuário do primeiro acesso
       (`UsuarioSyncServiceImpl.vincularAtletaSeNecessario`), a leitura continua **sem trava** (roda
       em toda requisição de `ATLETA`; ver comentário `:124-127` sobre o incidente de pool) e o serviço
-      só faz `entityManager.refresh(atleta, PESSIMISTIC_WRITE)` quando `atleta.getUsuario() == null`,
-      confere que `usuario` ainda é `null` e grava (refresh, não consulta com lock: a entidade já
-      está no contexto e a consulta devolveria o estado velho; D7, rodada 6). Atleta já vinculado
+      só faz `lockRow` e `entityManager.refresh(atleta)` quando `atleta.getUsuario() == null`,
+      confere que `usuario` ainda é `null` e grava (trava e refresh, não consulta com lock: a entidade já está no contexto e a consulta devolveria o estado velho; e o `refresh` com lock leria antes de travar; D7, rodadas 6 e 9). Atleta já vinculado
       não toma lock. As duas atualizações em
       massa de `ativo` ficam fora (escrevem só `ativo`).
       verify: teste unitário de que o aceite e o vínculo preservam `temLesao` e `descricaoLesao` do
-      atleta; teste do caminho sem trava (atleta já vinculado não faz `refresh` com lock); teste de
+      atleta; teste do caminho sem trava (atleta já vinculado não chama `lockRow` nem `refresh`); teste de
       **uma única transação** que lê o atleta, recebe um reporte commitado por outra transação e só
       então vincula: o estado relido vem do banco e `temLesao`/`descricaoLesao` permanecem (um teste
       com duas transações separadas passaria sem pegar o bug) + teste de concorrência com
       `POST /me/lesao` (2.5).
-- [ ] 2.3 Endpoints `/me/lesao`, `/me/lesao/sinal-liberacao` (`ATLETA`) e `/{id}/lesao/liberacao`,
+- [x] 2.3 Endpoints `/me/lesao`, `/me/lesao/sinal-liberacao` (`ATLETA`) e `/{id}/lesao/liberacao`,
       `/{id}/lesao/sinal-liberacao/recusa`, `/{id}/lesao/ciencia` (`TECNICO`/`ADMIN`, **sem
       `@RequireTenant`**: o `404` vem de `findByIdAndTenantId`, D6), DTOs record,
       `@Operation`/`@ApiResponses`, `409` com `code` (D6: exceção e handler novos, `code` no corpo:
@@ -133,7 +131,7 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       e nada é gravado. Os cinco chamam o serviço que faz o `@CacheEvict` (D5).
       verify: `@WebMvcTest` + `*IT` com `jwt()` para CA11 e CA12 (afirmando o `author_user_id` do
       token no evento).
-- [ ] 2.5 Teste de concorrência (D7, ADR-0016): duas transações, a segunda espera a trava.
+- [x] 2.5 Teste de concorrência (D7, ADR-0016): duas transações, a segunda espera a trava.
       Reporte x liberação: reporte que entra antes → liberação `409 LESAO_REPORTADA_NAO_VISTA`;
       liberação que entra antes → reporte cria episódio novo. Sinal x liberação: pedido que entra
       antes → liberação resolve o `PENDING` como `CONFIRMED`; liberação que entra antes → pedido
@@ -148,7 +146,7 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       verify: `@SpringBootTest` com duas threads/transações para os cinco pares, em Postgres real
       (Testcontainers, já no `pom.xml`): o lock e o `READ_COMMITTED` não são reais em H2. O mesmo vale
       para os testes de trava da 2.2b e da 2.2d.
-- [ ] 2.6 `AtletaHomeDto` + `AtletaProgressServiceImpl.getHome`: `temLesao` e `descricaoLesao`
+- [x] 2.6 `AtletaHomeDto` + `AtletaProgressServiceImpl.getHome`: `temLesao` e `descricaoLesao`
       (D11, CA27), omitindo `descricaoLesao` quando não há lesão ativa; sem endpoint novo, sem
       observação do treinador. verify: teste do `AtletaProgressServiceImpl.getHome` + contrato do
       `@WebMvcTest` de `/me/home`.
