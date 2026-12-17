@@ -1,7 +1,7 @@
 # ADR 0016 - Trava de linha em toda escrita da lesão, e sem texto livre em historicoLesoes
 
 ## Status
-Aceito (revisado em 2026-12-16, quarta rodada do DoR de `add-injury-clearance-flow`)
+Aceito (revisado em 2026-12-16, quinta rodada do DoR de `add-injury-clearance-flow`)
 
 ## Data
 2026-12-16
@@ -39,6 +39,14 @@ sobrescrito com o `temLesao` antigo. Também ficou explícito que a anonimizaç�
 (`LlmCallLedgerWriter.anonimizarRespostasDoAtleta`) roda em `REQUIRES_NEW`, então o `@Transactional`
 do `deleteAtleta` não a cobre.
 
+Na quinta rodada, dois ajustes: (a) travar o vínculo de usuário em toda requisição de `ATLETA`
+seria regressão do incidente de pool de 2026-09-04 (o `SELECT` ali é sem lock de propósito,
+`UsuarioSyncServiceImpl:124-127`), então a trava do vínculo fica restrita ao primeiro acesso, quando
+`atleta.getUsuario() == null`, com releitura travada e reconferência; (b) `LlmCallLedger` nunca
+lança (captura toda exceção, loga e ignora) e o writer é `REQUIRES_NEW`, então falha no ledger não
+reverte o `deleteAtleta` — ela é logada e ignorada, e o atleta fica `INATIVO` com `response_json`
+possivelmente não anulado até uma nova chamada.
+
 ## Opções consideradas
 
 Para a corrida:
@@ -66,10 +74,12 @@ payload traz `temLesao` inteiro. Na primeira conclusão do onboarding, o rascunh
 Testes de concorrência cobrem os quatro pares: reporte x liberação, sinal x liberação, recusa x
 liberação e `concluirOnboarding` x reporte.
 
-Os outros escritores de `tb_atleta` também entram na trava, porque regravam a linha inteira: o aceite
-de convite lê por `findByIdAndTenantIdForUpdate` e o vínculo de usuário no primeiro acesso por
-`findByEmailAndAssessoria_IdForUpdate`, cada um dentro da transação que já tem (o aceite usa
-`transactionTemplate` e o sync é `@Transactional`). A varredura fecha em seis chamadas de
+Os outros escritores de `tb_atleta` regravam a linha inteira e precisam de proteção: o aceite de
+convite trava na releitura, por `findByIdAndTenantIdForUpdate`, dentro do `transactionTemplate` que
+já tem — depois do claim e das chamadas ao Keycloak; o vínculo de usuário no primeiro acesso lê sem
+trava (roda em toda requisição de `ATLETA`; travar ali prenderia conexão) e só relê com
+`findByEmailAndAssessoria_IdForUpdate`, conferindo que o usuário ainda é nulo, quando o atleta não
+tem usuário. Atleta já vinculado não toma lock. A varredura fecha em seis chamadas de
 `atletaRepository.save`: `createAtleta` (insert), `updateAtleta`, `deleteAtleta` (só `ativo`),
 `concluirOnboarding`, o aceite e o vínculo. As duas atualizações em massa de `ativo` escrevem só
 `ativo` e ficam fora. `@DynamicUpdate` segue fora porque mudaria todo `save` de `Atleta`.
@@ -78,10 +88,13 @@ Retenção: opção 2. `historicoLesoes` guarda só tipo e data. O texto livre f
 que tem retenção e anonimização definidas; `deleteAtleta` (com `@Transactional`, que hoje falta)
 anonimiza também `descricaoLesao` e `historicoLesoes` de `tb_atleta` e do rascunho
 `tb_perfil_onboarding_atleta`. Essa garantia cobre as três tabelas; a anonimização do ledger
-(`LlmCallLedgerWriter.anonimizarRespostasDoAtleta`, `REQUIRES_NEW`) fica fora dela, roda por último e é
-idempotente dos dois lados (`responseJson is not null`, e `deleteAtleta` pode rodar de novo), então
-uma falha no ledger não corrompe o estado: o delete reverte e o ledger já anonimizado permanece, e a
-chamada seguinte conclui o que faltou.
+(`LlmCallLedgerWriter.anonimizarRespostasDoAtleta`, `REQUIRES_NEW`) fica fora dela, roda por último,
+nunca lança (captura, loga e ignora) e é idempotente dos dois lados (`responseJson is not null`, e
+`deleteAtleta` pode rodar de novo): uma falha no ledger fica no log e não desfaz as três escritas nem
+o encerramento do contrato; o atleta fica `INATIVO` com `response_json` possivelmente não anulado, e
+a chamada seguinte conclui o que faltou. Retry automático fica para outra change. A ordem no
+`deleteAtleta` é escritas → contrato (`AthleteContractService.end` é `REQUIRED` e junta a transação)
+→ ledger por último.
 
 ## Consequências
 
@@ -96,14 +109,17 @@ chamada seguinte conclui o que faltou.
 - `POST /{id}/lesao/liberacao` deixa de liberar depois de uma recusa do mesmo episódio; o treinador
   que quiser liberar usa o `PUT` do cadastro ou espera um novo pedido.
 - `concluirOnboarding` não pode mais sobrescrever uma lesão ativa que o rascunho não conhece.
-- A anonimização do ledger não é atômica com o `deleteAtleta`, porque o writer usa `REQUIRES_NEW`;
-  a idempotência dos dois lados cobre a repetição.
+- A anonimização do ledger não é atômica com o `deleteAtleta`, porque o writer usa `REQUIRES_NEW` e
+  nunca lança; a falha fica no log (log-only nesta change, retry em outra) e a idempotência dos dois
+  lados cobre a repetição.
 
 ## Plano de revisão
 
-A varredura de escritores de `tb_atleta` foi refeita na quarta rodada do DoR (seis chamadas de
-`save`, todas na trava ou escrevendo só `ativo`). Reavaliar se surgir um escritor novo, caso em que
-`@Version` passa a valer a pena.
+A varredura de escritores de `tb_atleta` foi refeita na quarta rodada do DoR e ajustada na quinta
+(seis chamadas de `save`: as do episódio, `updateAtleta` e `concluirOnboarding` na trava; o aceite
+travando na releitura; o vínculo travando só no primeiro acesso; `deleteAtleta` e as atualizações em
+massa escrevendo só `ativo`). Reavaliar se surgir um escritor novo, caso em que `@Version` passa a
+valer a pena.
 
 ## Referências
 - `openspec/changes/add-injury-clearance-flow/design.md` (D3, D5, D6, D7, D8).

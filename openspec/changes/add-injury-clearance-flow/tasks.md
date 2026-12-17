@@ -78,21 +78,29 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       `tb_injury_event.text = null` (padrão do ledger), `descricaoLesao = null` e
       `historicoLesoes = null` em `tb_atleta`, e os mesmos dois campos em
       `tb_perfil_onboarding_atleta` (rascunho de onboarding, que o `OnboardingMapper` devolve)
-      (CA31 e CA33, 16/12 rodada 2). A chamada a `llmCallLedger.anonimizarRespostasDoAtleta` fica por
-      último e **fora** dessa garantia: o writer roda em `REQUIRES_NEW` (transação própria), então o
-      `@Transactional` do delete não a cobre; a operação é idempotente dos dois lados
-      (`responseJson is not null`, e `deleteAtleta` pode rodar de novo), e a spec da trilha diz isso
-      (D3, rodada 4). verify: teste unitário dos campos nas três tabelas; o rascunho continua
-      existindo com os dois campos nulos; teste de falha dos dois lados (falha no ledger reverte as
-      três escritas e o ledger já anonimizado permanece; falha antes do ledger o deixa como estava;
-      nova chamada conclui o que faltou).
-- [ ] 2.2d Os outros escritores de `tb_atleta` leem com a trava (D7 rodada 4, CA36):
-      `AthleteInviteServiceImpl` no aceite de convite (lê por `findByIdAndTenantIdForUpdate`, dentro
-      do `transactionTemplate` que já tem) e `UsuarioSyncServiceImpl.vincularAtletaSeNecessario` no
-      primeiro acesso (lê por `findByEmailAndAssessoria_IdForUpdate`; `syncUsuarioFromJwt` já é
-      `@Transactional`). As duas atualizações em massa de `ativo` ficam fora (escrevem só `ativo`).
+      (CA31 e CA33, 16/12 rodada 2). Ordem (rodada 5): (a) as três escritas; (b) o encerramento do
+      contrato ativo (`findActiveContract`/`end`; `AthleteContractService.end` é `@Transactional`
+      `REQUIRED` e junta a transação do delete); (c) a chamada a
+      `llmCallLedger.anonimizarRespostasDoAtleta` por último e **fora** da garantia: o writer roda em
+      `REQUIRES_NEW` e `LlmCallLedger.anonimizarRespostasDoAtleta` captura toda exceção, loga `warn` e
+      nunca lança — falha no ledger não reverte nada e fica no log (log-only; retry é outra change).
+      Idempotente dos dois lados (`responseJson is not null`, e `deleteAtleta` pode rodar de novo)
+      (D3, rodada 5). verify: teste unitário dos campos nas três tabelas; o rascunho continua
+      existindo com os dois campos nulos; teste de falha no ledger: as três escritas e o fim do
+      contrato permanecem, o atleta fica `INATIVO`, sobra aviso no log e uma nova chamada fecha o que
+      faltou.
+- [ ] 2.2d Os outros escritores de `tb_atleta` preservam a lesão reportada (D7 rodadas 4 e 5, CA36):
+      no aceite de convite (`AthleteInviteServiceImpl`), a trava entra só na releitura
+      (`findByIdAndTenantIdForUpdate`), dentro do `transactionTemplate` que já tem — depois do claim
+      (`:211`) e das chamadas ao Keycloak; no vínculo de usuário do primeiro acesso
+      (`UsuarioSyncServiceImpl.vincularAtletaSeNecessario`), a leitura continua **sem trava** (roda
+      em toda requisição de `ATLETA`; ver comentário `:124-127` sobre o incidente de pool) e o serviço
+      só relê com `findByEmailAndAssessoria_IdForUpdate`, confere que `usuario` ainda é `null` e grava
+      quando `atleta.getUsuario() == null`. Atleta já vinculado não toma lock. As duas atualizações em
+      massa de `ativo` ficam fora (escrevem só `ativo`).
       verify: teste unitário de que o aceite e o vínculo preservam `temLesao` e `descricaoLesao` do
-      atleta + teste de concorrência com `POST /me/lesao` (2.5).
+      atleta; teste do caminho sem trava (atleta já vinculado não chama a query travada) + teste de
+      concorrência com `POST /me/lesao` (2.5).
 - [ ] 2.3 Endpoints `/me/lesao`, `/me/lesao/sinal-liberacao` (`ATLETA`) e `/{id}/lesao/liberacao`,
       `/{id}/lesao/sinal-liberacao/recusa`, `/{id}/lesao/ciencia` (`TECNICO`/`ADMIN`, **sem
       `@RequireTenant`**: o `404` vem de `findByIdAndTenantId`, D6), DTOs record,
@@ -107,8 +115,10 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       `atleta_id`, D1): `AuthenticatedPrincipalResolver.getCurrentSubject()` devolve `String`, e o
       serviço converte com `UUID.fromString`, como `UsuarioSyncServiceImpl` já faz para o
       `Usuario.id` (o `AuthenticatedAtletaResolver` só devolve o `atletaId`). Um `sub` que não é UUID
-      é token quebrado (`Usuario.id` já é `UUID.fromString(sub)`): lança `IllegalArgumentException`
-      (500), não é 4xx, e nada é gravado. Os cinco chamam o serviço que faz o `@CacheEvict` (D5).
+      é token quebrado: lança `SubjectInvalidoException` (nova), com handler novo no
+      `GlobalExceptionHandler` → `400` e mensagem fixa, sem ecoar o `sub` (não usar
+      `IllegalArgumentException`: o handler atual devolve `ex.getMessage()` cru com o valor do `sub`),
+      e nada é gravado. Os cinco chamam o serviço que faz o `@CacheEvict` (D5).
       verify: `@WebMvcTest` + `*IT` com `jwt()` para CA11 e CA12 (afirmando o `author_user_id` do
       token no evento).
 - [ ] 2.5 Teste de concorrência (D7, ADR-0016): duas transações, a segunda espera a trava.
@@ -119,7 +129,8 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       commita primeiro decide e a segunda responde `409 SEM_PEDIDO_PENDENTE`; liberação depois de
       recusa já commitada (CA34) responde `409 SEM_PEDIDO_PENDENTE` sem gravar `CLEARED`.
       `concluirOnboarding` x reporte: a conclusão não apaga a lesão reportada. Aceite de convite x
-      reporte (CA36): o aceite (e o vínculo de usuário da 2.2d) não sobrescreve a lesão reportada.
+      reporte (CA36): o aceite e o vínculo de usuário no primeiro acesso (`usuario == null`) não
+      sobrescrevem a lesão reportada; atleta já vinculado não toma lock.
       Sem `@Version` em `tb_atleta`.
       verify: `@SpringBootTest` com duas threads/transações para os cinco pares.
 - [ ] 2.6 `AtletaHomeDto` + `AtletaProgressServiceImpl.getHome`: `temLesao` e `descricaoLesao`

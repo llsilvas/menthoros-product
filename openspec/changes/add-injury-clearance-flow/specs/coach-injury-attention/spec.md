@@ -41,7 +41,7 @@ SHALL trazer: tipo e data do sinal, lesão registrada e desde quando, dias segui
 feitos sem dor desde a última dor, e última dor relatada (data e nível).
 
 #### Scenario: Pedido com evidência de dor
-- **WHEN** a lesão está ativa, os check-ins têm `doresMusculares` 3 em 19/11 e 0 de 20/11 a 28/11, há 4 realizados com sensações informadas e sem `DOR` depois de 19/11 (um realizado sem feedback não conta), e o atleta sinaliza `SEM_DOR` em 28/11
+- **WHEN** a lesão está ativa, há check-in em todos os dias (com `doresMusculares` 3 em 19/11 e 0 de 20/11 a 28/11), 4 realizados com sensações informadas e sem `DOR` depois de 19/11 (um realizado sem feedback não conta), e o atleta sinaliza `SEM_DOR` em 28/11
 - **THEN** `temLesao` segue `true`, existe pedido `PENDING` e a fila mostra `LIBERACAO_SOLICITADA` com "9 dias seguidos sem dor", "4 treinos sem dor" e "última dor 19/11 · leve"
 
 #### Scenario: Confirmação tira o pedido da fila
@@ -121,7 +121,8 @@ e o pedido vindo depois: reportar com pedido `PENDING` cancela o pedido (`athlet
 ### Requirement: Os sinais olham só o episódio aberto
 
 `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA` SHALL considerar só os eventos posteriores ao `CLEARED` mais
-recente do atleta. Um `REPORTED` ou um pedido de uma lesão já encerrada SHALL NOT contaminar a fila da
+recente do atleta; sem `CLEARED` no histórico, todos os eventos do atleta (uma lesão vinda do
+onboarding ou do cadastro não tem evento e, portanto, não gera sinal). Um `REPORTED` ou um pedido de uma lesão já encerrada SHALL NOT contaminar a fila da
 lesão seguinte. A query dos eventos do episódio aberto SHALL NOT ter limite de idade e SHALL filtrar por
 `tenant_id` no `WHERE`. O cálculo SHALL NOT adicionar N+1 além do padrão atual de `montarItem`.
 

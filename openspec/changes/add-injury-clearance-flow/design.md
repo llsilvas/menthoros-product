@@ -84,8 +84,12 @@ sinal de dor: realizado sem feedback não conta nem como dor nem como sem dor. O
   forte); dia que só tem `Sensacao.DOR` usa o rótulo `treino` ("última dor 23/11 · treino"). Se os
   dois existem no mesmo dia, vale o nível do check-in.
 
-**Episódio:** os sinais olham só os eventos depois do `CLEARED` mais recente do atleta. Assim, um
-`REPORTED` de uma lesão já encerrada não contamina a fila da lesão seguinte.
+**Episódio:** os sinais olham só os eventos depois do `CLEARED` mais recente do atleta; sem `CLEARED`
+no histórico, todos os eventos do atleta (o episódio é um recorte temporal de `tb_injury_event`, sem
+entidade nem coluna própria). Uma lesão vinda do onboarding ou do cadastro (`temLesao = true` sem
+evento) tem episódio sem nenhum evento: não gera `LESAO_REPORTADA` nem `LIBERACAO_SOLICITADA` e, no
+`POST /{id}/lesao/liberacao`, cai em "episódio sem `CLEARANCE_REQUESTED` libera normalmente" (D6).
+Assim, um `REPORTED` de uma lesão já encerrada não contamina a fila da lesão seguinte.
 
 **Dois motivos no mesmo atleta:** `montarItem` gera um item por atleta e escolhe o principal por
 severidade e depois por peso. Com `LESAO_REPORTADA` (`CRITICA`, 60) e `LIBERACAO_SOLICITADA`
@@ -135,14 +139,21 @@ rascunho mesmo depois de `COMPLETO` (CA33). O soft delete continua, `ativo = INA
 ganha `@Transactional` (hoje não tem), que cobre as três escritas: `tb_atleta`, `tb_injury_event` e
 `tb_perfil_onboarding_atleta`.
 
-**O ledger fica fora dessa garantia (16/12, rodada 4):** o quarto write é o ledger de LLM, e
-`LlmCallLedgerWriter.anonimizarRespostasDoAtleta` roda em `REQUIRES_NEW` (transação própria, que
-commita sem esperar o `deleteAtleta`), então o `@Transactional` do delete não o alcança. A anulação
-do ledger é chamada por último e é idempotente dos dois lados: a query só toca
-`responseJson is not null` e o próprio `deleteAtleta` pode rodar de novo. Uma falha no ledger reverte
-as três escritas (o atleta continua `ATIVO`) e o ledger já anonimizado permanece; uma falha antes dele
-deixa o ledger como estava. A chamada seguinte fecha o que faltou. A spec da trilha diz isso e a task
-2.2c testa a falha dos dois lados.
+**O ledger fica fora dessa garantia e nunca reverte o delete (16/12, rodada 5):** o quarto write é o
+ledger de LLM. `LlmCallLedgerWriter.anonimizarRespostasDoAtleta` roda em `REQUIRES_NEW` (transação
+própria, que commita sem esperar o `deleteAtleta`), então o `@Transactional` do delete não o alcança,
+e `LlmCallLedger.anonimizarRespostasDoAtleta` (`services/helper/LlmCallLedger.java:103-114`) captura
+toda exceção, loga `warn ... (ignorado)` e **nunca lança**. Logo uma falha no ledger não reverte
+nada: as três escritas e o encerramento do contrato ficam, o atleta fica `INATIVO`, e `response_json`
+pode ficar não anulado até uma nova chamada (a query só toca `responseJson is not null`, e
+`deleteAtleta` pode rodar de novo — idempotente dos dois lados). Retry automático fica para outra
+change: como o dado é de saúde, a rodada 5 adotou **log-only** por recomendação da revisão (a
+anulação é idempotente e a próxima chamada fecha o que faltou). **Ordem no `deleteAtleta`:** (a) as
+três escritas; (b) `athleteContractService.findActiveContract`/`end` — o `end` é `@Transactional`
+(`REQUIRED`) e junta a transação do delete, então o contrato ativo entra na mesma garantia; (c) o
+ledger, por último, fora da garantia (uma falha no commit externo depois dele deixa o ledger
+anonimizado, que é o lado seguro). A spec da trilha e a task 2.2c descrevem isso; o teste é: falha
+no ledger não desfaz as três escritas e deixa aviso no log.
 
 ### D4 — Reporte do atleta é seguro sem o coach
 
@@ -183,6 +194,14 @@ ganha o mesmo, porque copia campos do atleta.
   antiga); `POST /me/lesao/sinal-liberacao`, `/{id}/lesao/liberacao`,
   `/{id}/lesao/sinal-liberacao/recusa` e `/{id}/lesao/ciencia` → `204` sem corpo. O `409` leva
   `{status, error, message, code}` e o `404` segue o do handler.
+- **`sub` que não é UUID (16/12, rodada 5):** o `sub` é lido com
+  `AuthenticatedPrincipalResolver.getCurrentSubject()` (String) e convertido com `UUID.fromString`,
+  como `UsuarioSyncServiceImpl` faz para `Usuario.id`. `IllegalArgumentException` não serve: o
+  `GlobalExceptionHandler.handleIllegalArgument` (linhas 332-341) mapeia para `400` mas devolve
+  `ex.getMessage()` cru no corpo, que ecoa o valor do `sub`. A conversão falha com exceção própria,
+  `SubjectInvalidoException` (nova, em `exception/`), e handler novo no `GlobalExceptionHandler`
+  responde `400` com mensagem fixa ("Token com identificador de usuário inválido."), sem `code` (não
+  é regra de negócio, é token quebrado) e sem gravar evento.
 - `404` para atleta de outro tenant (lookup por `findByIdAndTenantId`). Por isso os endpoints
   `/{id}` da A **não** levam `@RequireTenant`: nos vizinhos (`AtletaController`, `PUT`/`GET`/`DELETE
   /{id}`) a anotação não é usada, e o aspecto `TenantValidationAspect` lança
@@ -217,23 +236,32 @@ usar `@Version` em `tb_atleta` (o otimista quebraria edições do cadastro sem m
 concorrência obrigatório (duas transações, a segunda espera a trava). O índice parcial do pendente
 (D1) segura pedidos duplicados.
 
-**Os outros escritores de `tb_atleta` (16/12, rodada 4):** varredura de `atletaRepository.save` em
-`src/main/java` acha seis chamadas: `createAtleta` (insert, não há linha para perder), `updateAtleta`,
-`deleteAtleta` (só `ativo`), `concluirOnboarding`, o aceite de convite e o vínculo de usuário no
-primeiro acesso. Os dois últimos leem o atleta sem trava e regravam a linha inteira (`Atleta` não tem
-`@DynamicUpdate`), então um reporte entre a leitura e o `save` seria sobrescrito com o `temLesao`
-antigo. Os dois passam a ler com a trava, dentro da transação que já têm:
+**Os outros escritores de `tb_atleta` (16/12, rodada 4; ajustado na rodada 5):** varredura de
+`atletaRepository.save` em `src/main/java` acha seis chamadas: `createAtleta` (insert, não há linha
+para perder), `updateAtleta`, `deleteAtleta` (só `ativo`), `concluirOnboarding`, o aceite de convite e
+o vínculo de usuário no primeiro acesso. Os dois últimos leem o atleta sem trava e regravam a linha
+inteira (`Atleta` não tem `@DynamicUpdate`), então um reporte entre a leitura e o `save` seria
+sobrescrito com o `temLesao` antigo. Cada um precisa de um tratamento diferente:
 
-- **Aceite de convite** (`AthleteInviteServiceImpl:243-247`, faz `setUsuario` e `save` dentro do
-  `transactionTemplate`): passa a usar `findByIdAndTenantIdForUpdate`.
-- **Vínculo de usuário no primeiro acesso** (`UsuarioSyncServiceImpl:151-155`, chamado de
-  `syncUsuarioFromJwt`, que é `@Transactional`): a busca é por email, então ganha a variante travada
+- **Aceite de convite** (`AthleteInviteServiceImpl:211` claim, `:232` `transactionTemplate`,
+  `:243-247` leitura + `setUsuario` + `save`): a trava entra só na releitura, com
+  `findByIdAndTenantIdForUpdate`, dentro do `transactionTemplate` — ou seja, depois do claim e das
+  chamadas ao Keycloak (`criarUsuario`, `atribuirRoleDeRealm`, `adicionarMembroNaOrganization`,
+  `enviarVerificacaoDeEmail`). A janela que o teste de concorrência cobre (CA36) é essa: o aceite
+  chega à leitura, o reporte entra, e o `save` não sobrescreve a lesão.
+- **Vínculo de usuário no primeiro acesso** (`UsuarioSyncServiceImpl:128-130` chama
+  `vincularAtletaSeNecessario` em **toda** requisição de `ATLETA`; `:151-155` é a leitura):
+  `syncUsuarioFromJwt` é `@Transactional`, mas ler com `FOR UPDATE` ali serializaria cada requisição
+  do atleta com o reporte e o check-in e prenderia conexão — o comentário em `:124-127` registra que
+  o pool esgotado do incidente de 2026-09-04 veio desse caminho. A leitura continua **sem trava**;
+  só quando `atleta.getUsuario() == null` (primeiro acesso, caso raro) o serviço relê com
   `findByEmailAndAssessoria_IdForUpdate` (`@Lock(PESSIMISTIC_WRITE)` + `@Query`, como
-  `ProvaRepository.findByIdAndTenantIdForUpdate`).
+  `ProvaRepository.findByIdAndTenantIdForUpdate`), confere que `usuario` ainda é `null` e só então
+  grava. Atleta já vinculado não toma lock nenhum (CA36 cobre os dois caminhos).
 
 As duas atualizações em massa de `ativo` em `AtletaRepository` ficam fora: escrevem só `ativo`.
 `@DynamicUpdate` continua fora, porque mudaria todo `save` de `Atleta`. Teste de concorrência do
-aceite de convite com o reporte (task 2.5, CA36).
+aceite de convite e do vínculo no primeiro acesso com o reporte (task 2.5, CA36).
 
 ### D8 — Onboarding concluído não escreve lesão
 
@@ -283,8 +311,9 @@ treinador?"). O desenho está em `design/prompt-checkin-sinal-dor.md`, que subst
 ## Riscos e mitigações
 
 - **Dois escritores do mesmo estado:** D7 (liberar exige ciência do reporte) + trava de linha
-  (`SELECT ... FOR UPDATE`, ADR-0016) em todas as escritas do episódio, no `updateAtleta`, no
-  `concluirOnboarding`, no aceite de convite e no vínculo de usuário, com teste de concorrência.
+  (`SELECT ... FOR UPDATE`, ADR-0016) em todas as escritas do episódio, no `updateAtleta` e no
+  `concluirOnboarding`; o aceite de convite trava na releitura e o vínculo de usuário só no primeiro
+  acesso (leitura normal sem lock). Teste de concorrência nos pares (task 2.5).
 - **Autoliberação pelo onboarding:** D8 (perfil `COMPLETO` não copia lesão; primeira conclusão só
   copia se não há lesão ativa, com trava de linha).
 - **Pedido órfão**: lesão desmarcada por outro caminho deixa `PENDING` → D3 resolve no mesmo commit.

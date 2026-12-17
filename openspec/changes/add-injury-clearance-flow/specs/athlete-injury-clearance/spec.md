@@ -104,7 +104,9 @@ ser gravado. Sem pedido `PENDING`, o endpoint SHALL responder `409` com `code = 
 quando o último `CLEARANCE_REQUESTED` do episódio aberto tiver sido resolvido como `DECLINED` e não
 houver pedido posterior: a decisão do card ficou velha (a recusa já foi tomada), e o treinador que
 quiser liberar depois disso tem o `PUT` do cadastro, que segue permitido. Episódio sem nenhum
-`CLEARANCE_REQUESTED` libera normalmente (é o "sem pedido do atleta"). A mesma regra e a mesma
+`CLEARANCE_REQUESTED` libera normalmente (é o "sem pedido do atleta"). O episódio aberto é o recorte
+de `tb_injury_event` posterior ao último `CLEARED` do atleta; sem `CLEARED`, todos os eventos do
+atleta — uma lesão vinda do onboarding ou do cadastro não tem evento nenhum e cai nesse caso. A mesma regra e a mesma
 auditoria SHALL valer quando o treinador desmarca a lesão pelo
 `AtletaDialog` (`PUT` na transição `true → false`): o `updateAtleta` SHALL registrar `CLEARED` com o
 `user_id` do treinador, com ou sem pedido, e resolver o pendente como `CONFIRMED`. Os dois caminhos
@@ -224,11 +226,15 @@ reportada pelo atleta. `concluirOnboarding` SHALL ler o atleta com `SELECT ... F
 Toda escrita de `tb_atleta` que grava a linha inteira SHALL ler o atleta com a linha travada
 (`SELECT ... FOR UPDATE`), porque `Atleta` não tem `@DynamicUpdate` e um `save` com leitura anterior a
 um reporte regravaria o `temLesao` antigo. Além dos caminhos do episódio, do `PUT` do atleta e do
-`concluirOnboarding`, isso SHALL valer para o aceite de convite (`AthleteInviteServiceImpl`, leitura
-por `findByIdAndTenantIdForUpdate` dentro da transação que já existe) e para o vínculo de usuário no
-primeiro acesso (`UsuarioSyncServiceImpl`, leitura por `findByEmailAndAssessoria_IdForUpdate`). As
-atualizações em massa que escrevem só `ativo` MUST NOT ser convertidas para leitura e `save`.
-`@Version` MUST NOT ser usado em `tb_atleta`.
+`concluirOnboarding`, isso SHALL valer para o aceite de convite (`AthleteInviteServiceImpl`: leitura
+por `findByIdAndTenantIdForUpdate` dentro do `transactionTemplate` que já existe; a trava entra só na
+releitura, depois do claim e das chamadas ao Keycloak). No vínculo de usuário do primeiro acesso
+(`UsuarioSyncServiceImpl`) a leitura SHALL continuar sem trava, porque roda em toda requisição de
+`ATLETA` e o `FOR UPDATE` ali prenderia conexão em cada uma: só quando o atleta ainda não tem usuário
+(`atleta.getUsuario() == null`) o serviço relê com `findByEmailAndAssessoria_IdForUpdate`, confere que
+o usuário segue nulo e grava o vínculo. Atleta já vinculado MUST NOT tomar lock. As atualizações em
+massa que escrevem só `ativo` MUST NOT ser convertidas para leitura e `save`. `@Version` MUST NOT ser
+usado em `tb_atleta`.
 
 #### Scenario: Aceite de convite concorrente com o reporte
 - **WHEN** o atleta reporta lesão em `POST /me/lesao` no mesmo instante em que aceita um convite, cada um em sua transação
@@ -237,6 +243,10 @@ atualizações em massa que escrevem só `ativo` MUST NOT ser convertidas para l
 #### Scenario: Vínculo de usuário no primeiro acesso concorrente com o reporte
 - **WHEN** o primeiro acesso do atleta (`syncUsuarioFromJwt`) vincula o `Usuario` ao atleta no mesmo instante de um reporte de lesão
 - **THEN** o vínculo grava só o `usuario` e não sobrescreve `temLesao` nem `descricaoLesao` (CA36)
+
+#### Scenario: Atleta já vinculado não toma lock no sync
+- **WHEN** uma requisição de um atleta já vinculado ao usuário roda `syncUsuarioFromJwt`
+- **THEN** a leitura do atleta é feita sem `SELECT ... FOR UPDATE` (nenhuma linha travada) e nenhum `save` de `tb_atleta` acontece (CA36)
 
 ### Requirement: Isolamento por tenant e por identidade
 
@@ -275,8 +285,11 @@ identificador do usuário autenticado no token (`sub` do JWT), nunca o `atleta_i
 é o usuário do próprio atleta; em `/{id}/lesao/*` e no `PUT` do atleta é o `user_id` do treinador que
 agiu. O `sub` SHALL ser lido de `AuthenticatedPrincipalResolver.getCurrentSubject()` (String) e
 convertido com `UUID.fromString`, como `UsuarioSyncServiceImpl` já faz para o `Usuario.id`; um `sub`
-que não é UUID é token quebrado e SHALL falhar com `IllegalArgumentException` (500), sem gravar
-evento. `author_role` SHALL ser `ATHLETE` nos `/me` e `COACH` nos `/{id}` e no `PUT`. `request_status` SHALL existir só em
+que não é UUID é token quebrado e SHALL falhar com exceção própria (`SubjectInvalidoException`),
+handler novo no `GlobalExceptionHandler` respondendo `400` com mensagem fixa ("Token com
+identificador de usuário inválido."), sem ecoar o `sub` e sem gravar evento. (`IllegalArgumentException`
+não serve: o handler atual o mapeia para `400` devolvendo `ex.getMessage()` cru, que traz o valor do
+`sub`.) `author_role` SHALL ser `ATHLETE` nos `/me` e `COACH` nos `/{id}` e no `PUT`. `request_status` SHALL existir só em
 `CLEARANCE_REQUESTED` e SHALL ser a única coluna alterada depois do insert (com `resolved_at`), nas
 transições `PENDING → CONFIRMED | DECLINED | CANCELLED`. O sinal do atleta SHALL NOT ter `text`. Um índice
 parcial único, `uk_injury_event_pending`, SHALL garantir um `PENDING` por atleta, e toda consulta SHALL
@@ -307,11 +320,18 @@ gravado antes desta change pode conter texto livre do atleta. O rascunho de onbo
 `historicoLesoes` daquela linha ficam `null`, porque o `OnboardingMapper` devolve os dois e a tabela
 guarda o último rascunho salvo (inclusive depois de `COMPLETO`). `ativo = INATIVO` SHALL continuar, e
 a operação SHALL ser idempotente e atômica para as três tabelas (`@Transactional` no `deleteAtleta`,
-hoje ausente): `tb_atleta`, `tb_injury_event` e `tb_perfil_onboarding_atleta`. A anonimização do
-ledger de LLM (`LlmCallLedgerWriter.anonimizarRespostasDoAtleta`) MUST NOT ser contada nessa
-transação: o writer roda em `REQUIRES_NEW` (transação própria), é chamado por último e a garantia é a
-idempotência dos dois lados (a query do ledger só toca `responseJson is not null`, e o `deleteAtleta`
-pode rodar de novo). A chamada seguinte SHALL concluir o que faltou.
+hoje ausente): `tb_atleta`, `tb_injury_event` e `tb_perfil_onboarding_atleta`. O `deleteAtleta` SHALL
+executar nesta ordem: (a) as três escritas; (b) o encerramento do contrato ativo
+(`findActiveContract`/`end`, que junta a mesma transação porque `AthleteContractService.end` é
+`@Transactional` com propagação `REQUIRED`); (c) a anonimização do ledger de LLM, por último. A
+anonimização do ledger (`LlmCallLedgerWriter.anonimizarRespostasDoAtleta`) MUST NOT ser contada nessa
+transação: o writer roda em `REQUIRES_NEW` (transação própria), e
+`LlmCallLedger.anonimizarRespostasDoAtleta` captura toda exceção, loga `warn` e nunca lança. Falha no
+ledger SHALL NOT reverter as três escritas nem o encerramento do contrato: o atleta fica `INATIVO`
+com o texto já anonimizado e pode sobrar `response_json` não anulado. A garantia é a idempotência dos
+dois lados (a query do ledger só toca `responseJson is not null`, e o `deleteAtleta` pode rodar de
+novo); a chamada seguinte SHALL concluir o que faltou. Retry automático do ledger fica para outra
+change; nesta basta o log.
 
 #### Scenario: Atleta excluído
 - **WHEN** o atleta com um `REPORTED` ("dor no joelho") e um `CLEARED` (observação do treinador) é excluído por `deleteAtleta`
@@ -325,9 +345,9 @@ pode rodar de novo). A chamada seguinte SHALL concluir o que faltou.
 - **WHEN** o atleta com rascunho em `tb_perfil_onboarding_atleta` carregando `descricaoLesao` e `historicoLesoes` é excluído por `deleteAtleta`
 - **THEN** os dois campos do rascunho ficam `null`, e a leitura do onboarding não devolve mais texto de saúde
 
-#### Scenario: Falha no ledger reverte as três escritas
-- **WHEN** a anonimização do ledger falha depois das três escritas e o `deleteAtleta` termina em erro
-- **THEN** as três escritas são revertidas (o atleta continua `ATIVO` com `descricaoLesao` e `historicoLesoes`), o que o ledger já anonimizou permanece anonimizado, e uma nova chamada de `deleteAtleta` conclui o delete (a operação é idempotente dos dois lados)
+#### Scenario: Falha no ledger não desfaz o delete
+- **WHEN** a anonimização do ledger falha depois das três escritas e do encerramento do contrato e o `deleteAtleta` termina
+- **THEN** as três escritas permanecem (o atleta fica `INATIVO`, o `text` dos eventos e `descricaoLesao`/`historicoLesoes` de `tb_atleta` e do rascunho ficam `null`), o contrato ativo segue encerrado, o ledger pode ficar com `response_json` não anulado e um aviso é gravado no log; uma nova chamada de `deleteAtleta` anula o que faltou
 
 ### Requirement: Contrato de resposta dos endpoints
 
@@ -505,19 +525,42 @@ Decisões da segunda rodada de revisão de 16/12 (NOT READY, spec-reviewer e Cod
 Decisões da quarta rodada de revisão de 16/12 (NOT READY, spec-reviewer e Codex):
 
 - **Outros escritores de `tb_atleta`:** o aceite de convite (`AthleteInviteServiceImpl`) e o vínculo
-  de usuário no primeiro acesso (`UsuarioSyncServiceImpl`) leem com `SELECT ... FOR UPDATE`, porque
-  regravam a linha inteira; a varredura de `atletaRepository.save` fecha em seis chamadas (D7,
-  ADR-0016, CA36).
+  de usuário no primeiro acesso (`UsuarioSyncServiceImpl`) regravam a linha inteira; a varredura de
+  `atletaRepository.save` fecha em seis chamadas (D7, ADR-0016, CA36). Ajustado na rodada 5: o
+  convite trava só na releitura, depois do claim e do Keycloak, dentro do `transactionTemplate`; o
+  vínculo só trava no primeiro acesso (`usuario == null`), porque roda em toda requisição de `ATLETA`.
 - **Ledger fora da atomicidade:** `LlmCallLedgerWriter.anonimizarRespostasDoAtleta` roda em
-  `REQUIRES_NEW`; o `@Transactional` do `deleteAtleta` cobre as três tabelas e o ledger fica fora,
-  por último, com idempotência dos dois lados (D3).
+  `REQUIRES_NEW`; o `@Transactional` do `deleteAtleta` cobre as três tabelas (e o fim do contrato,
+  que junta a transação) e o ledger fica fora, por último. Rodada 5: `LlmCallLedger` nunca lança
+  (captura, loga `warn` e ignora), então falha no ledger não reverte nada e vai para o log (D3).
 - **`sub` → UUID:** `AuthenticatedPrincipalResolver.getCurrentSubject()` (String) e
-  `UUID.fromString`, como `UsuarioSyncServiceImpl`; `sub` que não é UUID falha com
-  `IllegalArgumentException` (500), sem evento.
+  `UUID.fromString`, como `UsuarioSyncServiceImpl`; rodada 5: `sub` que não é UUID lança
+  `SubjectInvalidoException` com handler próprio → `400` e mensagem fixa, sem ecoar o `sub`.
 - **CAs de recusa x liberação:** CA34 (liberação depois de recusa) e CA35 (concorrentes), ligados às
   tasks 2.2 e 2.5.
 - **Métricas:** 5.6 mede só por eventos (o `PlanoSemanal` não mapeia `updated_at`); 5.7 delimita a
   reincidência aos 30 dias e só conta janela completa.
+
+Decisões da quinta rodada de revisão de 16/12 (NOT READY, spec-reviewer; Codex no limite de uso):
+
+- **Ledger não reverte o delete:** `LlmCallLedger.anonimizarRespostasDoAtleta` (linhas 103-114)
+  captura toda exceção, loga e nunca lança; o writer é `REQUIRES_NEW`. Falha no ledger fica no log e
+  não desfaz as três escritas nem o encerramento do contrato; adotado log-only por recomendação da
+  revisão, com retry em outra change (D3, task 2.2c).
+- **Trava do vínculo de usuário (correção):** o vínculo roda em toda requisição de `ATLETA`; travar
+  ali prenderia conexão (incidente de 2026-09-04). Lê sem trava e só trava quando
+  `atleta.getUsuario() == null`, com releitura e reconferência (D7, CA36, task 2.2d).
+- **Convite:** a trava entra só na releitura, depois do claim e das chamadas ao Keycloak, dentro do
+  `transactionTemplate` (D7, CA36).
+- **`deleteAtleta`:** ordem escritas → contrato (`end` é `REQUIRED` e junta a transação) → ledger por
+  último, fora da garantia (D3).
+- **`sub` não-UUID:** exceção própria (`SubjectInvalidoException`), `400` com mensagem fixa, sem eco
+  do `sub` (D6, task 2.3).
+- **Episódio:** definição explícita — eventos depois do último `CLEARED`, ou todos os eventos sem
+  `CLEARED`; lesão do onboarding/cadastro tem episódio sem evento (D2 e o requisito "Os sinais olham
+  só o episódio aberto" na capability do treinador).
+- **CA6:** o fixture tem check-in em todos os dias (0 de 20/11 a 28/11), então os 9 dias são de
+  evidência explícita.
 
 ## Cobertura de critérios de aceite
 

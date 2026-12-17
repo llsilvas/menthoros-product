@@ -50,8 +50,11 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
      endpoint de cancelamento à parte.
 
    Todas as escritas que decidem o episódio, o `updateAtleta`, o `concluirOnboarding`, o aceite de
-   convite e o vínculo de usuário leem o atleta com a linha travada (`SELECT ... FOR UPDATE`,
-   ADR-0016): um reporte concorrente com qualquer uma delas não é sobrescrito (ver D7 do design).
+   convite e o vínculo de usuário no primeiro acesso preservam um reporte concorrente (ADR-0016, D7):
+   o episódio, o `updateAtleta` e o `concluirOnboarding` leem com a linha travada; o aceite trava só
+   na releitura, dentro do `transactionTemplate`, depois do claim e do Keycloak; o vínculo lê sem
+   trava (roda em toda requisição de `ATLETA`) e só relê travado quando o atleta ainda não tem
+   usuário.
    A semana já gerada ou aprovada **não** é reaberta (decisão de 28/11): quem mexe nela é o coach.
 2. **Sinalizar melhora (Pedido de liberação)** — `POST /api/v1/atletas/me/lesao/sinal-liberacao` com
    `tipo ∈ {SEM_DOR, LIBERADO_MEDICO}`, sem texto (o design não tem campo; menos dado sensível).
@@ -133,9 +136,9 @@ tabela é trilha e fonte da fila.
     `true → false` do `PUT` e o `POST /{id}/lesao/liberacao` respondem `409
     LESAO_REPORTADA_NAO_VISTA` e nada é gravado. O coach dá "Ciente" e libera. Sem campo novo nos
     DTOs. A checagem e as escritas rodam com **trava de linha** (`SELECT ... FOR UPDATE` em `tb_atleta`,
-    ADR-0016), sem `@Version`: um reporte concorrente com a liberação não escapa, e o aceite de
-    convite e o vínculo de usuário entram na mesma trava porque regravam a linha inteira (ver D7 do
-    design).
+    ADR-0016), sem `@Version`: um reporte concorrente com a liberação não escapa; o aceite de convite
+    trava na releitura (depois do claim e do Keycloak) e o vínculo de usuário só trava no primeiro
+    acesso, quando o atleta ainda não tem usuário (ver D7 do design).
 11. **Check-in inline não apaga a dor.** O inline da Home reenvia o DTO inteiro do check-in e o
     mapeamento colapsa a dor em 3 níveis: editar o sono pode apagar a dor já gravada
     (`useInlineCheckin.ts`, `inlineCheckinMapping.ts`). Na fatia A, o campo que o atleta não editou
@@ -211,11 +214,12 @@ exceção `409` com `code` + handler (criada aqui; a fatia 2 da dor reusa), `Coa
 (+`motivos`, D2), `AtletaHomeDto` +
 `AtletaProgressServiceImpl.getHome` (+`temLesao`, +`descricaoLesao`, D11, CA27), `deleteAtleta`
 (+`@Transactional`, anonimiza `descricaoLesao`, `historicoLesoes`, `tb_injury_event.text` e o rascunho
-`tb_perfil_onboarding_atleta`, CA31/CA33; o ledger de LLM roda em `REQUIRES_NEW` e fica fora dessa
-transação, D3), `concluirOnboarding` (trava de linha, não apaga lesão reportada, `@CacheEvict`, D8),
-`AthleteInviteServiceImpl` e `UsuarioSyncServiceImpl` (leitura com trava no aceite de convite e no
-vínculo de usuário, D7, CA36), `AtletaRepository` (+`findByIdAndTenantIdForUpdate`,
-+`findByEmailAndAssessoria_IdForUpdate`).
+`tb_perfil_onboarding_atleta`, CA31/CA33; o ledger de LLM roda em `REQUIRES_NEW`, nunca lança e fica
+fora dessa transação — falha só no log, D3), `concluirOnboarding` (trava de linha, não apaga lesão
+reportada, `@CacheEvict`, D8), `AthleteInviteServiceImpl` (trava na releitura dentro do
+`transactionTemplate`) e `UsuarioSyncServiceImpl` (leitura sem trava; relê travado só quando o atleta
+ainda não tem usuário — D7, CA36), `AtletaRepository` (+`findByIdAndTenantIdForUpdate`,
++`findByEmailAndAssessoria_IdForUpdate`), `SubjectInvalidoException` + handler `400` (D6).
 
 **Frontend:** check-in do atleta (bloco de lesão; linha fixa "Senti dor ou lesão nova" na Home e
 pontes de Dores em "fortes" e sensação `DOR`; inline preserva a dor não editada; rota
@@ -318,9 +322,9 @@ front quebra o build se faltar rótulo — é o aviso desejado.
   **quando** as duas transações rodam, **então** as duas serializam pela trava da linha, a que commita
   primeiro decide e a segunda responde `409 SEM_PEDIDO_PENDENTE` sem sobrescrever a decisão.
 - **CA36** — **Dado** o atleta que aceita convite (ou faz o primeiro acesso, `syncUsuarioFromJwt`),
-  **quando** o aceite (ou o vínculo de usuário) roda no mesmo instante de um `POST /me/lesao`,
-  **então** em qualquer ordem `temLesao = true` e a `descricaoLesao` do reporte permanecem, com o
-  evento `REPORTED` gravado.
+  **quando** o aceite (ou o vínculo de usuário no primeiro acesso) roda no mesmo instante de um
+  `POST /me/lesao`, **então** em qualquer ordem `temLesao = true` e a `descricaoLesao` do reporte
+  permanecem, com o evento `REPORTED` gravado; atleta já vinculado não toma lock no `sync`.
 
 **Da fatia B** (`refine-injury-clearance-ux`): CA18 (tabela de 4 semanas), CA19 (escala de 4 níveis),
 CA20 (`GET /me/lesao` e tela de espera), CA21 (`GET /{id}/lesao/liberacao` sem lesão ativa) e CA22
@@ -484,8 +488,35 @@ novos):**
   `SEM_PEDIDO_PENDENTE`.
 - **`sub` → UUID e numeração (item 5):** `AuthenticatedPrincipalResolver.getCurrentSubject()` devolve
   `String` e o serviço converte com `UUID.fromString`, como `UsuarioSyncServiceImpl` já faz para o
-  `Usuario.id`; `sub` que não é UUID falha com `IllegalArgumentException` (500), sem gravar evento. O
-  item do check-in inline voltou a ser o 11 (havia um "13" solto na lista).
+  `Usuario.id`; `sub` que não é UUID falha sem gravar evento (corrigido na rodada 5 para `400` com
+  exceção própria, sem ecoar o `sub`). O item do check-in inline voltou a ser o 11 (havia um "13"
+  solto na lista).
+
+**DoR, quinta rodada (16/12, NOT READY no spec-reviewer; Codex no limite de uso):**
+
+- **Ledger (item 1):** `LlmCallLedger.anonimizarRespostasDoAtleta` (`:103-114`) captura toda
+  exceção, loga `warn` e nunca lança, e o writer é `REQUIRES_NEW`: falha no ledger nunca reverte
+  nada. A spec passa a dizer que a falha é logada e ignorada, que o atleta fica `INATIVO` com
+  `response_json` possivelmente não anulado, e o teste vira "falha no ledger não desfaz as três
+  escritas e deixa aviso no log". Adotado log-only por recomendação da revisão (retry é outra change).
+- **Trava do vínculo (item 2):** corrigida a recomendação da rodada 4. `vincularAtletaSeNecessario`
+  roda em toda requisição de `ATLETA` e travar ali prenderia conexão (incidente de 2026-09-04,
+  comentário `:124-127`): a leitura continua sem trava, e só quando `atleta.getUsuario() == null` o
+  serviço relê com `findByEmailAndAssessoria_IdForUpdate`, reconfere e grava. CA36 cobre o caminho
+  sem trava.
+- **`sub` não-UUID (item 3):** `IllegalArgumentException` é mapeada para `400`, mas devolve
+  `ex.getMessage()` cru (com o `sub`); passa a exceção própria `SubjectInvalidoException` → `400`
+  com mensagem fixa, sem eco.
+- **Convite (menor 4):** a trava entra só na releitura, depois do claim (`:211`) e do Keycloak,
+  dentro do `transactionTemplate` (`:232`); o CA36 testa essa janela.
+- **`deleteAtleta` (menor 5):** ordem escritas → contrato (`end` é `@Transactional` `REQUIRED` e
+  junta a transação) → ledger por último, fora da garantia.
+- **Episódio (achado 7):** definição posta no D2 e no requisito "Os sinais olham só o episódio
+  aberto": eventos depois do último `CLEARED`; sem `CLEARED`, todos os eventos; lesão vinda do
+  onboarding/cadastro não tem evento (episódio vazio, sem sinal, e `POST /{id}/lesao/liberacao` cai
+  em "sem pedido libera").
+- **CA6 (achado 6):** o fixture já tinha check-in em todos os dias (0 de 20/11 a 28/11); o texto
+  ficou explícito.
 
 ## Revisão ponytail (03/12)
 
