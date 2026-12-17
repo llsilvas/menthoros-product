@@ -218,8 +218,8 @@ exceção `409` com `code` + handler (criada aqui; a fatia 2 da dor reusa), `Coa
 fora dessa transação — falha só no log, D3), `concluirOnboarding` (trava de linha, não apaga lesão
 reportada, `@CacheEvict`, D8), `AthleteInviteServiceImpl` (trava na releitura dentro do
 `transactionTemplate`) e `UsuarioSyncServiceImpl` (leitura sem trava; relê travado só quando o atleta
-ainda não tem usuário — D7, CA36), `AtletaRepository` (+`findByIdAndTenantIdForUpdate`,
-+`findByEmailAndAssessoria_IdForUpdate`), `SubjectInvalidoException` + handler `400` (D6).
+ainda não tem usuário — D7, CA36), `AtletaRepository` (+`findByIdAndTenantIdForUpdate`),
+`SubjectInvalidoException` + handler `400` (D6).
 
 **Frontend:** check-in do atleta (bloco de lesão; linha fixa "Senti dor ou lesão nova" na Home e
 pontes de Dores em "fortes" e sensação `DOR`; inline preserva a dor não editada; rota
@@ -324,7 +324,8 @@ front quebra o build se faltar rótulo — é o aviso desejado.
 - **CA36** — **Dado** o atleta que aceita convite (ou faz o primeiro acesso, `syncUsuarioFromJwt`),
   **quando** o aceite (ou o vínculo de usuário no primeiro acesso) roda no mesmo instante de um
   `POST /me/lesao`, **então** em qualquer ordem `temLesao = true` e a `descricaoLesao` do reporte
-  permanecem, com o evento `REPORTED` gravado; atleta já vinculado não toma lock no `sync`.
+  permanecem, com o evento `REPORTED` gravado, e o estado relido para gravar vem do banco (não da
+  instância já carregada no contexto); atleta já vinculado não toma lock no `sync`.
 
 **Da fatia B** (`refine-injury-clearance-ux`): CA18 (tabela de 4 semanas), CA19 (escala de 4 níveis),
 CA20 (`GET /me/lesao` e tela de espera), CA21 (`GET /{id}/lesao/liberacao` sem lesão ativa) e CA22
@@ -472,7 +473,7 @@ novos):**
   acesso, mesmo padrão, em `syncUsuarioFromJwt` que é `@Transactional`) liam sem trava e regravavam a
   linha inteira. Decisão (recomendação dos dois revisores, aplicada): os dois leem com
   `SELECT ... FOR UPDATE`, o aceite por `findByIdAndTenantIdForUpdate` e o vínculo por
-  `findByEmailAndAssessoria_IdForUpdate`, cada um na transação que já tem; `@DynamicUpdate` fica fora.
+  `entityManager.refresh` com `PESSIMISTIC_WRITE` (a entidade já está no contexto), cada um na transação que já tem; `@DynamicUpdate` fica fora.
   Teste de concorrência do aceite com o reporte (CA36, tasks 2.2d e 2.5, ADR-0016). As duas
   atualizações em massa de `ativo` escrevem só `ativo` e não entram.
 - **Métrica de 24 h (item 2):** `PlanoSemanal` não mapeia `updated_at` e editar o plano não gera
@@ -502,7 +503,7 @@ novos):**
 - **Trava do vínculo (item 2):** corrigida a recomendação da rodada 4. `vincularAtletaSeNecessario`
   roda em toda requisição de `ATLETA` e travar ali prenderia conexão (incidente de 2026-09-04,
   comentário `:124-127`): a leitura continua sem trava, e só quando `atleta.getUsuario() == null` o
-  serviço relê com `findByEmailAndAssessoria_IdForUpdate`, reconfere e grava. CA36 cobre o caminho
+  serviço faz `refresh` com `PESSIMISTIC_WRITE` (não consulta com lock: devolveria a instância velha, rodada 6), reconfere e grava. CA36 cobre o caminho
   sem trava.
 - **`sub` não-UUID (item 3):** `IllegalArgumentException` é mapeada para `400`, mas devolve
   `ex.getMessage()` cru (com o `sub`); passa a exceção própria `SubjectInvalidoException` → `400`

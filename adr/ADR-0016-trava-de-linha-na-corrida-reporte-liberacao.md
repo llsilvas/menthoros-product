@@ -77,8 +77,8 @@ liberação e `concluirOnboarding` x reporte.
 Os outros escritores de `tb_atleta` regravam a linha inteira e precisam de proteção: o aceite de
 convite trava na releitura, por `findByIdAndTenantIdForUpdate`, dentro do `transactionTemplate` que
 já tem — depois do claim e das chamadas ao Keycloak; o vínculo de usuário no primeiro acesso lê sem
-trava (roda em toda requisição de `ATLETA`; travar ali prenderia conexão) e só relê com
-`findByEmailAndAssessoria_IdForUpdate`, conferindo que o usuário ainda é nulo, quando o atleta não
+trava (roda em toda requisição de `ATLETA`; travar ali prenderia conexão) e só faz
+`refresh` com `PESSIMISTIC_WRITE` (a entidade já está no contexto; consulta com lock devolveria a instância velha), conferindo que o usuário ainda é nulo, quando o atleta não
 tem usuário. Atleta já vinculado não toma lock. A varredura fecha em seis chamadas de
 `atletaRepository.save`: `createAtleta` (insert), `updateAtleta`, `deleteAtleta` (só `ativo`),
 `concluirOnboarding`, o aceite e o vínculo. As duas atualizações em massa de `ativo` escrevem só

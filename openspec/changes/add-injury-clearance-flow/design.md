@@ -255,9 +255,21 @@ sobrescrito com o `temLesao` antigo. Cada um precisa de um tratamento diferente:
   do atleta com o reporte e o check-in e prenderia conexão — o comentário em `:124-127` registra que
   o pool esgotado do incidente de 2026-09-04 veio desse caminho. A leitura continua **sem trava**;
   só quando `atleta.getUsuario() == null` (primeiro acesso, caso raro) o serviço relê com
-  `findByEmailAndAssessoria_IdForUpdate` (`@Lock(PESSIMISTIC_WRITE)` + `@Query`, como
-  `ProvaRepository.findByIdAndTenantIdForUpdate`), confere que `usuario` ainda é `null` e só então
-  grava. Atleta já vinculado não toma lock nenhum (CA36 cobre os dois caminhos).
+  `entityManager.refresh(atleta, LockModeType.PESSIMISTIC_WRITE)`, confere que `usuario` ainda é
+  `null` e só então grava. **Refresh, não consulta com lock:** a leitura sem trava já deixou o
+  `Atleta` no contexto de persistência (`syncUsuarioFromJwt` é `@Transactional`), e uma query com
+  `PESSIMISTIC_WRITE` na mesma transação devolveria essa mesma instância sem reler as colunas — o
+  `save` gravaria o `temLesao` antigo e apagaria o reporte (`ProvaRepository.java:79-83` registra o
+  mesmo problema; `OnboardingServiceImpl.java:183-186` resolve com `refresh`). Como o `refresh` já
+  relê por id, a query `findByEmailAndAssessoria_IdForUpdate` deixa de ser necessária. Atleta já
+  vinculado não toma lock nenhum (CA36 cobre os dois caminhos).
+
+**Regra geral da trava (16/12, rodada 6):** a leitura travada é a **primeira** leitura do `Atleta` na
+transação; se algum caminho já carregou a entidade antes (validação, mapper, leitura sem trava), a
+trava usa `refresh` com `PESSIMISTIC_WRITE`, nunca uma consulta com lock. Vale para `updateAtleta`,
+`concluirOnboarding`, os cinco writes do `InjuryClearanceService` e o vínculo. O resolver de atleta
+(`AuthenticatedAtletaResolver.resolverAtletaIdAtual`) tem transação própria e devolve só o id: não
+contamina o contexto e não deve passar a devolver a entidade.
 
 As duas atualizações em massa de `ativo` em `AtletaRepository` ficam fora: escrevem só `ativo`.
 `@DynamicUpdate` continua fora, porque mudaria todo `save` de `Atleta`. Teste de concorrência do

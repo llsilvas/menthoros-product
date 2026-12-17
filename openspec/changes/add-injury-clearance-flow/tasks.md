@@ -27,9 +27,9 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       sobe o Flyway nos `*IT`.
 - [ ] 1.2 Entidade `InjuryEvent` + enums (`InjuryEventKind`, `InjuryAuthorRole`,
       `ClearanceSignal`, `ClearanceRequestStatus`) + repositório com queries tenant-scoped, mais
-      `findByIdAndTenantIdForUpdate` em `AtletaRepository` (D7, `SELECT ... FOR UPDATE`), e a
-      variante travada da busca por email, `findByEmailAndAssessoria_IdForUpdate`
-      (`@Lock(PESSIMISTIC_WRITE)` + `@Query`, como `ProvaRepository`, D7 rodada 4).
+      `findByIdAndTenantIdForUpdate` em `AtletaRepository` (D7, `SELECT ... FOR UPDATE`).
+      O vínculo de usuário não ganha query travada: usa `entityManager.refresh` com
+      `PESSIMISTIC_WRITE` (D7, rodada 6).
       O repositório nasce com as três leituras do episódio aberto, usadas pela 2.2, pela 3.1 e pela
       3.2: (a) "há `REPORTED` do atleta sem `ACKNOWLEDGED`/`CLEARED`/`CLEARANCE_DECLINED` posterior
       no episódio aberto" (o predicado `LESAO_REPORTADA` em aberto), (b) o último pedido do episódio
@@ -95,12 +95,17 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       (`:211`) e das chamadas ao Keycloak; no vínculo de usuário do primeiro acesso
       (`UsuarioSyncServiceImpl.vincularAtletaSeNecessario`), a leitura continua **sem trava** (roda
       em toda requisição de `ATLETA`; ver comentário `:124-127` sobre o incidente de pool) e o serviço
-      só relê com `findByEmailAndAssessoria_IdForUpdate`, confere que `usuario` ainda é `null` e grava
-      quando `atleta.getUsuario() == null`. Atleta já vinculado não toma lock. As duas atualizações em
+      só faz `entityManager.refresh(atleta, PESSIMISTIC_WRITE)` quando `atleta.getUsuario() == null`,
+      confere que `usuario` ainda é `null` e grava (refresh, não consulta com lock: a entidade já
+      está no contexto e a consulta devolveria o estado velho; D7, rodada 6). Atleta já vinculado
+      não toma lock. As duas atualizações em
       massa de `ativo` ficam fora (escrevem só `ativo`).
       verify: teste unitário de que o aceite e o vínculo preservam `temLesao` e `descricaoLesao` do
-      atleta; teste do caminho sem trava (atleta já vinculado não chama a query travada) + teste de
-      concorrência com `POST /me/lesao` (2.5).
+      atleta; teste do caminho sem trava (atleta já vinculado não faz `refresh` com lock); teste de
+      **uma única transação** que lê o atleta, recebe um reporte commitado por outra transação e só
+      então vincula: o estado relido vem do banco e `temLesao`/`descricaoLesao` permanecem (um teste
+      com duas transações separadas passaria sem pegar o bug) + teste de concorrência com
+      `POST /me/lesao` (2.5).
 - [ ] 2.3 Endpoints `/me/lesao`, `/me/lesao/sinal-liberacao` (`ATLETA`) e `/{id}/lesao/liberacao`,
       `/{id}/lesao/sinal-liberacao/recusa`, `/{id}/lesao/ciencia` (`TECNICO`/`ADMIN`, **sem
       `@RequireTenant`**: o `404` vem de `findByIdAndTenantId`, D6), DTOs record,
