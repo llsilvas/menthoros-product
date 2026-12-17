@@ -211,14 +211,17 @@ da primeira conclusão. A recusa SHALL NOT depender do guard de `409` por `atlet
 rascunho. Na primeira conclusão, os campos de lesão do rascunho SHALL ser copiados só quando o atleta
 não tiver lesão ativa: o rascunho MUST NOT virar `temLesao` de `true` para `false` nem apagar uma lesão
 reportada pelo atleta. `concluirOnboarding` SHALL ler o atleta com `SELECT ... FOR UPDATE`
-(`findByIdAndTenantIdForUpdate`) nas duas situações, para serializar com um reporte concorrente.
+(`findByIdAndTenantIdForUpdate`) nas duas situações, para serializar com um reporte concorrente. Quando
+o chamador é o atleta, a posse é validada antes pelo resolver, que já carrega o `Atleta` na mesma
+transação: a trava MUST usar `entityManager.refresh(atleta, PESSIMISTIC_WRITE)` logo depois da leitura
+e antes de qualquer alteração (D7); uma consulta com lock devolveria a instância velha.
 
 #### Scenario: Atleta tenta se liberar pelo onboarding
 - **WHEN** o atleta com onboarding `COMPLETO` e lesão ativa reporta em 29/11, salva depois um rascunho com `temLesao = false` e conclui de novo
 - **THEN** `temLesao`, `descricaoLesao`, `dataUltimaLesao` e `historicoLesoes` não mudam, sem que o `409` do `updatedAt` seja o que faz o teste passar
 
 #### Scenario: Conclusão do onboarding concorrente com o reporte
-- **WHEN** o atleta em primeiro onboardamento salva o rascunho com `temLesao = false` e, no mesmo instante em que chama `concluirOnboarding`, reporta lesão em `POST /me/lesao`, cada um em sua transação
+- **WHEN** o atleta (chamador atleta, o caminho do resolver) em primeiro onboardamento salva o rascunho com `temLesao = false` e, no mesmo instante em que chama `concluirOnboarding`, reporta lesão em `POST /me/lesao`, cada um em sua transação
 - **THEN** as duas transações serializam pela trava da linha e a conclusão não apaga a lesão reportada: se o reporte entra primeiro, `temLesao` segue `true` e existe o evento `REPORTED`; se a conclusão entra primeiro, o reporte cria a lesão ativa depois dela
 
 ### Requirement: Escritas do cadastro não sobrescrevem a lesão reportada

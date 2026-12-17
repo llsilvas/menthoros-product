@@ -140,7 +140,8 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       responde `409 SEM_LESAO_ATIVA` e não sobra `PENDING` órfão. Recusa x liberação (CA35): a que
       commita primeiro decide e a segunda responde `409 SEM_PEDIDO_PENDENTE`; liberação depois de
       recusa já commitada (CA34) responde `409 SEM_PEDIDO_PENDENTE` sem gravar `CLEARED`.
-      `concluirOnboarding` x reporte: a conclusão não apaga a lesão reportada. Aceite de convite x
+      `concluirOnboarding` x reporte, com o chamador atleta e com o coach: a conclusão não apaga a
+      lesão reportada. Aceite de convite x
       reporte (CA36): o aceite e o vínculo de usuário no primeiro acesso (`usuario == null`) não
       sobrescrevem a lesão reportada; atleta já vinculado não toma lock.
       Sem `@Version` em `tb_atleta`.
