@@ -21,11 +21,11 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
 
 ## 1. Persistência e regra compartilhada (backend)
 
-- [ ] 1.1 Migration `V125__create_injury_event.sql` (D1; V124 é `add_derived_review_fields` em
+- [x] 1.1 Migration `V125__create_injury_event.sql` (D1; V124 é `add_derived_review_fields` em
       `develop`; revalidar no PR). `created_at` com default `clock_timestamp()`, não `NOW()` (16/12).
       verify: `./mvnw clean verify`
-      sobe o Flyway nos `*IT`.
-- [ ] 1.2 Entidade `InjuryEvent` + enums (`InjuryEventKind`, `InjuryAuthorRole`,
+      sobe o Flyway nos `*IT`. **Feito (16/12, `871af54`):** `InjuryEventMigrationTest`, 4 testes.
+- [x] 1.2 Entidade `InjuryEvent` + enums (`InjuryEventKind`, `InjuryAuthorRole`,
       `ClearanceSignal`, `ClearanceRequestStatus`) + repositório com queries tenant-scoped, mais
       `findByIdAndTenantIdForUpdate` em `AtletaRepository` (D7, `SELECT ... FOR UPDATE`).
       O vínculo de usuário não ganha query travada: usa `entityManager.refresh` com
@@ -40,7 +40,7 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       é por ele (D1, 16/12).
       verify: `@DataJpaTest` do índice `uk_injury_event_pending`, da trava de linha, dos três
       predicados e de dois inserts na mesma transação com `created_at` distintos.
-- [ ] 1.3 Extrair `InjuryClearanceRule.apply(Atleta, LocalDate hoje)` de `updateAtleta` (D3) sem
+- [x] 1.3 Extrair `InjuryClearanceRule.apply(Atleta, LocalDate hoje)` de `updateAtleta` (D3) sem
       mudar comportamento, e **parar de copiar o texto livre** para `historicoLesoes`: a linha
       passa a ser só `<data> — <tipo>` (D3, 16/12). Os testes de `AtletaServiceImplTest` que
       afirmam `data — descrição` (`liberaLesao`, `preservaHistorico`, `quebraDeLinhaViraEspaco`,
