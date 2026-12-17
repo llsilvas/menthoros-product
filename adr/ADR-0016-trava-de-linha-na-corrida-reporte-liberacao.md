@@ -1,7 +1,7 @@
 # ADR 0016 - Trava de linha em toda escrita da lesão, e sem texto livre em historicoLesoes
 
 ## Status
-Aceito (revisado em 2026-12-16, segunda rodada do DoR de `add-injury-clearance-flow`)
+Aceito (revisado em 2026-12-16, quarta rodada do DoR de `add-injury-clearance-flow`)
 
 ## Data
 2026-12-16
@@ -31,6 +31,14 @@ para `historicoLesoes`, e o `deleteAtleta` só inativa o atleta, então o texto 
 à anonimização de `tb_injury_event`. O rascunho `tb_perfil_onboarding_atleta` também guarda
 `descricaoLesao` e `historicoLesoes`, e o `OnboardingMapper` devolve os dois na leitura.
 
+Na quarta rodada do DoR, a varredura de `atletaRepository.save` em `src/main/java` achou mais dois
+escritores fora da trava: o aceite de convite (`AthleteInviteServiceImpl`, faz `setUsuario` e `save`)
+e o vínculo de usuário no primeiro acesso (`UsuarioSyncServiceImpl`, mesmo padrão). Como `Atleta` não
+tem `@DynamicUpdate`, os dois regravam a linha inteira, e um reporte entre a leitura e o `save` seria
+sobrescrito com o `temLesao` antigo. Também ficou explícito que a anonimização do ledger de LLM
+(`LlmCallLedgerWriter.anonimizarRespostasDoAtleta`) roda em `REQUIRES_NEW`, então o `@Transactional`
+do `deleteAtleta` não a cobre.
+
 ## Opções consideradas
 
 Para a corrida:
@@ -58,16 +66,28 @@ payload traz `temLesao` inteiro. Na primeira conclusão do onboarding, o rascunh
 Testes de concorrência cobrem os quatro pares: reporte x liberação, sinal x liberação, recusa x
 liberação e `concluirOnboarding` x reporte.
 
+Os outros escritores de `tb_atleta` também entram na trava, porque regravam a linha inteira: o aceite
+de convite lê por `findByIdAndTenantIdForUpdate` e o vínculo de usuário no primeiro acesso por
+`findByEmailAndAssessoria_IdForUpdate`, cada um dentro da transação que já tem (o aceite usa
+`transactionTemplate` e o sync é `@Transactional`). A varredura fecha em seis chamadas de
+`atletaRepository.save`: `createAtleta` (insert), `updateAtleta`, `deleteAtleta` (só `ativo`),
+`concluirOnboarding`, o aceite e o vínculo. As duas atualizações em massa de `ativo` escrevem só
+`ativo` e ficam fora. `@DynamicUpdate` segue fora porque mudaria todo `save` de `Atleta`.
+
 Retenção: opção 2. `historicoLesoes` guarda só tipo e data. O texto livre fica em `tb_injury_event`,
 que tem retenção e anonimização definidas; `deleteAtleta` (com `@Transactional`, que hoje falta)
 anonimiza também `descricaoLesao` e `historicoLesoes` de `tb_atleta` e do rascunho
-`tb_perfil_onboarding_atleta`.
+`tb_perfil_onboarding_atleta`. Essa garantia cobre as três tabelas; a anonimização do ledger
+(`LlmCallLedgerWriter.anonimizarRespostasDoAtleta`, `REQUIRES_NEW`) fica fora dela, roda por último e é
+idempotente dos dois lados (`responseJson is not null`, e `deleteAtleta` pode rodar de novo), então
+uma falha no ledger não corrompe o estado: o delete reverte e o ledger já anonimizado permanece, e a
+chamada seguinte conclui o que faltou.
 
 ## Consequências
 
 ### Positivas
 - Um reporte não se perde sob liberação concorrente, nem sob conclusão de onboarding, nem sob edição
-  de cadastro com diálogo velho.
+  de cadastro com diálogo velho, nem sob aceite de convite ou vínculo de usuário no primeiro acesso.
 - Há uma única cópia do texto livre com uma única regra de retenção; o rascunho também é limpo.
 
 ### Negativas / Trade-offs
@@ -76,11 +96,14 @@ anonimiza também `descricaoLesao` e `historicoLesoes` de `tb_atleta` e do rascu
 - `POST /{id}/lesao/liberacao` deixa de liberar depois de uma recusa do mesmo episódio; o treinador
   que quiser liberar usa o `PUT` do cadastro ou espera um novo pedido.
 - `concluirOnboarding` não pode mais sobrescrever uma lesão ativa que o rascunho não conhece.
+- A anonimização do ledger não é atômica com o `deleteAtleta`, porque o writer usa `REQUIRES_NEW`;
+  a idempotência dos dois lados cobre a repetição.
 
 ## Plano de revisão
 
-Reavaliar se surgir outro escritor de `tb_atleta` que precise da mesma garantia, caso em que `@Version`
-passa a valer a pena.
+A varredura de escritores de `tb_atleta` foi refeita na quarta rodada do DoR (seis chamadas de
+`save`, todas na trava ou escrevendo só `ativo`). Reavaliar se surgir um escritor novo, caso em que
+`@Version` passa a valer a pena.
 
 ## Referências
 - `openspec/changes/add-injury-clearance-flow/design.md` (D3, D5, D6, D7, D8).

@@ -133,9 +133,13 @@ traz `temLesao` inteiro (um diálogo aberto antes de um reporte não sobrescreve
 - **WHEN** o atleta não tem lesão ativa e o treinador chama `POST /{id}/lesao/liberacao`
 - **THEN** a resposta é `409` com `code = SEM_LESAO_ATIVA` e nenhum evento é gravado
 
+#### Scenario: Liberação depois de uma recusa do mesmo episódio
+- **WHEN** o treinador recusou o pedido do atleta em 28/11 (o pedido ficou `DECLINED`, sem pedido novo) e em 30/11 ele chama `POST /{id}/lesao/liberacao`
+- **THEN** a resposta é `409` com `code = SEM_PEDIDO_PENDENTE`, nenhum `CLEARED` é gravado e a lesão continua ativa; o `PUT` do cadastro segue liberando (CA34)
+
 #### Scenario: Liberação depois de uma recusa concorrente
 - **WHEN** o treinador recusa o pedido e, no mesmo instante, outro pedido de liberação (`POST /{id}/lesao/liberacao`) chega para o mesmo atleta
-- **THEN** as duas transações serializam pela trava da linha: se a recusa entra primeiro, o pedido fica `DECLINED` e a liberação responde `409 SEM_PEDIDO_PENDENTE`, sem gravar `CLEARED`; se a liberação entra primeiro, o pedido vira `CONFIRMED` e a recusa responde `409 SEM_PEDIDO_PENDENTE`
+- **THEN** as duas transações serializam pela trava da linha: se a recusa entra primeiro, o pedido fica `DECLINED` e a liberação responde `409 SEM_PEDIDO_PENDENTE`, sem gravar `CLEARED`; se a liberação entra primeiro, o pedido vira `CONFIRMED` e a recusa responde `409 SEM_PEDIDO_PENDENTE` (CA35)
 
 ### Requirement: Treinador recusa o pedido de liberação
 
@@ -215,6 +219,25 @@ reportada pelo atleta. `concluirOnboarding` SHALL ler o atleta com `SELECT ... F
 - **WHEN** o atleta em primeiro onboardamento salva o rascunho com `temLesao = false` e, no mesmo instante em que chama `concluirOnboarding`, reporta lesão em `POST /me/lesao`, cada um em sua transação
 - **THEN** as duas transações serializam pela trava da linha e a conclusão não apaga a lesão reportada: se o reporte entra primeiro, `temLesao` segue `true` e existe o evento `REPORTED`; se a conclusão entra primeiro, o reporte cria a lesão ativa depois dela
 
+### Requirement: Escritas do cadastro não sobrescrevem a lesão reportada
+
+Toda escrita de `tb_atleta` que grava a linha inteira SHALL ler o atleta com a linha travada
+(`SELECT ... FOR UPDATE`), porque `Atleta` não tem `@DynamicUpdate` e um `save` com leitura anterior a
+um reporte regravaria o `temLesao` antigo. Além dos caminhos do episódio, do `PUT` do atleta e do
+`concluirOnboarding`, isso SHALL valer para o aceite de convite (`AthleteInviteServiceImpl`, leitura
+por `findByIdAndTenantIdForUpdate` dentro da transação que já existe) e para o vínculo de usuário no
+primeiro acesso (`UsuarioSyncServiceImpl`, leitura por `findByEmailAndAssessoria_IdForUpdate`). As
+atualizações em massa que escrevem só `ativo` MUST NOT ser convertidas para leitura e `save`.
+`@Version` MUST NOT ser usado em `tb_atleta`.
+
+#### Scenario: Aceite de convite concorrente com o reporte
+- **WHEN** o atleta reporta lesão em `POST /me/lesao` no mesmo instante em que aceita um convite, cada um em sua transação
+- **THEN** as duas transações serializam pela trava da linha: em qualquer ordem, `temLesao` segue `true`, `descricaoLesao` continua a do reporte e existe o evento `REPORTED` (CA36)
+
+#### Scenario: Vínculo de usuário no primeiro acesso concorrente com o reporte
+- **WHEN** o primeiro acesso do atleta (`syncUsuarioFromJwt`) vincula o `Usuario` ao atleta no mesmo instante de um reporte de lesão
+- **THEN** o vínculo grava só o `usuario` e não sobrescreve `temLesao` nem `descricaoLesao` (CA36)
+
 ### Requirement: Isolamento por tenant e por identidade
 
 Os endpoints `/{id}/lesao/*` SHALL localizar o atleta por `findByIdAndTenantId` e SHALL responder `404`,
@@ -250,7 +273,10 @@ A tabela `tb_injury_event` SHALL guardar os eventos `REPORTED`, `CLEARANCE_REQUE
 (`SEM_DOR`/`LIBERADO_MEDICO`), `text` (até 500) e `request_status`. `author_user_id` SHALL ser o
 identificador do usuário autenticado no token (`sub` do JWT), nunca o `atleta_id`: nos endpoints `/me`
 é o usuário do próprio atleta; em `/{id}/lesao/*` e no `PUT` do atleta é o `user_id` do treinador que
-agiu. `author_role` SHALL ser `ATHLETE` nos `/me` e `COACH` nos `/{id}` e no `PUT`. `request_status` SHALL existir só em
+agiu. O `sub` SHALL ser lido de `AuthenticatedPrincipalResolver.getCurrentSubject()` (String) e
+convertido com `UUID.fromString`, como `UsuarioSyncServiceImpl` já faz para o `Usuario.id`; um `sub`
+que não é UUID é token quebrado e SHALL falhar com `IllegalArgumentException` (500), sem gravar
+evento. `author_role` SHALL ser `ATHLETE` nos `/me` e `COACH` nos `/{id}` e no `PUT`. `request_status` SHALL existir só em
 `CLEARANCE_REQUESTED` e SHALL ser a única coluna alterada depois do insert (com `resolved_at`), nas
 transições `PENDING → CONFIRMED | DECLINED | CANCELLED`. O sinal do atleta SHALL NOT ter `text`. Um índice
 parcial único, `uk_injury_event_pending`, SHALL garantir um `PENDING` por atleta, e toda consulta SHALL
@@ -280,7 +306,12 @@ gravado antes desta change pode conter texto livre do atleta. O rascunho de onbo
 (`tb_perfil_onboarding_atleta`) SHALL ser anonimizado na mesma operação: `descricaoLesao` e
 `historicoLesoes` daquela linha ficam `null`, porque o `OnboardingMapper` devolve os dois e a tabela
 guarda o último rascunho salvo (inclusive depois de `COMPLETO`). `ativo = INATIVO` SHALL continuar, e
-a operação SHALL ser idempotente e atômica (`@Transactional` no `deleteAtleta`, hoje ausente).
+a operação SHALL ser idempotente e atômica para as três tabelas (`@Transactional` no `deleteAtleta`,
+hoje ausente): `tb_atleta`, `tb_injury_event` e `tb_perfil_onboarding_atleta`. A anonimização do
+ledger de LLM (`LlmCallLedgerWriter.anonimizarRespostasDoAtleta`) MUST NOT ser contada nessa
+transação: o writer roda em `REQUIRES_NEW` (transação própria), é chamado por último e a garantia é a
+idempotência dos dois lados (a query do ledger só toca `responseJson is not null`, e o `deleteAtleta`
+pode rodar de novo). A chamada seguinte SHALL concluir o que faltou.
 
 #### Scenario: Atleta excluído
 - **WHEN** o atleta com um `REPORTED` ("dor no joelho") e um `CLEARED` (observação do treinador) é excluído por `deleteAtleta`
@@ -293,6 +324,10 @@ a operação SHALL ser idempotente e atômica (`@Transactional` no `deleteAtleta
 #### Scenario: Rascunho de onboarding excluído
 - **WHEN** o atleta com rascunho em `tb_perfil_onboarding_atleta` carregando `descricaoLesao` e `historicoLesoes` é excluído por `deleteAtleta`
 - **THEN** os dois campos do rascunho ficam `null`, e a leitura do onboarding não devolve mais texto de saúde
+
+#### Scenario: Falha no ledger reverte as três escritas
+- **WHEN** a anonimização do ledger falha depois das três escritas e o `deleteAtleta` termina em erro
+- **THEN** as três escritas são revertidas (o atleta continua `ATIVO` com `descricaoLesao` e `historicoLesoes`), o que o ledger já anonimizou permanece anonimizado, e uma nova chamada de `deleteAtleta` conclui o delete (a operação é idempotente dos dois lados)
 
 ### Requirement: Contrato de resposta dos endpoints
 
@@ -467,6 +502,23 @@ Decisões da segunda rodada de revisão de 16/12 (NOT READY, spec-reviewer e Cod
 - **`deleteAtleta`:** ganha `@Transactional` e anonimiza também `descricaoLesao`/`historicoLesoes` de
   `tb_perfil_onboarding_atleta` (CA33).
 
+Decisões da quarta rodada de revisão de 16/12 (NOT READY, spec-reviewer e Codex):
+
+- **Outros escritores de `tb_atleta`:** o aceite de convite (`AthleteInviteServiceImpl`) e o vínculo
+  de usuário no primeiro acesso (`UsuarioSyncServiceImpl`) leem com `SELECT ... FOR UPDATE`, porque
+  regravam a linha inteira; a varredura de `atletaRepository.save` fecha em seis chamadas (D7,
+  ADR-0016, CA36).
+- **Ledger fora da atomicidade:** `LlmCallLedgerWriter.anonimizarRespostasDoAtleta` roda em
+  `REQUIRES_NEW`; o `@Transactional` do `deleteAtleta` cobre as três tabelas e o ledger fica fora,
+  por último, com idempotência dos dois lados (D3).
+- **`sub` → UUID:** `AuthenticatedPrincipalResolver.getCurrentSubject()` (String) e
+  `UUID.fromString`, como `UsuarioSyncServiceImpl`; `sub` que não é UUID falha com
+  `IllegalArgumentException` (500), sem evento.
+- **CAs de recusa x liberação:** CA34 (liberação depois de recusa) e CA35 (concorrentes), ligados às
+  tasks 2.2 e 2.5.
+- **Métricas:** 5.6 mede só por eventos (o `PlanoSemanal` não mapeia `updated_at`); 5.7 delimita a
+  reincidência aos 30 dias e só conta janela completa.
+
 ## Cobertura de critérios de aceite
 
 | CA | Cenário |
@@ -496,3 +548,6 @@ Decisões da segunda rodada de revisão de 16/12 (NOT READY, spec-reviewer e Cod
 | CA31 | Texto clínico do atleta excluído |
 | CA32 | Coberto em `coach-injury-attention`: Decisão visível com outro motivo principal |
 | CA33 | Rascunho de onboarding excluído |
+| CA34 | Liberação depois de uma recusa do mesmo episódio |
+| CA35 | Liberação depois de uma recusa concorrente |
+| CA36 | Aceite de convite concorrente com o reporte |

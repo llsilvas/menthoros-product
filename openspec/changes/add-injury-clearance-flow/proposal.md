@@ -49,8 +49,9 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
      `CANCELLED`, e `LESAO_REPORTADA` volta à fila. É o cancela-o-pedido-na-hora do design, sem
      endpoint de cancelamento à parte.
 
-   O reporte e a liberação travam a linha do atleta (`SELECT ... FOR UPDATE`, ADR-0016): um reporte
-   concorrente com uma liberação não escapa (ver D7 do design).
+   Todas as escritas que decidem o episódio, o `updateAtleta`, o `concluirOnboarding`, o aceite de
+   convite e o vínculo de usuário leem o atleta com a linha travada (`SELECT ... FOR UPDATE`,
+   ADR-0016): um reporte concorrente com qualquer uma delas não é sobrescrito (ver D7 do design).
    A semana já gerada ou aprovada **não** é reaberta (decisão de 28/11): quem mexe nela é o coach.
 2. **Sinalizar melhora (Pedido de liberação)** — `POST /api/v1/atletas/me/lesao/sinal-liberacao` com
    `tipo ∈ {SEM_DOR, LIBERADO_MEDICO}`, sem texto (o design não tem campo; menos dado sensível).
@@ -89,7 +90,9 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
    `add-injury-clearance-coach` (`dataUltimaLesao = hoje`, linha do histórico só com data e tipo,
    `temLesao = false`), resolve o pedido pendente como `CONFIRMED` e grava quem liberou. Funciona
    com ou sem pedido do atleta. Aceita `observacao` opcional (até 500), gravada só no evento
-   `CLEARED`: exibir ao atleta é da fatia B. Sem lesão ativa → `409 SEM_LESAO_ATIVA`.
+   `CLEARED`: exibir ao atleta é da fatia B. Sem lesão ativa → `409 SEM_LESAO_ATIVA`; sem pedido
+   pendente e com o último pedido do episódio em `DECLINED` → `409 SEM_PEDIDO_PENDENTE` (a decisão
+   do card ficou velha; o `PUT` do cadastro segue liberando) (CA15, CA34, CA35).
 6. **Recusar pedido** ("Manter restrição" no design) —
    `POST /api/v1/atletas/{id}/lesao/sinal-liberacao/recusa` com a mesma `observacao` opcional:
    pedido vira `DECLINED` e o texto fica no evento `CLEARANCE_DECLINED`; o canal do atleta para ler
@@ -129,9 +132,11 @@ tabela é trilha e fonte da fila.
     `LESAO_REPORTADA` em aberto (reporte do atleta sem ciência nem decisão do coach), a transição
     `true → false` do `PUT` e o `POST /{id}/lesao/liberacao` respondem `409
     LESAO_REPORTADA_NAO_VISTA` e nada é gravado. O coach dá "Ciente" e libera. Sem campo novo nos
-    DTOs. Reporte e liberação rodam com **trava de linha** (`SELECT ... FOR UPDATE` em `tb_atleta`,
-    ADR-0016), sem `@Version`: um reporte concorrente com a liberação não escapa (ver D7 do design).
-13. **Check-in inline não apaga a dor.** O inline da Home reenvia o DTO inteiro do check-in e o
+    DTOs. A checagem e as escritas rodam com **trava de linha** (`SELECT ... FOR UPDATE` em `tb_atleta`,
+    ADR-0016), sem `@Version`: um reporte concorrente com a liberação não escapa, e o aceite de
+    convite e o vínculo de usuário entram na mesma trava porque regravam a linha inteira (ver D7 do
+    design).
+11. **Check-in inline não apaga a dor.** O inline da Home reenvia o DTO inteiro do check-in e o
     mapeamento colapsa a dor em 3 níveis: editar o sono pode apagar a dor já gravada
     (`useInlineCheckin.ts`, `inlineCheckinMapping.ts`). Na fatia A, o campo que o atleta não editou
     é enviado com o valor já salvo no check-in de hoje, não remapeado. A escala de 4 níveis é da
@@ -206,8 +211,11 @@ exceção `409` com `code` + handler (criada aqui; a fatia 2 da dor reusa), `Coa
 (+`motivos`, D2), `AtletaHomeDto` +
 `AtletaProgressServiceImpl.getHome` (+`temLesao`, +`descricaoLesao`, D11, CA27), `deleteAtleta`
 (+`@Transactional`, anonimiza `descricaoLesao`, `historicoLesoes`, `tb_injury_event.text` e o rascunho
-`tb_perfil_onboarding_atleta`, CA31/CA33), `concluirOnboarding` (trava de linha, não apaga lesão
-reportada, `@CacheEvict`, D8).
+`tb_perfil_onboarding_atleta`, CA31/CA33; o ledger de LLM roda em `REQUIRES_NEW` e fica fora dessa
+transação, D3), `concluirOnboarding` (trava de linha, não apaga lesão reportada, `@CacheEvict`, D8),
+`AthleteInviteServiceImpl` e `UsuarioSyncServiceImpl` (leitura com trava no aceite de convite e no
+vínculo de usuário, D7, CA36), `AtletaRepository` (+`findByIdAndTenantIdForUpdate`,
++`findByEmailAndAssessoria_IdForUpdate`).
 
 **Frontend:** check-in do atleta (bloco de lesão; linha fixa "Senti dor ou lesão nova" na Home e
 pontes de Dores em "fortes" e sensação `DOR`; inline preserva a dor não editada; rota
@@ -303,6 +311,16 @@ front quebra o build se faltar rótulo — é o aviso desejado.
 - **CA33** — **Dado** um atleta com rascunho em `tb_perfil_onboarding_atleta` contendo
   `descricaoLesao` e `historicoLesoes`, **quando** `deleteAtleta` roda, **então** os dois campos do
   rascunho ficam `null`.
+- **CA34** — **Dado** o treinador recusou o pedido do atleta (pedido `DECLINED`, sem pedido novo),
+  **quando** ele chama `POST /{id}/lesao/liberacao`, **então** a resposta é `409 SEM_PEDIDO_PENDENTE`,
+  nenhum `CLEARED` é gravado e a lesão continua ativa (o `PUT` do cadastro segue liberando).
+- **CA35** — **Dado** uma recusa e uma liberação do mesmo pedido disparadas no mesmo instante,
+  **quando** as duas transações rodam, **então** as duas serializam pela trava da linha, a que commita
+  primeiro decide e a segunda responde `409 SEM_PEDIDO_PENDENTE` sem sobrescrever a decisão.
+- **CA36** — **Dado** o atleta que aceita convite (ou faz o primeiro acesso, `syncUsuarioFromJwt`),
+  **quando** o aceite (ou o vínculo de usuário) roda no mesmo instante de um `POST /me/lesao`,
+  **então** em qualquer ordem `temLesao = true` e a `descricaoLesao` do reporte permanecem, com o
+  evento `REPORTED` gravado.
 
 **Da fatia B** (`refine-injury-clearance-ux`): CA18 (tabela de 4 semanas), CA19 (escala de 4 níveis),
 CA20 (`GET /me/lesao` e tela de espera), CA21 (`GET /{id}/lesao/liberacao` sem lesão ativa) e CA22
@@ -313,8 +331,9 @@ CA20 (`GET /me/lesao` e tela de espera), CA21 (`GET /{id}/lesao/liberacao` sem l
 Medidas pelos eventos de `tb_injury_event`. Com N pequeno no piloto, reportar os casos um a um, não
 só a mediana.
 
-- Tempo entre o atleta reportar a lesão e a primeira ação do coach (ciência, edição do plano ou
-  liberação): < 24 h. Baseline: hoje não existe reporte, a lesão chega por fora do app.
+- Tempo entre o atleta reportar a lesão e a primeira ação do coach (ciência, liberação ou recusa,
+  medidas pelos eventos de `tb_injury_event`; editar o plano não gera evento e não entra na conta):
+  < 24 h. Baseline: hoje não existe reporte, a lesão chega por fora do app.
 - Tempo entre o pedido de liberação e a decisão do coach: < 48 h.
 - Valor: atletas liberados sem novo `REPORTED` em 30 dias. É o sinal de que o retorno foi bem
   conduzido.
@@ -440,6 +459,33 @@ novos):**
   o `concluirOnboarding` ganha o evict que hoje não tem (D5, tasks 2.1 e 2.2b).
 - **Achado, teste do front:** a task 4.3 nomeia `AtletaDialog.test.tsx` cobrindo o
   `409 LESAO_REPORTADA_NAO_VISTA` (mostra pelo `code`, não fecha, não salva).
+
+**DoR, quarta rodada (16/12, NOT READY no Codex e no spec-reviewer — 5 abertos):**
+
+- **Outros escritores de `tb_atleta` (item 1):** a varredura de `atletaRepository.save` em
+  `src/main/java` acha seis chamadas; `AthleteInviteServiceImpl` (aceite de convite, `setUsuario` +
+  `save` dentro do `transactionTemplate`) e `UsuarioSyncServiceImpl` (vínculo de usuário no primeiro
+  acesso, mesmo padrão, em `syncUsuarioFromJwt` que é `@Transactional`) liam sem trava e regravavam a
+  linha inteira. Decisão (recomendação dos dois revisores, aplicada): os dois leem com
+  `SELECT ... FOR UPDATE`, o aceite por `findByIdAndTenantIdForUpdate` e o vínculo por
+  `findByEmailAndAssessoria_IdForUpdate`, cada um na transação que já tem; `@DynamicUpdate` fica fora.
+  Teste de concorrência do aceite com o reporte (CA36, tasks 2.2d e 2.5, ADR-0016). As duas
+  atualizações em massa de `ativo` escrevem só `ativo` e não entram.
+- **Métrica de 24 h (item 2):** `PlanoSemanal` não mapeia `updated_at` e editar o plano não gera
+  evento; a 5.6 passa a medir só por `tb_injury_event` (primeiro evento de autor `COACH` depois do
+  `REPORTED`, e `CLEARANCE_REQUESTED` → `CLEARED`/`CLEARANCE_DECLINED` para as 48 h), com o critério
+  do caso aberto. A 5.7 delimita a reincidência aos 30 dias e só conta quem teve a janela completa.
+- **Atomicidade da anonimização (item 3):** `LlmCallLedgerWriter.anonimizarRespostasDoAtleta` usa
+  `REQUIRES_NEW`, então o `@Transactional` do `deleteAtleta` cobre as três tabelas (`tb_atleta`,
+  `tb_injury_event`, `tb_perfil_onboarding_atleta`) e o ledger fica fora, chamado por último, com
+  idempotência dos dois lados; teste de falha dos dois lados (D3, task 2.2c).
+- **CAs de recusa x liberação (item 4):** CA34 (liberação depois de recusa já commitada) e CA35
+  (recusa e liberação concorrentes), ligados às tasks 2.2 e 2.5; o item 5 acima passa a citar
+  `SEM_PEDIDO_PENDENTE`.
+- **`sub` → UUID e numeração (item 5):** `AuthenticatedPrincipalResolver.getCurrentSubject()` devolve
+  `String` e o serviço converte com `UUID.fromString`, como `UsuarioSyncServiceImpl` já faz para o
+  `Usuario.id`; `sub` que não é UUID falha com `IllegalArgumentException` (500), sem gravar evento. O
+  item do check-in inline voltou a ser o 11 (havia um "13" solto na lista).
 
 ## Revisão ponytail (03/12)
 

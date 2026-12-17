@@ -132,8 +132,17 @@ anonimizado no `deleteAtleta`; o histórico continua indo ao prompt, mas sem o t
 ter texto livre do atleta (CA31) — e anula os mesmos dois campos do rascunho
 `tb_perfil_onboarding_atleta`, que o `OnboardingMapper` devolve na leitura e que guarda o último
 rascunho mesmo depois de `COMPLETO` (CA33). O soft delete continua, `ativo = INATIVO`; `deleteAtleta`
-ganha `@Transactional` (hoje não tem, e passa a fazer até quatro escritas: atleta, evento, rascunho e
-ledger).
+ganha `@Transactional` (hoje não tem), que cobre as três escritas: `tb_atleta`, `tb_injury_event` e
+`tb_perfil_onboarding_atleta`.
+
+**O ledger fica fora dessa garantia (16/12, rodada 4):** o quarto write é o ledger de LLM, e
+`LlmCallLedgerWriter.anonimizarRespostasDoAtleta` roda em `REQUIRES_NEW` (transação própria, que
+commita sem esperar o `deleteAtleta`), então o `@Transactional` do delete não o alcança. A anulação
+do ledger é chamada por último e é idempotente dos dois lados: a query só toca
+`responseJson is not null` e o próprio `deleteAtleta` pode rodar de novo. Uma falha no ledger reverte
+as três escritas (o atleta continua `ATIVO`) e o ledger já anonimizado permanece; uma falha antes dele
+deixa o ledger como estava. A chamada seguinte fecha o que faltou. A spec da trilha diz isso e a task
+2.2c testa a falha dos dois lados.
 
 ### D4 — Reporte do atleta é seguro sem o coach
 
@@ -208,6 +217,24 @@ usar `@Version` em `tb_atleta` (o otimista quebraria edições do cadastro sem m
 concorrência obrigatório (duas transações, a segunda espera a trava). O índice parcial do pendente
 (D1) segura pedidos duplicados.
 
+**Os outros escritores de `tb_atleta` (16/12, rodada 4):** varredura de `atletaRepository.save` em
+`src/main/java` acha seis chamadas: `createAtleta` (insert, não há linha para perder), `updateAtleta`,
+`deleteAtleta` (só `ativo`), `concluirOnboarding`, o aceite de convite e o vínculo de usuário no
+primeiro acesso. Os dois últimos leem o atleta sem trava e regravam a linha inteira (`Atleta` não tem
+`@DynamicUpdate`), então um reporte entre a leitura e o `save` seria sobrescrito com o `temLesao`
+antigo. Os dois passam a ler com a trava, dentro da transação que já têm:
+
+- **Aceite de convite** (`AthleteInviteServiceImpl:243-247`, faz `setUsuario` e `save` dentro do
+  `transactionTemplate`): passa a usar `findByIdAndTenantIdForUpdate`.
+- **Vínculo de usuário no primeiro acesso** (`UsuarioSyncServiceImpl:151-155`, chamado de
+  `syncUsuarioFromJwt`, que é `@Transactional`): a busca é por email, então ganha a variante travada
+  `findByEmailAndAssessoria_IdForUpdate` (`@Lock(PESSIMISTIC_WRITE)` + `@Query`, como
+  `ProvaRepository.findByIdAndTenantIdForUpdate`).
+
+As duas atualizações em massa de `ativo` em `AtletaRepository` ficam fora: escrevem só `ativo`.
+`@DynamicUpdate` continua fora, porque mudaria todo `save` de `Atleta`. Teste de concorrência do
+aceite de convite com o reporte (task 2.5, CA36).
+
 ### D8 — Onboarding concluído não escreve lesão
 
 `concluirOnboarding` com perfil já `COMPLETO` não copia `temLesao`, `descricaoLesao`,
@@ -256,8 +283,8 @@ treinador?"). O desenho está em `design/prompt-checkin-sinal-dor.md`, que subst
 ## Riscos e mitigações
 
 - **Dois escritores do mesmo estado:** D7 (liberar exige ciência do reporte) + trava de linha
-  (`SELECT ... FOR UPDATE`, ADR-0016) em todas as escritas do episódio, no `updateAtleta` e no
-  `concluirOnboarding`, com teste de concorrência.
+  (`SELECT ... FOR UPDATE`, ADR-0016) em todas as escritas do episódio, no `updateAtleta`, no
+  `concluirOnboarding`, no aceite de convite e no vínculo de usuário, com teste de concorrência.
 - **Autoliberação pelo onboarding:** D8 (perfil `COMPLETO` não copia lesão; primeira conclusão só
   copia se não há lesão ativa, com trava de linha).
 - **Pedido órfão**: lesão desmarcada por outro caminho deixa `PENDING` → D3 resolve no mesmo commit.
@@ -269,7 +296,8 @@ treinador?"). O desenho está em `design/prompt-checkin-sinal-dor.md`, que subst
   prompt; o comentário do pedido não vai (CA13). `deleteAtleta` é soft delete, então o `CASCADE`
   nunca dispara: os textos de `tb_injury_event` são anonimizados no `deleteAtleta` com `text =
   null`, no padrão do ledger (`responseJson = null`), junto de `tb_atleta` e do rascunho
-  `tb_perfil_onboarding_atleta` (CA33), com `@Transactional` no método. A cobertura do consentimento
+  `tb_perfil_onboarding_atleta` (CA33), com `@Transactional` no método (o ledger roda em
+  `REQUIRES_NEW` e fica fora dessa garantia; D3). A cobertura do consentimento
   foi decidida em 03/12: a Política passa a informar o uso
   (`update-privacy-policy-injury-report`, gate de deploy na task 0.2).
 - **`historicoLesoes` como vazamento de texto clínico:** D3 guarda só data e tipo; o texto fica em

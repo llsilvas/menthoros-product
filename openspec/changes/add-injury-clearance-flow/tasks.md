@@ -27,7 +27,9 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       sobe o Flyway nos `*IT`.
 - [ ] 1.2 Entidade `InjuryEvent` + enums (`InjuryEventKind`, `InjuryAuthorRole`,
       `ClearanceSignal`, `ClearanceRequestStatus`) + repositório com queries tenant-scoped, mais
-      `findByIdAndTenantIdForUpdate` em `AtletaRepository` (D7, `SELECT ... FOR UPDATE`).
+      `findByIdAndTenantIdForUpdate` em `AtletaRepository` (D7, `SELECT ... FOR UPDATE`), e a
+      variante travada da busca por email, `findByEmailAndAssessoria_IdForUpdate`
+      (`@Lock(PESSIMISTIC_WRITE)` + `@Query`, como `ProvaRepository`, D7 rodada 4).
       O repositório nasce com as três leituras do episódio aberto, usadas pela 2.2, pela 3.1 e pela
       3.2: (a) "há `REPORTED` do atleta sem `ACKNOWLEDGED`/`CLEARED`/`CLEARANCE_DECLINED` posterior
       no episódio aberto" (o predicado `LESAO_REPORTADA` em aberto), (b) o último pedido do episódio
@@ -65,18 +67,32 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       aberto" e o "último pedido do episódio" vêm das queries da 1.2, não de avaliador da fila;
       `confirm` sem `PENDING` com último pedido `DECLINED` → `409 SEM_PEDIDO_PENDENTE` (D6).
       verify: teste unitário (bloqueia sem ciência; libera depois da ciência; liberação após recusa
-      dá `SEM_PEDIDO_PENDENTE`; episódio sem pedido libera).
+      dá `SEM_PEDIDO_PENDENTE`, CA34; episódio sem pedido libera).
 - [ ] 2.2b `concluirOnboarding` com perfil `COMPLETO` não copia os campos de lesão (D8, CA14); na
       primeira conclusão copia a lesão do rascunho só se o atleta não tem lesão ativa (nunca vira
       `true → false`); lê o atleta com `SELECT ... FOR UPDATE` nas duas situações e ganha o
       `@CacheEvict` de `atletas`, `atletas-list` e `metadados-atleta` (D5, D8).
       verify: teste unitário de autoliberação recusada + teste de concorrência com `POST /me/lesao`
       em duas transações (2.5).
-- [ ] 2.2c `deleteAtleta` ganha `@Transactional` e anonimiza os textos: `tb_injury_event.text = null`
-      (padrão do ledger), `descricaoLesao = null` e `historicoLesoes = null` em `tb_atleta`, e os
-      mesmos dois campos em `tb_perfil_onboarding_atleta` (rascunho de onboarding, que o
-      `OnboardingMapper` devolve) (CA31 e CA33, 16/12 rodada 2). verify: teste unitário dos campos
-      nas três tabelas; o rascunho continua existindo com os dois campos nulos.
+- [ ] 2.2c `deleteAtleta` ganha `@Transactional`, que cobre as três escritas, e anonimiza os textos:
+      `tb_injury_event.text = null` (padrão do ledger), `descricaoLesao = null` e
+      `historicoLesoes = null` em `tb_atleta`, e os mesmos dois campos em
+      `tb_perfil_onboarding_atleta` (rascunho de onboarding, que o `OnboardingMapper` devolve)
+      (CA31 e CA33, 16/12 rodada 2). A chamada a `llmCallLedger.anonimizarRespostasDoAtleta` fica por
+      último e **fora** dessa garantia: o writer roda em `REQUIRES_NEW` (transação própria), então o
+      `@Transactional` do delete não a cobre; a operação é idempotente dos dois lados
+      (`responseJson is not null`, e `deleteAtleta` pode rodar de novo), e a spec da trilha diz isso
+      (D3, rodada 4). verify: teste unitário dos campos nas três tabelas; o rascunho continua
+      existindo com os dois campos nulos; teste de falha dos dois lados (falha no ledger reverte as
+      três escritas e o ledger já anonimizado permanece; falha antes do ledger o deixa como estava;
+      nova chamada conclui o que faltou).
+- [ ] 2.2d Os outros escritores de `tb_atleta` leem com a trava (D7 rodada 4, CA36):
+      `AthleteInviteServiceImpl` no aceite de convite (lê por `findByIdAndTenantIdForUpdate`, dentro
+      do `transactionTemplate` que já tem) e `UsuarioSyncServiceImpl.vincularAtletaSeNecessario` no
+      primeiro acesso (lê por `findByEmailAndAssessoria_IdForUpdate`; `syncUsuarioFromJwt` já é
+      `@Transactional`). As duas atualizações em massa de `ativo` ficam fora (escrevem só `ativo`).
+      verify: teste unitário de que o aceite e o vínculo preservam `temLesao` e `descricaoLesao` do
+      atleta + teste de concorrência com `POST /me/lesao` (2.5).
 - [ ] 2.3 Endpoints `/me/lesao`, `/me/lesao/sinal-liberacao` (`ATLETA`) e `/{id}/lesao/liberacao`,
       `/{id}/lesao/sinal-liberacao/recusa`, `/{id}/lesao/ciencia` (`TECNICO`/`ADMIN`, **sem
       `@RequireTenant`**: o `404` vem de `findByIdAndTenantId`, D6), DTOs record,
@@ -88,17 +104,24 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       novo `InjuryClearanceController` em `/api/v1/atletas`, com `@PreAuthorize` por método; o `/me`
       resolve o atleta pelo `AuthenticatedAtletaResolver` (sem tocar `AtletaController` nem
       `AtletaProgressController`). `author_user_id` sai do `sub` do JWT nos cinco (nunca o
-      `atleta_id`, D1). Os cinco chamam o serviço que faz o `@CacheEvict` (D5).
+      `atleta_id`, D1): `AuthenticatedPrincipalResolver.getCurrentSubject()` devolve `String`, e o
+      serviço converte com `UUID.fromString`, como `UsuarioSyncServiceImpl` já faz para o
+      `Usuario.id` (o `AuthenticatedAtletaResolver` só devolve o `atletaId`). Um `sub` que não é UUID
+      é token quebrado (`Usuario.id` já é `UUID.fromString(sub)`): lança `IllegalArgumentException`
+      (500), não é 4xx, e nada é gravado. Os cinco chamam o serviço que faz o `@CacheEvict` (D5).
       verify: `@WebMvcTest` + `*IT` com `jwt()` para CA11 e CA12 (afirmando o `author_user_id` do
       token no evento).
 - [ ] 2.5 Teste de concorrência (D7, ADR-0016): duas transações, a segunda espera a trava.
       Reporte x liberação: reporte que entra antes → liberação `409 LESAO_REPORTADA_NAO_VISTA`;
       liberação que entra antes → reporte cria episódio novo. Sinal x liberação: pedido que entra
       antes → liberação resolve o `PENDING` como `CONFIRMED`; liberação que entra antes → pedido
-      responde `409 SEM_LESAO_ATIVA` e não sobra `PENDING` órfão. Recusa x liberação: a que commita
-      primeiro decide e a segunda responde `409 SEM_PEDIDO_PENDENTE`. `concluirOnboarding` x reporte:
-      a conclusão não apaga a lesão reportada. Sem `@Version` em `tb_atleta`.
-      verify: `@SpringBootTest` com duas threads/transações para os quatro pares.
+      responde `409 SEM_LESAO_ATIVA` e não sobra `PENDING` órfão. Recusa x liberação (CA35): a que
+      commita primeiro decide e a segunda responde `409 SEM_PEDIDO_PENDENTE`; liberação depois de
+      recusa já commitada (CA34) responde `409 SEM_PEDIDO_PENDENTE` sem gravar `CLEARED`.
+      `concluirOnboarding` x reporte: a conclusão não apaga a lesão reportada. Aceite de convite x
+      reporte (CA36): o aceite (e o vínculo de usuário da 2.2d) não sobrescreve a lesão reportada.
+      Sem `@Version` em `tb_atleta`.
+      verify: `@SpringBootTest` com duas threads/transações para os cinco pares.
 - [ ] 2.6 `AtletaHomeDto` + `AtletaProgressServiceImpl.getHome`: `temLesao` e `descricaoLesao`
       (D11, CA27), omitindo `descricaoLesao` quando não há lesão ativa; sem endpoint novo, sem
       observação do treinador. verify: teste do `AtletaProgressServiceImpl.getHome` + contrato do
@@ -189,17 +212,31 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
     comprovado)
 - [ ] 5.5 Atualizar a spec com o que divergiu.
   - responsável: sessão de engenharia, depois da 5.4
-- [ ] 5.6 Métricas de tempo (proposal, "Métrica de sucesso"): tempo entre o reporte e a primeira
-      ação do treinador (< 24 h) e tempo entre o pedido e a decisão (< 48 h), medidas pelos eventos
-      de `tb_injury_event` (o `created_at` do `REPORTED`/`CLEARANCE_REQUESTED` e o do primeiro evento
-      de decisão ou o `updated_at` do plano). Casos um a um, não só a mediana.
+- [ ] 5.6 Métricas de tempo (proposal, "Métrica de sucesso"): medidas só pelos eventos de
+      `tb_injury_event`. `PlanoSemanal` não mapeia `updated_at`, e editar o plano não gera evento,
+      então a edição do plano não conta como ação.
+      Tempo até a primeira ação do treinador (< 24 h): para cada `REPORTED` de `ATHLETE`, o
+      `min(created_at)` de um evento com `author_role = 'COACH'` posterior no mesmo episódio
+      (`ACKNOWLEDGED`, `CLEARED` ou `CLEARANCE_DECLINED`); sem evento posterior, o caso fica aberto
+      e não entra como atendido. Tempo até a decisão do pedido (< 48 h): do `created_at` do
+      `CLEARANCE_REQUESTED` ao `created_at` do `CLEARED` ou `CLEARANCE_DECLINED` que fecha aquele
+      pedido. Consultas de leitura: o tempo de 24 h sai de
+      `min(c.created_at)` com `c.athlete_id = r.athlete_id`, `c.tenant_id = r.tenant_id`,
+      `c.author_role = 'COACH'` e `c.created_at > r.created_at`; o de 48 h, do par
+      `CLEARANCE_REQUESTED` → `CLEARED`/`CLEARANCE_DECLINED` pelo `resolved_at`/`created_at` do
+      mesmo episódio. Casos um a um, não só a mediana.
   - responsável: fundador (query de leitura) · prazo: no fechamento de cada semana do piloto, a
     partir da primeira semana; primeira leitura em 7 dias após a 5.3 · evidência: lista dos casos
     com os dois tempos
-- [ ] 5.7 Métrica de valor em 30 dias: atletas liberados sem novo `REPORTED` em 30 dias
-      (`REPORTED` posterior ao `CLEARED` do mesmo atleta).
+- [ ] 5.7 Métrica de valor em 30 dias: atletas liberados sem novo `REPORTED` em 30 dias. A
+      reincidência é delimitada à janela: para cada `CLEARED`, conta `REPORTED` do mesmo atleta com
+      `created_at` entre o `CLEARED` e `CLEARED.created_at + 30 dias` (não conta o que vier depois
+      da janela). Só entra na conta quem teve a janela completa (`CLEARED.created_at + 30 dias <=
+      hoje`); quem foi liberado há menos de 30 dias é listado à parte como "em janela" e não entra
+      no numerador nem no denominador.
   - responsável: fundador · prazo: D+30 depois da primeira liberação do piloto (data-alvo: 30 dias
-    após a 5.3) · evidência: contagem de liberados e de reincidentes
+    após a 5.3) · evidência: contagem de liberados (janela completa), de reincidentes e a lista em
+    janela
 
 ## Cobertura de CA por task
 
@@ -219,3 +256,6 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
 | CA31 | 2.2c |
 | CA32 | 3.2 (DTO) e 4.3 (Inbox) |
 | CA33 | 2.2c |
+| CA34 | 2.2 (verify) e 2.5 |
+| CA35 | 2.5 |
+| CA36 | 2.2d e 2.5 |

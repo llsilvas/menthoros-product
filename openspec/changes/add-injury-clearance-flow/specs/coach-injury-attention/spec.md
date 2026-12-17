@@ -234,3 +234,6 @@ Decisões de 16/12 que fecharam as questões abertas do delta de staging:
 | CA23 | Coberto em `athlete-injury-clearance`: Editar o sono mantém a dor salva |
 | CA32 | Decisão visível com outro motivo principal |
 | CA33 | Coberto em `athlete-injury-clearance`: Rascunho de onboarding excluído |
+| CA34 | Coberto em `athlete-injury-clearance`: Liberação depois de uma recusa do mesmo episódio |
+| CA35 | Coberto em `athlete-injury-clearance`: Liberação depois de uma recusa concorrente |
+| CA36 | Coberto em `athlete-injury-clearance`: Aceite de convite concorrente com o reporte |
