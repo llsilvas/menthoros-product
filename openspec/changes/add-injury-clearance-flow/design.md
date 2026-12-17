@@ -267,9 +267,22 @@ sobrescrito com o `temLesao` antigo. Cada um precisa de um tratamento diferente:
 **Regra geral da trava (16/12, rodada 6):** a leitura travada é a **primeira** leitura do `Atleta` na
 transação; se algum caminho já carregou a entidade antes (validação, mapper, leitura sem trava), a
 trava usa `refresh` com `PESSIMISTIC_WRITE`, nunca uma consulta com lock. Vale para `updateAtleta`,
-`concluirOnboarding`, os cinco writes do `InjuryClearanceService` e o vínculo. O resolver de atleta
-(`AuthenticatedAtletaResolver.resolverAtletaIdAtual`) tem transação própria e devolve só o id: não
-contamina o contexto e não deve passar a devolver a entidade.
+`concluirOnboarding`, os cinco writes do `InjuryClearanceService` e o vínculo. **O resolver de atleta
+contamina o contexto quando roda dentro de uma transação já aberta** (rodada 7):
+`AuthenticatedAtletaResolver.resolverAtletaIdAtual` devolve só o id, mas faz
+`findByUsuario_IdAndAssessoria_Id` e carrega o `Atleta`, e `AtletaProgressServiceImpl.resolverAtletaIdAtual`
+é `@Transactional(readOnly = true)` em REQUIRED, ou seja, **junta** a transação do chamador. Só tem
+contexto próprio quando chamado fora de transação. Caminhos afetados:
+- `concluirOnboarding` (`OnboardingServiceImpl:259-267`): é `@Transactional` e chama
+  `validarPosseOuCoach` (`:266`, resolver em `:373`) antes de ler o atleta. A leitura travada que
+  vem depois devolveria a instância já carregada. Vale `entityManager.refresh(atleta,
+  PESSIMISTIC_WRITE)` logo depois da leitura (`:267`) e **antes** de qualquer setter (`:287` em
+  diante). Vale para o chamador atleta; o coach não passa pelo resolver.
+- Os cinco writes do `InjuryClearanceService` em `/me/...`: o atleta é resolvido **no controller,
+  fora da transação do serviço**, e o serviço recebe o `atletaId`. A spec exige isso (task 2.3); um
+  resolver chamado de dentro do serviço transacional recai no mesmo problema.
+- `updateAtleta` (`AtletaServiceImpl:139`) e o aceite de convite (`:243`, transação nova do
+  `transactionTemplate`): a primeira leitura do `Atleta` já é a travada, a troca direta serve.
 
 As duas atualizações em massa de `ativo` em `AtletaRepository` ficam fora: escrevem só `ativo`.
 `@DynamicUpdate` continua fora, porque mudaria todo `save` de `Atleta`. Teste de concorrência do

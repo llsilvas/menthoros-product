@@ -71,9 +71,14 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
 - [ ] 2.2b `concluirOnboarding` com perfil `COMPLETO` não copia os campos de lesão (D8, CA14); na
       primeira conclusão copia a lesão do rascunho só se o atleta não tem lesão ativa (nunca vira
       `true → false`); lê o atleta com `SELECT ... FOR UPDATE` nas duas situações e ganha o
-      `@CacheEvict` de `atletas`, `atletas-list` e `metadados-atleta` (D5, D8).
+      `@CacheEvict` de `atletas`, `atletas-list` e `metadados-atleta` (D5, D8). **Para o chamador
+      atleta, `validarPosseOuCoach` (`:266`) já carregou o `Atleta` no contexto** (o resolver junta a
+      transação): a trava é `entityManager.refresh(atleta, PESSIMISTIC_WRITE)` logo depois de
+      `findByIdAndTenantId` (`:267`) e antes dos setters (`:287`); para o coach, a leitura com
+      `FOR UPDATE` basta (D7, rodada 7).
       verify: teste unitário de autoliberação recusada + teste de concorrência com `POST /me/lesao`
-      em duas transações (2.5).
+      em duas transações (2.5), **rodado com o chamador atleta** (o caminho do resolver) e com o
+      coach, em uma única transação que lê, recebe o reporte commitado por outra e conclui.
 - [ ] 2.2c `deleteAtleta` ganha `@Transactional`, que cobre as três escritas, e anonimiza os textos:
       `tb_injury_event.text = null` (padrão do ledger), `descricaoLesao = null` e
       `historicoLesoes = null` em `tb_atleta`, e os mesmos dois campos em
@@ -115,7 +120,9 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       (D6, 16/12): `POST /me/lesao` → `200` com `{temLesao, descricaoLesao}`; os outros quatro →
       `204` sem corpo. Os cinco num controller
       novo `InjuryClearanceController` em `/api/v1/atletas`, com `@PreAuthorize` por método; o `/me`
-      resolve o atleta pelo `AuthenticatedAtletaResolver` (sem tocar `AtletaController` nem
+      resolve o atleta pelo `AuthenticatedAtletaResolver` **no controller, fora da transação do
+      serviço**, e passa só o `atletaId` (dentro de uma transação aberta o resolver carrega o
+      `Atleta` e a trava devolveria a instância velha; D7, rodada 7) (sem tocar `AtletaController` nem
       `AtletaProgressController`). `author_user_id` sai do `sub` do JWT nos cinco (nunca o
       `atleta_id`, D1): `AuthenticatedPrincipalResolver.getCurrentSubject()` devolve `String`, e o
       serviço converte com `UUID.fromString`, como `UsuarioSyncServiceImpl` já faz para o
