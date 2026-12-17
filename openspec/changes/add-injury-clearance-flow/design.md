@@ -110,8 +110,10 @@ escolhendo o rótulo principal.
 Avaliadores puros (`evaluateReportedInjury`, `evaluateClearanceRequest`) recebem records, como os
 outros. A query busca os eventos do episódio aberto **sem limite de idade** (pre-mortem Codex: uma
 janela de 90 dias faria pendências antigas sumirem da fila sem resolução), com `tenant_id` no
-`WHERE`. Sem N+1 extra além do padrão atual de `montarItem` (conferir: se o padrão já é por atleta,
-seguir; se houver batch, entrar no batch).
+`WHERE`. Sem N+1 extra (conferido em 16/12 no `CoachAttentionQueueServiceImpl`): `montarItem` já faz
+consultas por atleta (métricas, plano, treinos), e as provas pendentes vêm em **lote por assessoria**
+agrupadas por atleta (`:104-106`). Os eventos do episódio aberto seguem o padrão das provas: uma
+consulta por assessoria, agrupada por `atleta_id` fora do laço, e `montarItem` recebe a lista.
 
 ### D3 — Liberação compartilhada
 
@@ -366,4 +368,7 @@ treinador?"). O desenho está em `design/prompt-checkin-sinal-dor.md`, que subst
 
 Revert dos PRs (piloto fechado; sem flag, por decisão da revisão de produto). A tabela fica; o
 `DROP` não é necessário. Linhas de `tb_atleta` alteradas por reporte ou liberação continuam
-coerentes com o fluxo só-coach.
+coerentes com o fluxo só-coach. O que o revert **não** desfaz: textos já anulados por
+`deleteAtleta` (`descricaoLesao`, `historicoLesoes`, `tb_injury_event.text`) não voltam, e é
+intencional (LGPD); um pedido `PENDING` aberto vira dado sem tela até a reentrega, e a limpeza é
+manual (`UPDATE ... SET request_status = 'CANCELLED'`).
