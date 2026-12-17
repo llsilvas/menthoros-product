@@ -145,7 +145,9 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       reporte (CA36): o aceite e o vínculo de usuário no primeiro acesso (`usuario == null`) não
       sobrescrevem a lesão reportada; atleta já vinculado não toma lock.
       Sem `@Version` em `tb_atleta`.
-      verify: `@SpringBootTest` com duas threads/transações para os cinco pares.
+      verify: `@SpringBootTest` com duas threads/transações para os cinco pares, em Postgres real
+      (Testcontainers, já no `pom.xml`): o lock e o `READ_COMMITTED` não são reais em H2. O mesmo vale
+      para os testes de trava da 2.2b e da 2.2d.
 - [ ] 2.6 `AtletaHomeDto` + `AtletaProgressServiceImpl.getHome`: `temLesao` e `descricaoLesao`
       (D11, CA27), omitindo `descricaoLesao` quando não há lesão ativa; sem endpoint novo, sem
       observação do treinador. verify: teste do `AtletaProgressServiceImpl.getHome` + contrato do
