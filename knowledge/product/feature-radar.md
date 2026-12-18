@@ -3,10 +3,25 @@
 > Fila de candidatas a feature. **Não é roadmap**: o Radar oficial é `openspec/SPRINTS.md` e só o founder escreve nele.
 > Pontuação: `ROI = impacto (1–5) × confiança (0–100%) ÷ esforço (1–5)`. Confiança sempre rastreável a evidência; sem evidência, o item é hipótese e a confiança cai para 30%.
 > Baldes: Fazer agora / Fazer em seguida / Experimentar depois / Não fazer agora.
-> Criado em 2026-11-21 (primeira execução do cron). Última atualização: 2026-12-11.
+> Criado em 2026-11-21 (primeira execução do cron). Última atualização: 2026-12-18.
 > A numeração das fichas é **estável** e não segue a ordem da tabela: o artifact e as auditorias semanais citam candidatas por número.
 
-## Leitura da semana (2026-12-11)
+## Leitura da semana (2026-12-18)
+
+Medição de leitura em produção, hoje. O quadro de 2026-12-11 se repete, com uma linha nova que é a mais importante da semana: **os três outros treinadores nunca voltaram**. `tb_usuario` tem 4 contas `TECNICO`; 3 estão `ativo = false` e com `ultimo_acesso` igual ao dia da entrada (03/10, 05/10, 03/11), `owner = true` e `onboarding_concluido = true` nas 4. A única conta ativa é a Menthoros (último acesso 15/12). Cada uma das 3 tem 1 plano, 3 sugestões e 0 treino realizado.
+
+| Caminho | Estado em produção (2026-12-18) | Em 12-11 |
+|---|---|---|
+| Sugestões da IA | 10 no total, 9 `PENDING` todas expiradas, 0 `reviewed_by`, 0 `summary_original` | igual |
+| Revisão semanal | `tb_revisao_semanal` 0 linhas; `consumed_review_outcome` = `NOT_CONSUMED` | igual |
+| Planos | 13 (era 11), 10 no tenant do founder, 1 em cada uma das 3 outras | 11 |
+| Treinos realizados | 64 (era 58), em 2 de 10 atletas; 88 linhas de `tb_metricas_diarias`, 2 atletas | 58 |
+| Provas | 6 cadastradas, **0 realizadas**; só 1 (20/12) tem treino `PROVA` no plano | não medido |
+| Temporada | `tb_season_week` 0 linhas | 0 |
+
+Duas consequências. A primeira: nada das candidatas 1 e 3 é testável hoje, porque depende de decisão registrada. A segunda é um buraco próprio, medido nesta rodada: o atleta correu **10,031 km em 51:38** no dia da prova de 29/11 (Garmin, `CONTINUO`, `treino_planejado_id` nulo), a prova segue `foi_realizada = false` e o limiar por prova nunca roda, porque `findProvasRealizadasRecentes` exige `foiRealizada = true`. É a ficha 12.
+
+## Leitura da semana (2026-12-11) — anterior
 
 Medição em produção nesta execução: **o delta do coach não existe, e o motivo não é falta de instrumentação.** 10 sugestões no total, 9 `PENDING` todas expiradas, 0 `reviewed_by`, 0 editadas, última criada em 12/11. `tb_revisao_semanal` com **0 linhas** apesar de 9 planos encerrados pelo caminho automático. `consumed_review_outcome` = `NOT_CONSUMED` nos 11 planos. Edit pós-aprovação: 5 linhas, motivo nulo em 5/5. O log de decisão está gravado no código e vazio na operação.
 
@@ -16,13 +31,14 @@ Duas correções de captura (fichas 4 e 10) destravam o loop inteiro e custam di
 
 | Candidata | Balde | ROI | Compass | Status | Criada | Último reforço |
 |---|---|:---:|:---:|:---:|:---:|:---:|
-| 1. Minutos de revisão por atleta (abertura → decisão) | Fazer agora | 3,40 | Enabler | sem mudança (depende da 4 e da 10) | 2026-11-27 | 2026-11-27 |
-| 4. Fila de decisão que funciona (expirada não queima a vaga) | Fazer agora | 1,80 | Enabler | **reforçada** | 2026-12-04 | **2026-12-11** |
-| 10. Revisão semanal que nunca nasce em produção | Fazer agora | 1,80 | Enabler | **nova** | 2026-12-11 | 2026-12-11 |
-| 11. Teto de sessão ancorado no longão de 30 dias | Fazer em seguida | 1,30 | Core | **nova** | 2026-12-11 | 2026-12-11 |
-| 2. Saúde da temporada por assessoria (rollup do macrociclo) | Experimentar depois | 1,30 | Core | sem mudança | 2026-11-21 | 2026-11-27 |
-| 3. Relatório de aderência ao método do coach | Fazer em seguida | 0,90 | Core | **corrigida** | 2026-11-27 | **2026-12-11** |
-| 5. "Revisado pelo seu treinador" no treino do atleta | Fazer em seguida | 0,90 | Core | sem mudança | 2026-12-04 | 2026-12-04 |
+| 1. Minutos de revisão por atleta (abertura → decisão) | Fazer agora | 3,40 | Enabler | reverificada; pedida pela 6ª vez | 2026-11-27 | 2026-11-27 |
+| 4. Fila de decisão que funciona (expirada não queima a vaga) | Fazer agora | 1,80 | Enabler | reverificada (0 revisões, 0 `reviewed_by`) | 2026-12-04 | **2026-12-11** |
+| 10. Revisão semanal que nunca nasce em produção | Fazer agora | 1,80 | Enabler | reverificada (0 revisões, 13 planos) | 2026-12-11 | 2026-12-11 |
+| 11. Teto de sessão ancorado no longão de 30 dias | Fazer em seguida | 1,30 | Core | sem mudança | 2026-12-11 | 2026-12-11 |
+| 2. Saúde da temporada por assessoria (rollup do macrociclo) | Experimentar depois | 1,30 | Core | sem mudança (`tb_season_week` 0 linhas) | 2026-11-21 | 2026-11-27 |
+| 3. Relatório de aderência ao método do coach | Fazer em seguida | 0,90 | Core | sem mudança | 2026-11-27 | **2026-12-11** |
+| 5. "Revisado pelo seu treinador" no treino do atleta | Fazer em seguida | 0,90 | Core | sem mudança (9/13 planos `COACH`) | 2026-12-04 | 2026-12-04 |
+| 12. Prova sem resultado fechado (o dia da prova não fecha a prova) | Fazer em seguida | 0,90 | Core | **nova** | 2026-12-18 | 2026-12-18 |
 | 6. Fidelidade por etapa (planejado × executado) | Fazer em seguida | 0,87 | Core | sem mudança | 2026-12-04 | 2026-12-04 |
 | 8. Atleta sem canal de ingestão na fila de atenção | Não fazer agora | 0,53 | Core (mecanismo bloqueado) | evidência nova, balde mantido | 2026-11-21 | 2026-11-21 |
 | 9. Plano-modelo por coorte (replicar a semana aprovada) | Experimentar depois | 0,50 | Core | sem mudança | 2026-11-27 | 2026-11-27 |
@@ -39,7 +55,7 @@ Duas correções de captura (fichas 4 e 10) destravam o loop inteiro e custam di
 - `artifacts/cpo-weekly/2026-11-23.md` §8.1: proposta explícita, ROI 5 × 80% ÷ 1 = 4,0; §5 registra "nenhuma change cobre a medição do próprio North Star".
 - Código (`/workspace/apps/menthoros-backend`, `develop` d4ae47d3, verificado 2026-11-27, 2026-12-04 e 2026-12-11): `entity/SugestaoCoach.java` tem `createdAt`, `reviewedAt`, `reviewedBy`, `rejectionReason`, `summaryOriginal`, `editadoPeloCoach`, `editedAt`, `versao`, nenhum campo de abertura. `CoachSugestaoController` expõe `GET /api/v1/coach/sugestoes/{id}`, que é o call natural de "abrir a sugestão".
 - `knowledge/product/north-star.md:42-47` (proxy abertura → revisão apontado no próprio documento).
-- **Pedida ao founder em 4 execuções seguidas** (11-16 no CPO weekly, 11-27, 12-04 e 12-11 neste radar) sem resposta.
+- **Pedida ao founder em 6 execuções seguidas** (11-16 no CPO weekly; 11-27, 12-04, 12-11 e 12-18 neste radar; 12-14 no CPO weekly) sem resposta.
 - **Dependência medida em 2026-12-11:** não há decisão nenhuma em produção para medir (0 `reviewed_by`, 0 editadas). A instrumentação só produz número depois das fichas 4 e 10.
 
 **Eixo North Star.** Tempo do coach (critério 1) e qualidade das decisões (2). Compass: **Enabler**, mede o gate de todos os outros itens.
@@ -128,6 +144,7 @@ Duas correções de captura (fichas 4 e 10) destravam o loop inteiro e custam di
 **Evidência.**
 - **Medição em produção (2026-12-11, leitura):** `tb_sugestao_coach` com 10 linhas, 9 `PENDING` e todas com `expires_at` no passado, 1 `APPROVED` de 04/10, 0 com `reviewed_by`, 0 com `summary_original`, última criada em 12/11. 29 dias sem sugestão nova.
 - `20-Engineering/Technical-Debt/Bug - Fila de Sugestoes da IA Travada (2026-12-02)`: medição original de 02/12 com os mesmos números, `status: open`.
+- **Reverificação de 2026-12-18:** 13 planos (era 11), ainda 9 `PENDING` expiradas, 0 `reviewed_by`, 0 `summary_original`, última sugestão criada em 12/11. O estado de 12-11 persiste; nada mudou no código.
 - Código (verificado hoje, `develop` d4ae47d3): `jobs/SugestaoCoachGeneratorJob.java:126` checa `existsByAtletaIdAndTipoAndStatus(atletaId, tipo, PENDING)` **sem filtrar `expiresAt`** e grava `expiresAt = agora + 7 dias`; `enums/StatusSugestao.java` tem só `PENDING`, `APPROVED`, `REJECTED` (sem estado `EXPIRED`); `repository/SugestaoCoachRepository.java:64` filtra `expiresAt > :agora`, então a expirada não chega ao coach. `rejectionReason` é gravado e não é lido por nenhum gerador ou filtro.
 - `openspec/SPRINTS.md` e `openspec/changes/` **não têm** nenhuma change para isso: está órfão desde 12/02.
 - `knowledge/product/strategic-compass.md:93-96`: log de decisão é Enabler não negociável.
@@ -277,6 +294,7 @@ Duas correções de captura (fichas 4 e 10) destravam o loop inteiro e custam di
 **Evidência.**
 - **Medição em produção (2026-12-11, leitura):** `tb_revisao_semanal` = 0 linhas; `tb_plano_semanal` = 11 planos, 10 `CONCLUIDO`, 9 com `origem_encerramento = AUTOMATICO` (semanas encerradas entre 13/09 e 15/11), 11 com `consumed_review_id` nulo e `consumed_review_outcome = NOT_CONSUMED`.
 - Código (`develop` d4ae47d3): `EncerramentoSemanaServiceImpl:156` publica `SemanaEncerradaEvent` quando `fechouAgora || !perdidos.isEmpty()`; `RevisaoSemanalListener` escuta em `AFTER_COMMIT` e **engole a exceção** com `log.warn`, sem reconciliação ("falha aqui deixa a revisão ausente até o próximo encerramento do mesmo plano"). O gerador é idempotente (insert-if-absent).
+- **Reverificação de 2026-12-18:** `tb_revisao_semanal` continua com 0 linhas, com 13 planos (era 11); `consumed_review_outcome` segue `NOT_CONSUMED`; 9 `CONCLUIDO`/`AUTOMATICO`.
 - `openspec/SPRINTS.md:2779-2781`: as três fatias de `add-weekly-review-*` estão entregues e arquivadas em 2026-07. Nenhuma change aberta cobre o fato de não rodarem em produção.
 - Consequência registrada no próprio código: `ConsumedReviewOutcomeResolver` devolve `NO_COACH_IN_LOOP`/`NOT_CONSUMED` sem revisão, então o sinal de método do coach nunca tem denominador.
 
@@ -333,7 +351,50 @@ Duas correções de captura (fichas 4 e 10) destravam o loop inteiro e custam di
 
 ---
 
-## Ficaram de fora desta execução (não pontuadas como novas)
+### 12. Prova sem resultado fechado (o dia da prova não fecha a prova)
+
+**Problema.** A prova do atleta só fecha resultado se existir um treino `PROVA` na semana e um realizado vinculado a ele. Quando a prova está no calendário e não no plano, o atleta corre, o relógio entrega a atividade, e a prova continua "não realizada" para sempre. O treinador vê a prova em aberto e decide a semana seguinte sem o resultado; e a fonte mais confiável de limiar do produto (limiar por prova, `infer-threshold-from-race-result`) nunca roda, porque exige `foiRealizada = true`.
+
+**Evidência.**
+- **Medição em produção (2026-12-18, leitura):** 6 provas cadastradas, **0 com `foi_realizada = true`**, `tempo_prova` nulo em todas. Só **1 das 6** tem treino `PROVA` no plano (a de 20/12, `PENDENTE`). A prova "Venus" (10 km, 29/11, atleta `38629a37`) tem, no dia exato, um realizado de **10,031 km em 51:38** (`46ec6361`, fonte `GARMIN`, `tipo_treino = CONTINUO`, `treino_planejado_id` nulo). Nenhum treino `PROVA` existe para essa prova em nenhuma semana do plano. Causa provável (não investigada): a prova foi cadastrada depois da geração da semana.
+- Código (`develop` 20fa9c7f, lido hoje): `services/plano/ProvaResultadoSyncer.aoVincular` só fecha a prova quando recebe um `TreinoPlanejado` do tipo `PROVA` com `Prova` vinculada, e copia apenas `duracaoMin` (não a distância do realizado). `repository/ProvaRepository.findProvasRealizadasRecentes` exige `p.foiRealizada = true AND p.tempoRealizado IS NOT NULL`, então `ThresholdInferenceService.inferirPaceLimiarDeProva` (lido hoje) não tem entrada.
+- `knowledge/product/strategic-compass.md` §3, direção 3: fidelidade planejado × executado; a prova é o ponto onde o realizado tem mais valor.
+- **Vizinho, não duplicata:** o Radar do `SPRINTS.md` tem "Upload `.fit` e Strava passarem pela reconciliação (vincular `TreinoPlanejado`)" (cortada em 2026-08-27). Mesmo assim o caso de hoje não seria resolvido por aquilo: aqui **não existe treino planejado para vincular**.
+- Mecanismo de mercado adjacente: plataformas de resistência plotam o upload automaticamente contra o planejado (`https://rundreamachieve.com/trainingpeaks-review/`, leitura 2026-12-18). O que falta aqui é o passo coach-in-the-loop: dizer "esta atividade é a prova?".
+- Tendência do vault (`60-Growth/Trends/2026-12-14.md`, tema 2): percurso de 10 km marcando 10,76 km no relógio. Reforça o guardrail de exibir as duas distâncias quando divergirem (ver abaixo).
+
+**Eixo North Star.** Qualidade das decisões (critério 2) e risco e progresso visíveis (4). Compass: **Core**, direção 3.
+
+**Métrica do momento.** % de provas com data passada e resultado fechado (hoje 0/6), pelo mecanismo de a prova fechar sem depender de o treino da prova ter sido planejado.
+
+**ROI: 3 × 60% ÷ 2 = 0,90** (nova).
+- Impacto 3: melhora o insumo de decisão (limiar, previsão, próxima temporada), sem link causal direto com retenção; não é 4 porque prova é evento raro e hoje há um caso real.
+- Confiança 60%: o buraco é medição (0/6 provas realizadas, 1 caso com tempo e distância no banco); o ganho é hipótese com um caso.
+- Esforço 2: regra sobre data e distância (realizado do dia da prova) + confirmação do coach reusando `ProvaResultadoSyncer`; sem schema novo.
+
+**Guardrail.** Quem confirma é o coach (ou o atleta, no card da prova), uma vez. Ao fechar, mostrar `distanciaKm` do realizado contra a da prova quando divergirem >3% — não usar o tempo para limiar sem isso.
+
+**Porta.** Two-way (fechar um resultado é escrita reversível; o vínculo pode ser refeito para outro realizado, `ProvaResultadoSyncer` já é idempotente).
+
+**Menor teste (≤3 dias).** Query em produção: para cada prova com data passada, listar realizados do atleta entre 1 dia antes e 1 dia depois com distância ≥ 90% da prova. Hoje retorna 1 linha (10,031 km, 29/11). Mandar ao coach: "é a prova Venus?" e medir se ele confirma e se o resultado entra na decisão da semana. Custa query, não código.
+
+**Critério de morte.** O coach recebe 2 casos e não confirma nenhum, ou confirma e não usa o tempo para nada: o gap é de uso, não de sistema.
+
+**Balde.** Fazer em seguida.
+
+---
+
+## Ficaram de fora em 2026-12-18 (não pontuadas como novas)
+
+**Avaliadas e descartadas em 2026-12-18:**
+- **Sinal de abandono do coach** (`artifacts/cpo-weekly/2026-12-14.md` §8.1, 4 × 55% ÷ 2 = 1,10): a medição de hoje dá a dor (3 das 4 contas `TECNICO` com `ultimo_acesso` no dia da entrada, 0 treino realizado), mas **não tem eixo North Star**: é ativação de conta, não tempo, decisão, escala ou risco do atleta. A superfície é relatório do founder (ops), a mesma conclusão de "leitura de ativação da turma fundadora" em 12-11. E o dado não distingue assessoria que abandonou de conta de teste. Foi para a decisão 2.
+- **Painel "tempo economizado" para o coach** (`artifacts/cpo-weekly/2026-12-14.md` §8.2, 3 × 60% ÷ 3 = 0,60): é consumidor das fichas 1, 4 e 10, todas vazias em produção. Reabrir quando houver 4 semanas de decisão registrada.
+- **Canal de retorno do treinador (aviso de decisão pendente por email)**: `SmtpEmailSender`, `EmailTemplateRenderer` e `EmailProperties` já existem no backend (usados por waitlist e convites), então o custo seria baixo. Cai na mesma falta de eixo: mexe em ativação, não nas quatro direções. Volta com eixo definido pelo founder se a decisão 2 confirmar assessorias reais.
+- **Fechar o resultado da prova pela distância realizada**: absorvido como guardrail da ficha 12, não é candidata separada.
+
+**Sem item das fontes 3 e 4 como ideia própria:** a fonte 3 (alavanca do delta) não gerou candidata porque o histórico de decisão tem 0 registros; a fonte 4 entrou como mecanismo na ficha 12 (auto-match do upload ao planejado), não como candidata nova.
+
+## Ficaram de fora em 2026-12-11 (não pontuadas como novas)
 
 **Avaliadas e descartadas em 2026-12-11:**
 - **Atleta sem próximo objetivo (transplante do recall odontológico)**: "recall is a scheduled future maintenance visit" e o KPI é o comparecimento (`https://cast-hub.com/dental-practice-revenue/recall-and-hygiene-retention/`, `https://www.curvedental.com/dental-blog/dental-recall-system-the-complete-guide-to-building-one-that-actually-works`, leitura 2026-12-11). Em corrida o equivalente seria "atleta sem prova futura", e a medição de hoje mostra 2 de 10 atletas com prova futura. **Descartada por duplicidade:** o mecanismo já está em `add-retention-radar-lite` (Radar do `SPRINTS.md`, `RISCO_RETENCAO` com fase D1-D120 e lembrete D90, parada em 1/28 desde 2026-07-24). A decisão é retomar aquela change, não criar outra.
