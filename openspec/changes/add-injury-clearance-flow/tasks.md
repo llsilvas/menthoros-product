@@ -153,12 +153,18 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
 
 ## 3. Fila de atenção
 
-- [ ] 3.1 `MotivoAtencao` +`LESAO_REPORTADA`(60) +`LIBERACAO_SOLICITADA`(15); avaliadores puros (D2)
+Feita em 12-18, backend `17de955` e `0fd02e8`; `./mvnw clean verify` verde (15824 unitários + 427 IT).
+Desvios: `evaluateClearanceRequest` recebe a evidência de dor como `Supplier` (só roda com pedido
+pendente); `CoachAttentionItemOutputDto` manteve o construtor de 9 argumentos (`motivos =
+[primaryReason]`) para não quebrar os callers; a 3.3 virou regra ArchUnit
+(`CoachInjuryNoteNeverInPromptArchTest`), no padrão do `AthleteCommentNeverInPromptArchTest`.
+
+- [x] 3.1 `MotivoAtencao` +`LESAO_REPORTADA`(60) +`LIBERACAO_SOLICITADA`(15); avaliadores puros (D2)
       consumindo as queries do episódio aberto da 1.2 (não reescrever a query aqui).
       `LIBERACAO_SOLICITADA` com severidade `ALTA` (o corte da fila é `>= ALTA`, D2, 16/12).
       verify: testes do `CoachAttentionSignalEvaluator`; item do pedido passa pelo corte de
       `CoachAttentionQueueServiceImpl`.
-- [ ] 3.2 `montarItem` com os dois sinais e evidências (CA2, CA3, CA6, CA8, CA17), só com eventos do
+- [x] 3.2 `montarItem` com os dois sinais e evidências (CA2, CA3, CA6, CA8, CA17), só com eventos do
       episódio aberto (D2); com os dois no mesmo atleta, `primaryReason = LESAO_REPORTADA` e as
       evidências dos dois no mesmo item (D2, 16/12). `CoachAttentionItemOutputDto` ganha `motivos`
       (`List<MotivoAtencao>` com todos os motivos do item, principal primeiro); com `INATIVIDADE`
@@ -167,9 +173,9 @@ não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainW
       `LIBERACAO_SOLICITADA` entram em `MOTIVOS_IGNORADOS` do `SugestaoCoachGeneratorJob` (não
       geram sugestão de IA). verify: `./mvnw clean verify` + teste do DTO com `INATIVIDADE`
       principal.
-- [ ] 3.3 CA13: teste de que a observação do coach não aparece no prompt. verify: teste do
+- [x] 3.3 CA13: teste de que a observação do coach não aparece no prompt. verify: teste do
       `AlertasPromptFormatter`/builder.
-- [ ] 3.4 Evidência de dor (design.md, D2): função pura sobre check-ins e realizados dos últimos 28
+- [x] 3.4 Evidência de dor (design.md, D2): função pura sobre check-ins e realizados dos últimos 28
       dias, entregue como evidência do item `LIBERACAO_SOLICITADA`. Realizados por
       `findWithSensacoesForPainWindow` com início em hoje − 27, só os com sensações informadas;
       fora do flag do `DOR_RECORRENTE`. CA6. verify: testes da função + `./mvnw clean verify`.
