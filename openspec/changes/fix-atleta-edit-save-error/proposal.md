@@ -3,9 +3,9 @@
 **Tamanho:** S · **Trilha:** Fast
 **Iniciativa:** nenhuma — correção de defeito já na develop, sem iniciativa auditada
 **Gaps:** nenhum
-**Evidências:** HND-erro-edicao-atleta-20261218 (menthoros-brain/10-Product/Engineering Handoffs/sem-iniciativa/HND-erro-edicao-atleta-20261218.md); pareceres de DoR da spec `ca957cf2` em menthoros-brain/10-Product/Engineering Workflow/R11-Spec Harness/teste-fora-da-amostra/ (`DoR-spec-reviewer-…-ca957cf2.md`, `DoR-codex-…-ca957cf2.md`)
+**Evidências:** HND-erro-edicao-atleta-20261218 (menthoros-brain/10-Product/Engineering Handoffs/sem-iniciativa/HND-erro-edicao-atleta-20261218.md); pareceres de DoR da spec `3a1db310` (arquivos gravados com o SHA anterior ao rebase, `ca957cf2`) em menthoros-brain/10-Product/Engineering Workflow/R11-Spec Harness/teste-fora-da-amostra/ (`DoR-spec-reviewer-…-ca957cf2.md`, `DoR-codex-…-ca957cf2.md`)
 **Interação:** a task 4.3 de `add-injury-clearance-flow` (409 `LESAO_REPORTADA_NAO_VISTA` no `AtletaDialog`) depende desta change e não deve reimplementar o tratamento do erro de salvamento. O caminho dela é `/coach/athletes` (`CoachAthletesPage.salvarAtleta` + `AtletaDialog`). Esta change deixa pronto o ponto onde ela se encaixa: a função `descreverErroSalvarAtleta` (task 1.1) devolve `{ message, code }`, e o diálogo recebe o `ApiError` original. A 4.3 só acrescenta o texto por `code` ali.
-**Status:** proposta (v3: v2 reescrita após DoR NOT READY de `ca957cf2`; v3 incorpora a regra do 5xx e os Minor do READY de `e1bb84ca`)
+**Status:** proposta (v3: v2 `0650cef5` reescrita após DoR NOT READY de v1 `3a1db310`; v3 `ddaa929f` incorpora a regra do 5xx e os Minor do READY de v2)
 **Criado:** 2026-12-18
 **IMPLEMENTATION_AUTHORIZATION:** NOT_GRANTED
 
@@ -17,7 +17,7 @@ Por que S/Fast: só `apps/menthoros-front`, nenhum contrato de API ou schema mud
 O handoff descreve o problema "na tela /atletas" e a v1 desta spec o atribuiu ao treinador. **Era falso para o treinador.**
 `/atletas` (`AtletasList`) só é acessível ao `ADMIN` (`src/App.tsx:102-110`, `RoleRoute allow={['ADMIN']}`, demais papéis
 redirecionam para o inbox). O treinador edita em `/coach/athletes`, por `CoachAthletesPage` (`App.tsx:123-128`), que reusa o
-mesmo `AtletaDialog` (`CoachAthletesPage.tsx:846-851`). Apontado pelos dois pareceres de DoR de `ca957cf2` (spec-reviewer M1;
+mesmo `AtletaDialog` (`CoachAthletesPage.tsx:846-851`). Apontado pelos dois pareceres de DoR de `3a1db310` (spec-reviewer M1;
 Codex, achado 1) e conferido no código. O defeito do handoff (diálogo some com o erro) existe **só** na tela do ADMIN; o do
 treinador é outro (abaixo). Esta change cobre as duas telas.
 
@@ -130,9 +130,9 @@ Não são critérios de aceite.
 - Mudar `error.message` por `descreverErroSalvarAtleta` troca o texto de erros não-`ApiError` (ex.: falha de rede) pelo texto padrão; aceito, é mais legível que o texto cru.
 - E2E: criar/editar atleta alimenta o motor (fluxo crítico no CLAUDE do front). Os specs existentes de `tests/e2e/atletas/` rodam em `/coach/athletes` (TECNICO); a task 4 cobre o treinador (4.1) e o ADMIN (4.2), os dois obrigatórios: o helper `tests/fixtures/pkceAuth.ts:62` aceita qualquer papel e usa `ADMIN` por padrão.
 
-## Destino dos Minor dos pareceres de `e1bb84ca`
+## Destino dos Minor dos pareceres de `0650cef5`
 
-Pareceres: `DoR-spec-reviewer-…-e1bb84ca.md` (M1–M6) e `DoR-codex-…-e1bb84ca.md` (C1–C4). Nenhum foi descartado em silêncio.
+Pareceres: `DoR-spec-reviewer-…-e1bb84ca.md` (M1–M6) e `DoR-codex-…-e1bb84ca.md` (C1–C4); nomes de arquivo com o SHA anterior ao rebase (`e1bb84ca` = `0650cef5`). Nenhum foi descartado em silêncio.
 
 | Minor | Destino |
 |---|---|
