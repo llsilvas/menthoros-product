@@ -1,4 +1,7 @@
 **Tamanho:** M · **Trilha:** Full
+**Decisões:** 2026-12-18 — passe cross-model (Codex) do DoR dispensado pelo founder: a conta bateu o limite de
+uso (volta às 16:54) e ele escolheu não esperar. O gate do `spec-reviewer` vale e deu READY na rodada 3
+(spec `49edcd10`). A dispensa vale só para esta change e para esta rodada.
 
 > Foi a M na revisão ponytail de 03/12, voltou a L em 15/12 e desceu a M de novo em 16/12, quando a
 > parte de tela e leitura do atleta virou a fatia B, `refine-injury-clearance-ux` (ver "Revisão de

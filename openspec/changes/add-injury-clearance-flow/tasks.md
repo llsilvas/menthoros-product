@@ -195,7 +195,8 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
 - [ ] 3b.2 CA38: `CoachAttentionQueueServiceImpl` deixa os itens com `LESAO_REPORTADA` ou
       `LIBERACAO_SOLICITADA` em `motivos` fora do `MAX_ITENS` (hoje `:68`/`.limit` `:129`); o teto conta
       só os demais, ordem por severidade e peso. verify: `CoachAttentionQueueServiceImplTest` com 25
-      itens `INATIVIDADE` e um pedido; outro com reporte.
+      itens `INATIVIDADE` e um pedido; outro com reporte; e um teste de que o caminho do perfil
+      (`getSinaisParaAtleta`, `.limit(limite)` em `:154`) segue com o limite próprio e não passa pelo teto.
 - [ ] 3b.3 CA43: `evaluateReportedInjury` recebe a `descricaoLesao` e mostra o `text` do último
       `REPORTED`; sem texto, "Descrição anterior" com a `descricaoLesao`; sem nenhuma, só a data.
       verify: `CoachAttentionSignalEvaluatorTest` (texto novo, sem texto, sem nada) + teste da fila.
@@ -264,7 +265,8 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
       próprio). Segurança não depende dela: o backend já barra a liberação com `409` (CA15). Se a
       `fix-atleta-edit-save-error` não estiver mergeada quando as demais tasks fecharem, a 4.3c fica
       adiada nesta lista com esse motivo e a change segue para o merge (a lacuna é só de mensagem).
-      Dono: sessão de engenharia da change; prazo: reavaliar na 5.4 (revisão semanal do piloto) e, se
+      Dono: sessão de engenharia da change, com a autorização da `fix-atleta-edit-save-error` decidida
+      pelo fundador; prazo: reavaliar na 5.4 (revisão semanal do piloto) e, se
       a `fix-atleta-edit-save-error` seguir sem autorização, abrir a 4.3c como follow-up próprio antes
       do arquivamento (a regra de arquivamento não aceita task de código pendente sem registro).
       verify: `AtletaDialog.test.tsx` com `409`/`code = LESAO_REPORTADA_NAO_VISTA` (mostra o texto, não
