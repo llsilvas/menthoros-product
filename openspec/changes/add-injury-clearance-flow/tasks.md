@@ -217,9 +217,9 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
 
 ## 4. Frontend
 
-- [ ] 4.1 `src/api` (à mão) + tipos: endpoints novos, motivos novos em `types/Coach.ts`, e `motivos`
+- [x] 4.1 `src/api` (à mão) + tipos: endpoints novos, motivos novos em `types/Coach.ts`, e `motivos`
       no tipo do item da fila (`CoachAttentionItem`). verify: `npm run build`.
-- [ ] 4.2 Atleta, check-in (design "Atleta · check-in com sinal", "Atleta · lesão nova"): bloco de
+- [x] 4.2 Atleta, check-in (design "Atleta · check-in com sinal", "Atleta · lesão nova"): bloco de
       lesão com descrição, aviso de que o plano não muda até o treinador decidir (o ajuste de carga
       é dele), os dois sinais e o botão vermelho "Senti dor ou lesão nova"; sem lesão, só o botão
       e o controle 0–10 de hoje. O bloco lê `temLesao`/`descricaoLesao` do payload da Home (D11);
@@ -238,7 +238,7 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
       salvar com `DOR`, e não aparece antes); CA41 (ponte antes dos 600 ms envia o check-in antes de
       navegar; com o envio falhando navega mesmo assim; com o check-in incompleto navega direto, sem
       envio); bloco de lesão no check-in lendo `temLesao`/`descricaoLesao` do payload (D11).
-- [ ] 4.2c Check-in inline da Home não apaga dor (item 11, CA23): campo que o atleta não editou vai
+- [x] 4.2c Check-in inline da Home não apaga dor (item 11, CA23): campo que o atleta não editou vai
       com o valor já salvo em `checkinHoje`, não remapeado para 3 níveis
       (`useInlineCheckin.ts`, `inlineCheckinMapping.ts`). Mecanismo: o hook guarda o valor bruto de cada
       campo vindo de `checkinHoje`, e `selecaoParaInput` recebe o conjunto dos campos que o atleta tocou
@@ -249,14 +249,14 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
       não há mudança de contrato nem de backend (18/12).
       verify: teste Vitest (editar o sono com
       `doresMusculares = 5` salvo mantém 5; editar a própria dor envia o nível escolhido; editar o sono mantém o `observacoes` salvo) + gate do front.
-- [ ] 4.3 Coach, Inbox: `REASON_LABEL`/`MOTIVO_TEXTO`, "Ciente" quando `motivos` contém
+- [x] 4.3 Coach, Inbox: `REASON_LABEL`/`MOTIVO_TEXTO`, "Ciente" quando `motivos` contém
       `LESAO_REPORTADA` (design "Coach · dor reportada com Ciente"), decisão ("Manter restrição" /
       "Liberar" com observação opcional) quando `motivos` contém `LIBERACAO_SOLICITADA`, em
       qualquer posição do `primaryReason` (CA32, CA44; teste com `INATIVIDADE` principal) e a ajuda no
       `AtletaDialog`. Sem dependência de outra change. verify: testes do Inbox para "Ciente",
       "Manter restrição" (com e sem observação) e "Liberar", com `INATIVIDADE` principal + gate do
       front.
-- [ ] 4.3c Coach, texto do `409 LESAO_REPORTADA_NAO_VISTA` no `AtletaDialog` (CA45). **Pré-condição:**
+- [ ] 4.3c **ADIADA (2026-12-18): `fix-atleta-edit-save-error` ainda sem autorização/merge.** Coach, texto do `409 LESAO_REPORTADA_NAO_VISTA` no `AtletaDialog` (CA45). **Pré-condição:**
       merge de `fix-atleta-edit-save-error`, que entrega `describeAthleteSaveError`
       (`{ message, code }`) e o `ApiError` intacto até o `catch` do diálogo; esta task não reimplementa
       o tratamento do erro, só mapeia o `code` para o texto. O caminho é o do treinador:
@@ -272,7 +272,7 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
       verify: `AtletaDialog.test.tsx` com `409`/`code = LESAO_REPORTADA_NAO_VISTA` (mostra o texto, não
       fecha, mantém os valores) + teste da `CoachAthletesPage` com o mesmo `409` (não dá o
       salvamento como feito) + gate do front.
-- [ ] 4.4 E2E: atleta pede liberação → item `LIBERACAO_SOLICITADA` na fila → coach decide no card
+- [x] 4.4 E2E: atleta pede liberação → item `LIBERACAO_SOLICITADA` na fila → coach decide no card
       → lesão liberada e o item sai da fila. Mecanismo: spec novo em `tests/e2e/coach/`, no padrão dos
       vizinhos (`autenticarComPkce`, `page.route` sobre `/api/v1/...`, roteamento real por hash). Duas
       sessões = dois `browserContext` no mesmo teste (atleta e coach), cada um autenticado pelo
