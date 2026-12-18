@@ -188,26 +188,26 @@ pendente); `CoachAttentionItemOutputDto` manteve o construtor de 9 argumentos (`
 Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o código; `verify` é
 `./mvnw clean verify` ao fim de cada uma.
 
-- [ ] 3b.1 CA37: `report` e `requestClearance` respondem `404` para atleta `INATIVO`, checando o
+- [x] 3b.1 CA37: `report` e `requestClearance` respondem `404` para atleta `INATIVO`, checando o
       `Atleta` lido com a trava (depois do `lockRow` e do `refresh`), sem evento e sem mexer em
       `temLesao`/`descricaoLesao`. O resolver não muda. verify: teste unitário em
       `InjuryClearanceServiceImplTest` + `@WebMvcTest`/`*IT` dos dois endpoints com atleta `INATIVO`.
-- [ ] 3b.2 CA38: `CoachAttentionQueueServiceImpl` deixa os itens com `LESAO_REPORTADA` ou
+- [x] 3b.2 CA38: `CoachAttentionQueueServiceImpl` deixa os itens com `LESAO_REPORTADA` ou
       `LIBERACAO_SOLICITADA` em `motivos` fora do `MAX_ITENS` (hoje `:68`/`.limit` `:129`); o teto conta
       só os demais, ordem por severidade e peso. verify: `CoachAttentionQueueServiceImplTest` com 25
       itens `INATIVIDADE` e um pedido; outro com reporte; e um teste de que o caminho do perfil
       (`getSinaisParaAtleta`, `.limit(limite)` em `:154`) segue com o limite próprio e não passa pelo teto.
-- [ ] 3b.3 CA43: `evaluateReportedInjury` recebe a `descricaoLesao` e mostra o `text` do último
+- [x] 3b.3 CA43: `evaluateReportedInjury` recebe a `descricaoLesao` e mostra o `text` do último
       `REPORTED`; sem texto, "Descrição anterior" com a `descricaoLesao`; sem nenhuma, só a data.
       verify: `CoachAttentionSignalEvaluatorTest` (texto novo, sem texto, sem nada) + teste da fila.
-- [ ] 3b.4 CA40: tipo de lesão reconhecido numa fonte única (por exemplo um enum com as palavras que
+- [x] 3b.4 CA40: tipo de lesão reconhecido numa fonte única (por exemplo um enum com as palavras que
       casam), consumida por `InjuryClearanceRule.apply` e pelo `AlertasPromptFormatter`;
       `<data> — liberada (<tipo>)` quando casa, `<data> — liberada` quando não; descrição que casa mais de um tipo grava todos,
       na ordem canônica, separados por vírgula (`liberada (canelite, fascite)`). Os testes de
       `AtletaServiceImplTest` e da regra que afirmam a linha são atualizados, sem afrouxar. verify:
       teste da regra (fascite, canelite por "shin splint", tendinite, dois tipos na mesma descrição, sem casamento, sem texto livre
       na linha) + teste do prompt: depois da liberação a precaução continua.
-- [ ] 3b.5 CA39: `AlertasPromptFormatter` (alerta de lesão ativa e bloco de restrições, `:154` e
+- [x] 3b.5 CA39: `AlertasPromptFormatter` (alerta de lesão ativa e bloco de restrições, `:154` e
       `:295`) usa `PosProvaSemanaAnterior.literalDePrompt` com limite parametrizado (500) e o rótulo de
       dado do atleta. `literalDePrompt` ganha uma sobrecarga `(String, int max)`; a de 1 argumento
       continua e delega com `NOME_MAX = 80` (o record `PosProvaSemanaAnterior` usa a de 1 argumento
