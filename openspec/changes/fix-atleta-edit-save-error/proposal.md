@@ -5,7 +5,7 @@
 **Gaps:** nenhum
 **Evidências:** HND-erro-edicao-atleta-20261218 (menthoros-brain/10-Product/Engineering Handoffs/sem-iniciativa/HND-erro-edicao-atleta-20261218.md); pareceres de DoR da spec `ca957cf2` em menthoros-brain/10-Product/Engineering Workflow/R11-Spec Harness/teste-fora-da-amostra/ (`DoR-spec-reviewer-…-ca957cf2.md`, `DoR-codex-…-ca957cf2.md`)
 **Interação:** a task 4.3 de `add-injury-clearance-flow` (409 `LESAO_REPORTADA_NAO_VISTA` no `AtletaDialog`) depende desta change e não deve reimplementar o tratamento do erro de salvamento. O caminho dela é `/coach/athletes` (`CoachAthletesPage.salvarAtleta` + `AtletaDialog`). Esta change deixa pronto o ponto onde ela se encaixa: a função `descreverErroSalvarAtleta` (task 1.1) devolve `{ message, code }`, e o diálogo recebe o `ApiError` original. A 4.3 só acrescenta o texto por `code` ali.
-**Status:** proposta (v2, reescrita após DoR NOT READY de `ca957cf2`)
+**Status:** proposta (v3: v2 reescrita após DoR NOT READY de `ca957cf2`; v3 incorpora a regra do 5xx e os Minor do READY de `e1bb84ca`)
 **Criado:** 2026-12-18
 **IMPLEMENTATION_AUTHORIZATION:** NOT_GRANTED
 
@@ -32,7 +32,7 @@ ficam preservados. O defeito é **o que ele lê** e **o que se perde**:
 - Criação, 409: exibe "Atleta já existe" (`AtletasService.ts:116`) seja qual for a mensagem ou o `code` do servidor.
 - O `code` não chega ao diálogo: `ApiError` guarda `body` (`ApiError.ts:12`), mas o diálogo só lê `error.message` (`:154`).
 
-**Admin, `/atletas`** — o diálogo **fecha sem mensagem**: `useCrud.updateAtleta` captura e não relança (`useCrud.ts:85-91`;
+**Admin, `/atletas`** — o diálogo **fecha sem mensagem**: `useCrud.updateAtleta` captura e não relança (`src/hooks/features/useCrud.ts:85-91`;
 idem `createAtleta` `:61-67`) e `AtletasList.handleSave` chama `handleCloseDialog()` sem condicionar (`:146-153`). A área de
 erro do diálogo nunca recebe nada.
 
@@ -42,7 +42,7 @@ erro do diálogo nunca recebe nada.
    "Generic Error: status: 409; status text: …; body: {…}" (cadeia: `CoachAthletesPage.tsx:268-276` → `AtletasService.ts:48-51`
    sem 409 → `request.ts:264-281` → `AtletaDialog.tsx:153-154,198`). `LESAO_REPORTADA_NAO_VISTA` ainda não existe em nenhum dos
    dois repos (grep); é código futuro da `add-injury-clearance-flow`.
-2. **O `GET` que antecede o `PUT` em `updateAtleta` não grava no estado nem reinicia o formulário.** `useCrud.ts:73` guarda o
+2. **O `GET` que antecede o `PUT` em `updateAtleta` não grava no estado nem reinicia o formulário.** `src/hooks/features/useCrud.ts:73` guarda o
    resultado numa `const` local; o `setState` de `:71` só altera `loading` e `error`; `selectedAtleta` não é tocado. O diálogo
    recebe `atleta={selectedAtleta || undefined}` (`AtletasList.tsx:524`) e só reinicia o formulário quando `atleta` ou `open`
    mudam (`AtletaDialog.tsx:97-101`). Na falha nada disso muda, portanto os valores digitados ficam. No treinador,
@@ -58,9 +58,10 @@ erro do diálogo nunca recebe nada.
 ## Abordagem (mínima)
 
 1. **Função pura `descreverErroSalvarAtleta(error)`** (junto do `AtletaDialog`, task 1.1) devolve `{ message: string; code?: string }`:
-   - `ApiError` com `body.message` string → `message` = essa string;
-   - senão `ApiError` com `body.fields` (objeto) → `Revise os dados informados: <mensagens de fields, sem repetição, separadas por "; ">`;
-   - senão (inclui `ApiError` sem corpo útil, 5xx, rede) → `Não foi possível salvar o atleta. Tente novamente.`;
+   - **regra do 5xx (decisão do fundador):** `ApiError` com `status >= 500` → sempre o texto padrão, **mesmo que o corpo traga `message`**; o handler genérico do backend devolve `message` em 5xx e ela não é texto para o treinador. É a primeira regra e vale antes das demais;
+   - senão `ApiError` com `body.message` string → `message` = essa string;
+   - senão `ApiError` com `body.fields` (objeto com ao menos uma mensagem) → `Revise os dados informados: <mensagens de fields, sem repetição, separadas por "; ">`, **na ordem em que vierem no corpo, sem garantia de ordem em produção** (o backend monta `fields` com `HashMap`, `GlobalExceptionHandler.java:58-61`);
+   - senão (`ApiError` sem corpo útil, erro de rede, erro que não é `ApiError`) → texto padrão `Não foi possível salvar o atleta. Tente novamente.`;
    - `code` = `body.code` quando for string, em qualquer dos casos acima.
    - Nunca devolve texto contendo `Generic Error`.
 2. **`AtletaDialog`** passa o erro capturado por essa função (em vez de `error.message`) e mostra `message`. Isso corrige as duas telas
@@ -72,12 +73,12 @@ erro do diálogo nunca recebe nada.
 
 ## Critérios de aceite
 
-Os de origem do handoff (A1–A5) estão mapeados na tabela; CA7 cobre a criação decidida pelo fundador. Cenários com resposta HTTP
+Os de origem do handoff (A1–A5) estão mapeados na tabela. CA3, CA6, CA9 e CA10 são extras, de outra origem (o `code` da interação com a 4.3, a criação decidida pelo fundador, a não regressão e a regra do 5xx); por isso ficam fora da tabela. A criação é coberta por CA6 (treinador) e CA7 (admin). Cenários com resposta HTTP
 simulada na camada do serviço (`AtletasService`) mais o `ApiError` com `body` no formato real (409 com `message`; 400 com `fields`).
 
 **Treinador (`/coach/athletes`, `CoachAthletesPage` + `AtletaDialog`)**
-- **CA1 (A1, A2)** — Given edição de atleta, When o servidor responde 409 com `message: "Conflito de edição concorrente. Recarregue e tente novamente."`, Then o diálogo permanece aberto com os valores digitados e exibe essa mensagem, sem nenhum texto "Generic Error".
-- **CA2 (A5)** — Given edição, When o servidor responde 400 com `fields: {pesoKg: "Peso máximo é 300kg", nome: "Nome é obrigatório"}` (sem `message`), Then o diálogo permanece aberto e exibe "Revise os dados informados: Peso máximo é 300kg; Nome é obrigatório" (ordem das chaves do corpo), e não "Dados inválidos". Com 400 que traga `message`, exibe a `message`.
+- **CA1 (A1, A2)** — Given edição de atleta, When o servidor responde 409 com `message: "Operação não permitida: conflito de dados. Verifique os dados enviados e tente novamente."` (a mensagem real do handler de `DataIntegrityViolationException`, `GlobalExceptionHandler.java:219`), Then o diálogo permanece aberto com os valores digitados e exibe essa mensagem, sem nenhum texto "Generic Error".
+- **CA2 (A5)** — Given edição, When o servidor responde 400 com `fields: {pesoKg: "Peso máximo é 300kg", alturaCm: "Altura mínima é 100cm"}` (sem `message`; alcançável com peso 301 e altura 99, valores que o formulário aceita), Then o diálogo permanece aberto e exibe "Revise os dados informados: Peso máximo é 300kg; Altura mínima é 100cm" (mensagens na ordem em que vierem no corpo, sem garantia de ordem em produção), e não "Dados inválidos". Com 400 que traga `message`, exibe a `message`.
 - **CA3 (code)** — Given a recusa com `body.code` (ex.: `code: "LESAO_REPORTADA_NAO_VISTA"`, 409), Then o erro que chega ao `catch` do diálogo é o `ApiError` original (`status` e `body.code` intactos) e `descreverErroSalvarAtleta` devolve esse `code`; a `message` exibida continua sendo a do servidor.
 - **CA4 (A3)** — Given uma recusa exibida, When o treinador corrige e salva com sucesso, Then o diálogo fecha; When cancela, Then fecha sem nova chamada de gravação; ao digitar, a mensagem some (`limparErro`, comportamento atual, preservado).
 - **CA5 (A4)** — Given salvamento bem-sucedido, Then o diálogo fecha e o roster é recarregado.
@@ -86,6 +87,7 @@ simulada na camada do serviço (`AtletasService`) mais o `ApiError` com `body` n
 **Admin (`/atletas`, `AtletasList` + `useCrud`)**
 - **CA7 (A1, A2, A5)** — Given edição ou criação, When o servidor recusa (409 com `message`; 400 com `fields` ou `message`), Then o diálogo **permanece aberto** com os valores digitados e exibe a mensagem pelas regras de CA1/CA2, e o banner da listagem **não** mostra esse erro.
 - **CA8 (A3, A4)** — Given recusa exibida, When corrige e salva, Then fecha e a lista (sem busca ativa) mostra a alteração; When cancela, Then fecha sem gravar. Salvamento bem-sucedido fecha o diálogo e a lista mostra o atleta criado/alterado (sem busca ativa: com busca, o atleta pode sair da lista legitimamente).
+- **CA10 (5xx, as duas telas)** — Given edição ou criação, When o servidor responde 5xx (ex.: 500) **com** `message` no corpo, Then o diálogo permanece aberto com os valores e exibe `Não foi possível salvar o atleta. Tente novamente.`, não a `message` do servidor; o `code`, se vier, continua acessível.
 - **CA9 (não regride)** — Given o PUT/POST com sucesso e falha só no `loadAtletas()` seguinte, Then o comportamento atual se mantém: o diálogo fecha e o banner da listagem mostra o erro de carregamento (o dado foi gravado). `loading` volta a `false` em qualquer falha (a lista não fica em spinner).
 
 | Handoff | Critério |
@@ -99,7 +101,7 @@ simulada na camada do serviço (`AtletasService`) mais o `ApiError` com `body` n
 ## Métrica de sucesso
 
 Nenhuma recusa de salvamento de atleta, em nenhuma das duas telas, termina com diálogo fechado sem mensagem nem com texto técnico
-("Generic Error"). Verificação: testes de CA1–CA9 e conferência manual com 409 e 400 provocados em `/coach/athletes` e `/atletas`.
+("Generic Error"). Verificação: testes de CA1–CA10 e conferência manual com 409 e 400 provocados (400: peso 301 e altura 99) em `/coach/athletes` e `/atletas`.
 Ligação com a rotina do treinador: exception-first coaching — a recusa aparece onde ele age, sem redigitar o cadastro.
 Frequência de recusas em produção **não é mensurável hoje** (sem telemetria de erro de formulário) e fica fora da métrica.
 
@@ -115,9 +117,10 @@ Não são critérios de aceite.
 1. **Criação — decidido (fundador, 2026-12-18): incluir** (CA6, CA7).
 2. **Texto próprio por motivo de recusa — decidido (fundador, 2026-12-18): nenhum.** Vale a `message` do servidor. A 4.3 de `add-injury-clearance-flow` escolhe texto por `code` só para o 409 `LESAO_REPORTADA_NAO_VISTA`; é daquela change.
 3. **Alvo — decidido (fundador, 2026-12-18): as duas telas.**
-4. **400 de validação — decidido (fundador, 2026-12-18): texto padrão + mensagens de `fields`.** Formato conferido (item 3 das conferências); permite isso sem inventar texto.
+   **5xx — decidido (fundador, 2026-12-18): sempre o texto padrão**, mesmo com `message` no corpo (CA10).
+4. **400 de validação — decidido (fundador, 2026-12-18): texto aprovado `Revise os dados informados: <mensagens>`, com texto padrão `Não foi possível salvar o atleta. Tente novamente.`.** Formato conferido (item 3 das conferências); permite isso sem inventar texto.
 5. **Telemetria/registro de recusas** (engenharia): não existe; aberta, sem tarefa nesta change.
-6. **Hipótese não medida:** frequência de 409 na edição. O `GET` antes do `PUT` em `updateAtleta` sugere que o conflito de versão é raro; o 409 de `DuplicateResource`/`DataIntegrity` é o mais provável. Não altera o escopo.
+6. **Hipótese não medida:** frequência de 409 na edição. O 409 mais provável é `DuplicateResource` ou `DataIntegrity`; se há conflito de versão real na edição não foi investigado nesta spec. Não altera o escopo.
 7. **Premissa sobre mensagens do servidor:** `DuplicateResourceException` e `IllegalArgumentException` ecoam `ex.getMessage()` (`GlobalExceptionHandler.java:128,338`); o conteúdo dessas mensagens não foi inventariado. Aceito: o handoff e o fundador definem que vale a `message` do servidor.
 
 ## Riscos
@@ -125,4 +128,21 @@ Não são critérios de aceite.
 - `useCrud` só é consumido por `AtletasList.tsx` (grep em `src`), então relançar em `updateAtleta`/`createAtleta` não afeta outras telas.
 - `AtletaDialog` é compartilhado pelas duas telas; a mudança nele vale para ambas e é coberta por testes de componente.
 - Mudar `error.message` por `descreverErroSalvarAtleta` troca o texto de erros não-`ApiError` (ex.: falha de rede) pelo texto padrão; aceito, é mais legível que o texto cru.
-- E2E: criar/editar atleta alimenta o motor (fluxo crítico no CLAUDE do front). Os specs existentes de `tests/e2e/atletas/` rodam em `/coach/athletes` (TECNICO); a task 4 cobre o treinador e decide, com motivo registrado, o E2E do ADMIN.
+- E2E: criar/editar atleta alimenta o motor (fluxo crítico no CLAUDE do front). Os specs existentes de `tests/e2e/atletas/` rodam em `/coach/athletes` (TECNICO); a task 4 cobre o treinador (4.1) e o ADMIN (4.2), os dois obrigatórios: o helper `tests/fixtures/pkceAuth.ts:62` aceita qualquer papel e usa `ADMIN` por padrão.
+
+## Destino dos Minor dos pareceres de `e1bb84ca`
+
+Pareceres: `DoR-spec-reviewer-…-e1bb84ca.md` (M1–M6) e `DoR-codex-…-e1bb84ca.md` (C1–C4). Nenhum foi descartado em silêncio.
+
+| Minor | Destino |
+|---|---|
+| Codex C4 / spec-reviewer (E2E ADMIN viável) | task 4.2 passa a obrigatória, sem cláusula de adiamento |
+| spec-reviewer M2 (3.1 e o diálogo mockado em `CoachAthletesPage.test.tsx:60`) | task 3.1: arquivo de teste novo com o `AtletaDialog` real; CA2, CA3 e CA6 provados por `/coach/athletes` |
+| Codex C3 (500 com `message`) | regra do 5xx explícita (Abordagem 1), CA10 e casos na task 1.1 |
+| spec-reviewer M6 (teste deve falhar na base) | linha `falha na base:` em cada task de teste (1.1, 1.2, 2.1, 2.2, 3.1) |
+| Codex C2 (exemplo de CA2 inalcançável) | CA2 com peso 301 e altura 99; conferência manual da task 5.1 idem |
+| spec-reviewer M3 (ordem das mensagens) | Abordagem 1 e CA2: "na ordem em que vierem no corpo, sem garantia de ordem em produção" |
+| spec-reviewer M4 (mensagem do 409 em CA1) | CA1 usa a mensagem real de `GlobalExceptionHandler.java:219` |
+| Codex C1 (premissa de concorrência em OQ6) | OQ6 reescrita sem a inferência |
+| spec-reviewer M5 (redação) | corrigida: criação coberta por CA6 e CA7; extras fora da tabela explicados; `useCrud.ts` com caminho completo |
+| spec-reviewer M1 (texto da 4.3 de `add-injury-clearance-flow:243-246` aponta para `useCrud` + `AtletasList`) | **Dispensado nesta change, aguardando aprovação do fundador:** a edição é no `tasks.md` de outra change, que esta spec não altera sem pedido. Recomendação: corrigir a 4.3 para `CoachAthletesPage` + `AtletaDialog` antes de ela começar. |
