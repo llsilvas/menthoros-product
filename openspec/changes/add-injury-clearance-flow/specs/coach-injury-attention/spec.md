@@ -222,6 +222,14 @@ SHALL mostrar o texto de ajuda "Desmarcar libera o retorno: 30 dias em volta aos
 - **WHEN** o atleta tem pedido `PENDING` e também está 20 dias sem atividade (`INATIVIDADE` em `ALTA`, peso 20), e a fila roda
 - **THEN** o item tem `primaryReason = INATIVIDADE` (peso 20 maior que 15) e `motivos` com `LIBERACAO_SOLICITADA`, e o card oferece "Manter restrição" e "Liberar" mesmo com o outro motivo principal
 
+#### Scenario: Ciente no card da dor reportada
+- **WHEN** o treinador toca "Ciente" no card cujo `motivos` contém `LESAO_REPORTADA`, qualquer que seja o `primaryReason`
+- **THEN** o front chama `POST /{id}/lesao/ciencia` sem corpo e o motivo sai do item depois da confirmação
+
+#### Scenario: Manter restrição com observação
+- **WHEN** o treinador toca "Manter restrição" no card do pedido, com a observação "mais uma semana"
+- **THEN** o front chama `POST /{id}/lesao/sinal-liberacao/recusa` com `observacao = "mais uma semana"`; sem texto, a chamada não leva observação
+
 ## Notas de elaboração
 
 Decisões de 16/12 que fecharam as questões abertas do delta de staging:
@@ -283,3 +291,6 @@ Decisões de 18/12 (revisão externa, achados 3 e 7):
 | CA40 | Coberto em `athlete-injury-clearance`: Liberação de tipo reconhecido |
 | CA41, CA42 | Cobertos em `athlete-injury-clearance`: pontes de dor |
 | CA43 | Reporte sem texto cai na descrição anterior |
+| CA44 | Ciente no card da dor reportada (e: Manter restrição com observação) |
+| CA45 | Coberto em `athlete-injury-clearance`: 409 de lesão reportada pelo caminho do treinador |
+| CA46, CA47 | Cobertos em `athlete-injury-clearance`: vínculo de usuário e sync sem lock |

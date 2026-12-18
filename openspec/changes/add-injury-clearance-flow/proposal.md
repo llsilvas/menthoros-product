@@ -247,15 +247,19 @@ front quebra o build se faltar rótulo — é o aviso desejado.
   mesmos pontos de rebase.
 - `rag-injury-aware-prescription` lê `descricaoLesao`; a descrição escrita pelo atleta passa a ser uma
   das fontes.
-- **`fix-atleta-edit-save-error`** (change própria, em `changes/`): a task 4.3 depende dela. Hoje
-  `useCrud.updateAtleta` engole o erro e o `AtletasList` fecha o diálogo, então o `409
-  LESAO_REPORTADA_NAO_VISTA` não chega ao `AtletaDialog`. Esta change só cobre o `code` pelo caminho
-  `useCrud` + `AtletasList` e não reimplementa o tratamento do erro (18/12).
-- **Correção à parte do `observacoes` do check-in inline** (sem change aberta ainda; o id sai quando
-  for criada): o inline manda só cinco campos e o backend grava `observacoes = null`. O CA23 e a task
-  4.2c dependem dela (18/12).
+- **`fix-atleta-edit-save-error`** (change própria, em `changes/`, spec v6, implementação ainda não
+  autorizada): só a task 4.3c (texto do `409`) depende dela e começa depois do merge; o resto do
+  bloco 4 segue sem ela. Ela entrega
+  `describeAthleteSaveError` (devolve `{ message, code }`) e faz o `AtletaDialog` mostrar a mensagem do
+  servidor com o `ApiError` intacto. O caminho do treinador é `/coach/athletes`
+  (`CoachAthletesPage.salvarAtleta` + `AtletaDialog`), não `useCrud` + `AtletasList`, que é o
+  caminho do `ADMIN` em `/atletas`. Esta change cobre só o texto próprio do
+  `code = LESAO_REPORTADA_NAO_VISTA` no `AtletaDialog` (CA45) e não reimplementa o tratamento do erro
+  (18/12).
 
 ## Critérios de aceite
+
+CA24 a CA26 não existem: são números sem critério, não reutilizados.
 
 - **CA1** — **Dado** atleta sem lesão, **quando** ele chama `POST /me/lesao` com "dor no joelho",
   **então** `temLesao = true`, `descricaoLesao = "dor no joelho"`, existe evento `REPORTED` de autor
@@ -304,7 +308,8 @@ front quebra o build se faltar rótulo — é o aviso desejado.
   `LIBERACAO_SOLICITADA` aparece.
 - **CA23** — **Dado** check-in de hoje com `doresMusculares = 5`, **quando** o atleta edita o sono no
   check-in inline da Home sem tocar em Dores, **então** o check-in é salvo com o sono novo e
-  `doresMusculares = 5` (o valor já salvo, não o remapeado de 3 níveis).
+  `doresMusculares = 5` e o `observacoes` salvo (o valor bruto já salvo, não o remapeado de 3 níveis; a
+  observação não é apagada); se ele edita a própria dor, o check-in vai com o valor do nível escolhido e o sono, o que já estava salvo.
 - **CA27** — **Dado** o atleta com `temLesao = true` e `descricaoLesao = "fascite plantar no pé
   direito"`, **quando** chama `GET /api/v1/atletas/me/home`, **então** a resposta traz `temLesao =
   true` e `descricaoLesao`; sem lesão ativa, `temLesao = false` e `descricaoLesao` omitida.
@@ -333,11 +338,10 @@ front quebra o build se faltar rótulo — é o aviso desejado.
 - **CA35** — **Dado** uma recusa e uma liberação do mesmo pedido disparadas no mesmo instante,
   **quando** as duas transações rodam, **então** as duas serializam pela trava da linha, a que commita
   primeiro decide e a segunda responde `409 SEM_PEDIDO_PENDENTE` sem sobrescrever a decisão.
-- **CA36** — **Dado** o atleta que aceita convite (ou faz o primeiro acesso, `syncUsuarioFromJwt`),
-  **quando** o aceite (ou o vínculo de usuário no primeiro acesso) roda no mesmo instante de um
+- **CA36** — **Dado** o atleta que aceita convite, **quando** o aceite roda no mesmo instante de um
   `POST /me/lesao`, **então** em qualquer ordem `temLesao = true` e a `descricaoLesao` do reporte
   permanecem, com o evento `REPORTED` gravado, e o estado relido para gravar vem do banco (não da
-  instância já carregada no contexto); atleta já vinculado não toma lock no `sync`.
+  instância já carregada no contexto).
 - **CA37** — **Dado** o atleta `INATIVO` (excluído por `deleteAtleta`) com token ainda válido,
   **quando** chama `POST /me/lesao` ou `POST /me/lesao/sinal-liberacao`, **então** a resposta é `404`,
   `temLesao` e `descricaoLesao` não mudam e nenhum evento é gravado.
@@ -350,15 +354,31 @@ front quebra o build se faltar rótulo — é o aviso desejado.
 - **CA40** — **Dado** o atleta com `descricaoLesao = "fascite plantar no pé direito"`, **quando** o
   treinador libera, **então** `historicoLesoes` ganha `<data> — liberada (fascite)` sem "pé direito",
   e o prompt seguinte mantém a precaução de fascite. Com "dor no joelho", a linha é `<data> — liberada`.
+  Com "canelite e fascite", a linha é `<data> — liberada (canelite, fascite)`: todos os tipos que casam,
+  na ordem canônica.
 - **CA41** — **Dado** Dores em "fortes" no check-in inline, **quando** o atleta toca a ponte antes dos
   600 ms do debounce, **então** o check-in é enviado antes da navegação e `/athlete/lesao/nova` abre
-  depois; com o envio falhando, navega mesmo assim.
+  depois; com o envio falhando, navega mesmo assim; com o check-in inline incompleto (menos de 5 itens,
+  nada a enviar), navega direto.
 - **CA42** — **Dado** o feedback pós-treino, **quando** o atleta marca `DOR` e ainda não salvou,
   **então** a ponte não aparece; **quando** salva com RPE e `DOR`, **então** o feedback é gravado e a
   ponte aparece e leva a `/athlete/lesao/nova`.
 - **CA43** — **Dado** o atleta com lesão ativa "dor no joelho" que reporta de novo sem `descricao`,
   **quando** a fila roda, **então** a evidência traz a data do reporte e "Descrição anterior: dor no
   joelho"; com texto novo, traz o texto do reporte.
+- **CA44** — **Dado** o card do Inbox com `LESAO_REPORTADA` em `motivos` (em qualquer posição de
+  `primaryReason`), **quando** o treinador toca "Ciente", **então** o front chama
+  `POST /{id}/lesao/ciencia` e o motivo sai do item; **dado** o card com `LIBERACAO_SOLICITADA`,
+  **quando** ele toca "Manter restrição" com "mais uma semana", **então** o front chama
+  `POST /{id}/lesao/sinal-liberacao/recusa` com essa observação (sem ela, sem observação no corpo).
+- **CA45** — **Dado** o treinador em `/coach/athletes` salvando o `AtletaDialog` com `temLesao = false`,
+  **quando** o backend responde `409` com `code = LESAO_REPORTADA_NAO_VISTA`, **então** o diálogo mostra
+  o texto próprio desse `code`, continua aberto com os valores digitados e nada é dado como gravado.
+- **CA46** — **Dado** o atleta sem usuário vinculado, **quando** o primeiro acesso
+  (`syncUsuarioFromJwt`) roda no mesmo instante de um `POST /me/lesao`, **então** valem as garantias
+  do CA36 e o vínculo grava só o `usuario`.
+- **CA47** — **Dado** o atleta já vinculado, **quando** o `sync` roda, **então** ele não toma lock nem
+  faz `save` de `tb_atleta`.
 
 **Da fatia B** (`refine-injury-clearance-ux`): CA18 (tabela de 4 semanas), CA19 (escala de 4 níveis),
 CA20 (`GET /me/lesao` e tela de espera), CA21 (`GET /{id}/lesao/liberacao` sem lesão ativa) e CA22
@@ -622,5 +642,5 @@ teste antes, depois de a spec voltar a READY (tasks 3b.1 a 3b.5):
 - **Achado 6 (CA41, CA42):** ponte do card envia o pendente antes de navegar; ponte do feedback só
   aparece depois de salvar.
 - **Achado 7 (CA43):** evidência do reporte com fallback na descrição anterior.
-- **Achado 4:** fora desta change, é `fix-atleta-edit-save-error`; a task 4.3 depende dela.
-- **Achado 5:** fora desta change, correção à parte do `observacoes`; o CA23 depende dela.
+- **Achado 4:** fora desta change, é `fix-atleta-edit-save-error`; só a task 4.3c depende dela.
+- **Achado 5:** o `observacoes` do check-in inline entra no CA23 e na task 4.2c (decidido em 18/12; não é change à parte).

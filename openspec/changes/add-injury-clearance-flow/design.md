@@ -152,7 +152,9 @@ liberação, a regra compara a `descricaoLesao` anterior (sem caixa nem acento) 
 reconhecidos e grava `<data> — liberada (<tipo>)` com o nome canônico do tipo, nunca o texto do
 atleta; sem casamento, `<data> — liberada`. A lista de tipos e de palavras vive num lugar só (por
 exemplo um enum de tipo de lesão), consumido pela `InjuryClearanceRule` e pelo formatter, para as
-duas não divergirem. O caminho "descrição sem lesão ativa" não ganha tipo. Linhas antigas de texto livre
+duas não divergirem. O caminho "descrição sem lesão ativa" não ganha tipo. Descrição que casa mais de um tipo grava todos, na
+ordem canônica da fonte única, separados por vírgula (`liberada (canelite, fascite)`): a linha é a única
+fonte da precaução e gravar só um apagaria a outra. Linhas antigas de texto livre
 seguem sendo lidas pelo formatter como hoje.
 
 **`deleteAtleta` anonimiza o texto clínico de `tb_atleta` (16/12, rodada 2):** além de `tb_injury_event.text
@@ -366,7 +368,9 @@ treinador?"). O desenho está em `design/prompt-checkin-sinal-dor.md`, que subst
 cancela o timer ao desmontar sem descarregar (`useInlineCheckin.ts:45`, `:71`, `:83`); a ponte que só
 navega perdia o que o atleta acabara de marcar. Regra: a ponte do card descarrega o envio pendente
 antes de navegar e navega quando ele termina, com sucesso ou erro (o reporte de dor pesa mais que o
-check-in). No feedback pós-treino o estado (RPE, sensações, comentário) vive só em `useState` e vai no
+check-in). O descarregamento é um `flush()` novo em `useInlineCheckin`, que devolve uma Promise e
+resolve na hora quando não há envio pendente ou o check-in inline está incompleto (o hook só envia com
+os 5 itens, `contarPendentes === 0`, `:83`): nesses casos a ponte navega direto. No feedback pós-treino o estado (RPE, sensações, comentário) vive só em `useState` e vai no
 `enviar` (`TodayFeedbackCard.tsx:27-37`); a ponte passa a aparecer só depois de o feedback ser salvo
 com `DOR`, então nada pendente se perde ao navegar. Alternativa descartada: guardar o rascunho do
 feedback fora do componente, que seria estado novo sem necessidade.
@@ -411,8 +415,8 @@ continua fora do prompt (CA13). `historicoLesoes` legado com texto livre segue c
 - **Cross-tenant nos `/{id}`:** sem `@RequireTenant`; `findByIdAndTenantId` e `404` (CA11).
 - **Fila inflada**: `LESAO_REPORTADA` some com ciência; `LIBERACAO_SOLICITADA` some com decisão.
 - **Check-in inline apagando dor:** o inline da Home não reenvia `doresMusculares` que o atleta
-  não editou (item 11 do proposal, CA23). O `observacoes` do inline é de uma correção à parte, da qual
-  o CA23 depende.
+  não editou, e o `observacoes` salvo volta no envio em vez de virar `null` (item 11 do proposal, CA23);
+  a correção é só do front, no mesmo mecanismo do valor bruto.
 - **Reporte depois da exclusão:** o resolver não filtra `ativo` e o token do atleta excluído segue
   válido; `report` e `requestClearance` respondem `404` para `INATIVO` (D6, CA37).
 - **Pedido de liberação cortado pelo teto da fila:** `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA` ficam

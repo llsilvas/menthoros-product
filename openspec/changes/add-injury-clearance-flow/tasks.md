@@ -4,8 +4,9 @@ Fatia A (M). As telas e leituras do atleta são a fatia B, `refine-injury-cleara
 `add-injury-clearance-coach` está arquivada (03/12) e a regra de liberação está em `develop`.
 `add-pain-attention-signal` tem código em `develop` e só validação operacional pendente: é rebase,
 não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainWindow`) já existe.
-Dependências de front registradas em 18/12: a 4.3 depende de `fix-atleta-edit-save-error` e a 4.2c
-(CA23) depende da correção à parte do `observacoes` do check-in inline (sem change aberta ainda).
+Dependências de front registradas em 18/12: só a 4.3c (texto do `409`) espera o merge de
+`fix-atleta-edit-save-error` (spec v6, implementação ainda não autorizada); o resto do bloco 4 não
+depende dela. A 4.2c (CA23) inclui o `observacoes` do check-in inline, sem change à parte.
 
 ## 0. Bloqueante
 
@@ -200,13 +201,16 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
       verify: `CoachAttentionSignalEvaluatorTest` (texto novo, sem texto, sem nada) + teste da fila.
 - [ ] 3b.4 CA40: tipo de lesão reconhecido numa fonte única (por exemplo um enum com as palavras que
       casam), consumida por `InjuryClearanceRule.apply` e pelo `AlertasPromptFormatter`;
-      `<data> — liberada (<tipo>)` quando casa, `<data> — liberada` quando não. Os testes de
+      `<data> — liberada (<tipo>)` quando casa, `<data> — liberada` quando não; descrição que casa mais de um tipo grava todos,
+      na ordem canônica, separados por vírgula (`liberada (canelite, fascite)`). Os testes de
       `AtletaServiceImplTest` e da regra que afirmam a linha são atualizados, sem afrouxar. verify:
-      teste da regra (fascite, canelite por "shin splint", tendinite, sem casamento, sem texto livre
+      teste da regra (fascite, canelite por "shin splint", tendinite, dois tipos na mesma descrição, sem casamento, sem texto livre
       na linha) + teste do prompt: depois da liberação a precaução continua.
 - [ ] 3b.5 CA39: `AlertasPromptFormatter` (alerta de lesão ativa e bloco de restrições, `:154` e
       `:295`) usa `PosProvaSemanaAnterior.literalDePrompt` com limite parametrizado (500) e o rótulo de
-      dado do atleta. verify: teste do formatter com texto adversarial (quebras, aspas, instrução, mais
+      dado do atleta. `literalDePrompt` ganha uma sobrecarga `(String, int max)`; a de 1 argumento
+      continua e delega com `NOME_MAX = 80` (o record `PosProvaSemanaAnterior` usa a de 1 argumento
+      no construtor, e o teste de `nomeProva` segue verde). verify: teste do formatter com texto adversarial (quebras, aspas, instrução, mais
       de 500 caracteres) e texto comum; golden do prompt atualizado só no trecho do rótulo; a regra
       ArchUnit da 3.3 segue verde.
 
@@ -223,29 +227,58 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
       linha fixa "Senti dor ou lesão nova" na Home (visível com o check-in pendente e com o feito,
       um toque para `/athlete/lesao/nova`), a ponte do card com Dores em "fortes" e a ponte do
       feedback pós-treino, que só aparece depois de salvar com a sensação `DOR` (a ponte do card envia o
-      check-in pendente antes de navegar; CAs 28–30, 41 e 42, design em
+      check-in pendente antes de navegar, por um `flush()` novo em `useInlineCheckin` que devolve uma Promise
+      e resolve na hora sem envio pendente ou com o check-in incompleto (menos de 5 itens: a ponte
+      navega direto); CAs 28–30, 41 e 42, design em
       `design/prompt-checkin-sinal-dor.md`).
-      verify: teste Vitest (navegar pela ponte antes dos 600 ms envia o check-in; a ponte do feedback
-      só aparece depois do envio) + `npm run lint && npm run build && npm run test:run`.
+      verify: um teste Vitest por CA + `npm run lint && npm run build && npm run test:run`:
+      CA28 (linha fixa com check-in pendente e com o feito, um toque abre `/athlete/lesao/nova`);
+      CA29 (ponte do card só com Dores em "fortes"); CA30 e CA42 (ponte do feedback só depois de
+      salvar com `DOR`, e não aparece antes); CA41 (ponte antes dos 600 ms envia o check-in antes de
+      navegar; com o envio falhando navega mesmo assim; com o check-in incompleto navega direto, sem
+      envio); bloco de lesão no check-in lendo `temLesao`/`descricaoLesao` do payload (D11).
 - [ ] 4.2c Check-in inline da Home não apaga dor (item 11, CA23): campo que o atleta não editou vai
       com o valor já salvo em `checkinHoje`, não remapeado para 3 níveis
-      (`useInlineCheckin.ts`, `inlineCheckinMapping.ts`). **Depende da correção à parte do `observacoes`**
-      do inline (18/12): sem ela o CA23 passa e a observação continua sendo apagada.
+      (`useInlineCheckin.ts`, `inlineCheckinMapping.ts`). Mecanismo: o hook guarda o valor bruto de cada
+      campo vindo de `checkinHoje`, e `selecaoParaInput` recebe o conjunto dos campos que o atleta tocou
+      na sessão; campo fora do conjunto vai com o valor bruto, campo dentro vai remapeado dos 3 níveis;
+      sem `checkinHoje` nada muda. O `observacoes` de `checkinHoje` segue o mesmo caminho: vai de volta no
+      envio, porque hoje o inline manda só os 5 campos e o backend grava `observacoes = null`
+      (`CheckinProntidaoServiceImpl.java:75`); `CheckinProntidaoInput` já tem o campo opcional, então
+      não há mudança de contrato nem de backend (18/12).
       verify: teste Vitest (editar o sono com
-      `doresMusculares = 5` salvo mantém 5) + gate do front.
+      `doresMusculares = 5` salvo mantém 5; editar a própria dor envia o nível escolhido; editar o sono mantém o `observacoes` salvo) + gate do front.
 - [ ] 4.3 Coach, Inbox: `REASON_LABEL`/`MOTIVO_TEXTO`, "Ciente" quando `motivos` contém
       `LESAO_REPORTADA` (design "Coach · dor reportada com Ciente"), decisão ("Manter restrição" /
       "Liberar" com observação opcional) quando `motivos` contém `LIBERACAO_SOLICITADA`, em
-      qualquer posição do `primaryReason` (CA32; teste com `INATIVIDADE` principal), ajuda no
-      `AtletaDialog`, que mostra a mensagem do `409 LESAO_REPORTADA_NAO_VISTA`. O teste do
-      `AtletaDialog` (`AtletaDialog.test.tsx`) cobre explicitamente o `409` com
-      `code = LESAO_REPORTADA_NAO_VISTA`: mostra o texto pelo `code`, não fecha o diálogo e não
-      salva (rodada 2 de 16/12). **18/12:** depende de `fix-atleta-edit-save-error` (hoje
-      `useCrud.updateAtleta` engole o erro e o `AtletasList` fecha o diálogo); esta task só cobre o
-      `code = LESAO_REPORTADA_NAO_VISTA` pelo caminho `useCrud` + `AtletasList` (teste do caminho, não só
-      do `AtletaDialog`) e não reimplementa o tratamento do erro. verify: testes + gate do front.
+      qualquer posição do `primaryReason` (CA32, CA44; teste com `INATIVIDADE` principal) e a ajuda no
+      `AtletaDialog`. Sem dependência de outra change. verify: testes do Inbox para "Ciente",
+      "Manter restrição" (com e sem observação) e "Liberar", com `INATIVIDADE` principal + gate do
+      front.
+- [ ] 4.3c Coach, texto do `409 LESAO_REPORTADA_NAO_VISTA` no `AtletaDialog` (CA45). **Pré-condição:**
+      merge de `fix-atleta-edit-save-error`, que entrega `describeAthleteSaveError`
+      (`{ message, code }`) e o `ApiError` intacto até o `catch` do diálogo; esta task não reimplementa
+      o tratamento do erro, só mapeia o `code` para o texto. O caminho é o do treinador:
+      `/coach/athletes`, `CoachAthletesPage.salvarAtleta` + `AtletaDialog` (`/atletas`, `AtletasList` +
+      `useCrud`, é o do `ADMIN`; o `AtletaDialog` é o mesmo, então o texto vale lá também, sem teste
+      próprio). Segurança não depende dela: o backend já barra a liberação com `409` (CA15). Se a
+      `fix-atleta-edit-save-error` não estiver mergeada quando as demais tasks fecharem, a 4.3c fica
+      adiada nesta lista com esse motivo e a change segue para o merge (a lacuna é só de mensagem).
+      Dono: sessão de engenharia da change; prazo: reavaliar na 5.4 (revisão semanal do piloto) e, se
+      a `fix-atleta-edit-save-error` seguir sem autorização, abrir a 4.3c como follow-up próprio antes
+      do arquivamento (a regra de arquivamento não aceita task de código pendente sem registro).
+      verify: `AtletaDialog.test.tsx` com `409`/`code = LESAO_REPORTADA_NAO_VISTA` (mostra o texto, não
+      fecha, mantém os valores) + teste da `CoachAthletesPage` com o mesmo `409` (não dá o
+      salvamento como feito) + gate do front.
 - [ ] 4.4 E2E: atleta pede liberação → item `LIBERACAO_SOLICITADA` na fila → coach decide no card
-      → lesão liberada e o item sai da fila.
+      → lesão liberada e o item sai da fila. Mecanismo: spec novo em `tests/e2e/coach/`, no padrão dos
+      vizinhos (`autenticarComPkce`, `page.route` sobre `/api/v1/...`, roteamento real por hash). Duas
+      sessões = dois `browserContext` no mesmo teste (atleta e coach), cada um autenticado pelo
+      fixture; os mocks de rede dos dois leem e escrevem um objeto de estado em memória criado dentro
+      do teste (reporte, pedido, decisão), o que isola execuções paralelas: não há dado compartilhado
+      entre testes. Limite aceito: sem backend real, o E2E prova o fluxo do front (rotas, estado,
+      chamadas), não o contrato; o contrato é das `*IT` do backend e da 5.1. Se faltar o fixture de
+      papel `ATLETA`, registrar a 4.4 como adiada com o motivo (regra do `CLAUDE.md` do front).
       verify: `E2E (Playwright)` verde.
 
 ## 5. Validação local
@@ -265,7 +298,8 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
       (leitura no banco): um reporte real do piloto cria `REPORTED` em `tb_injury_event`, o dado
       aparece em `GET /api/v1/atletas/me/home` (`temLesao` e `descricaoLesao`) e o atleta aparece na
       fila com `primaryReason = LESAO_REPORTADA`, severidade `CRITICA`.
-  - responsável: fundador · prazo: primeira semana do piloto · evidência: IDs dos eventos e o item
+  - responsável: fundador · prazo: D0 + 7 dias, com D0 = data do deploy em `main`, registrada aqui quando ocorrer; sem deploy
+    em `main` até 2027-01-08, o fundador reavalia o prazo e registra · evidência: IDs dos eventos e o item
     da fila lidos de produção
 - [ ] 5.3 Pedido de liberação real do piloto: o item chega no Inbox com severidade `ALTA` e a
       decisão sai no card ("Liberar" ou "Manter restrição"). Esperado: `CLEARANCE_REQUESTED`
@@ -275,7 +309,7 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
     linha do evento e do histórico
 - [ ] 5.4 Revisão semanal do piloto: casos reportados um a um (N pequeno), tempo até a decisão e
       pedidos decididos em < 48 h; registrar no `proposal.md`.
-  - responsável: fundador · prazo: semanal, até o gate da fatia B (que só entra com uso
+  - responsável: fundador · prazo: toda segunda-feira a partir de D0 + 7 dias, até o gate da fatia B (que só entra com uso
     comprovado)
 - [ ] 5.5 Atualizar a spec com o que divergiu.
   - responsável: sessão de engenharia, depois da 5.4
@@ -292,8 +326,8 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
       `c.author_role = 'COACH'` e `c.created_at > r.created_at`; o de 48 h, do par
       `CLEARANCE_REQUESTED` → `CLEARED`/`CLEARANCE_DECLINED` pelo `resolved_at`/`created_at` do
       mesmo episódio. Casos um a um, não só a mediana.
-  - responsável: fundador (query de leitura) · prazo: no fechamento de cada semana do piloto, a
-    partir da primeira semana; primeira leitura em 7 dias após a 5.3 · evidência: lista dos casos
+  - responsável: fundador (query de leitura) · prazo: toda segunda-feira, junto da 5.4; primeira leitura em 7 dias após a 5.3 (data absoluta
+    registrada aqui quando a 5.3 ocorrer) · evidência: lista dos casos
     com os dois tempos
 - [ ] 5.7 Métrica de valor em 30 dias: atletas liberados sem novo `REPORTED` em 30 dias. A
       reincidência é delimitada à janela: para cada `CLEARED`, conta `REPORTED` do mesmo atleta com
@@ -302,7 +336,7 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
       hoje`); quem foi liberado há menos de 30 dias é listado à parte como "em janela" e não entra
       no numerador nem no denominador.
   - responsável: fundador · prazo: D+30 depois da primeira liberação do piloto (data-alvo: 30 dias
-    após a 5.3) · evidência: contagem de liberados (janela completa), de reincidentes e a lista em
+    após a 5.3; data absoluta registrada aqui quando a 5.3 ocorrer) · evidência: contagem de liberados (janela completa), de reincidentes e a lista em
     janela
 
 ## Cobertura de CA por task
@@ -317,7 +351,7 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
 | CA13 | 3.3 |
 | CA14 | 2.2b e 2.5 |
 | CA15, CA16 | 2.2 |
-| CA23 | 4.2c (depende da correção do `observacoes`) |
+| CA23 | 4.2c |
 | CA27 | 2.6 |
 | CA28, CA29, CA30 | 4.2 |
 | CA31 | 2.2c |
@@ -325,10 +359,12 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
 | CA33 | 2.2c |
 | CA34 | 2.2 (verify) e 2.5 |
 | CA35 | 2.5 |
-| CA36 | 2.2d e 2.5 |
+| CA36, CA46, CA47 | 2.2d e 2.5 |
 | CA37 | 3b.1 |
 | CA38 | 3b.2 |
 | CA39 | 3b.5 |
 | CA40 | 3b.4 |
 | CA41, CA42 | 4.2 |
 | CA43 | 3b.3 |
+| CA44 | 4.3 |
+| CA45 | 4.3c |
