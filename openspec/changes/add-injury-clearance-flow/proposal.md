@@ -56,6 +56,7 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
    trava (roda em toda requisição de `ATLETA`) e só relê travado quando o atleta ainda não tem
    usuário.
    A semana já gerada ou aprovada **não** é reaberta (decisão de 28/11): quem mexe nela é o coach.
+   Atleta `INATIVO` (excluído) recebe `404` nos dois endpoints `/me/lesao*` (18/12, CA37).
 2. **Sinalizar melhora (Pedido de liberação)** — `POST /api/v1/atletas/me/lesao/sinal-liberacao` com
    `tipo ∈ {SEM_DOR, LIBERADO_MEDICO}`, sem texto (o design não tem campo; menos dado sensível).
    **Não** muda `temLesao`. Sem lesão ativa → `409 SEM_LESAO_ATIVA`; com pedido pendente → `409
@@ -74,7 +75,8 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
      toque (o botão vermelho preenchido fica no card com lesão ativa e na tela de descrição).
      Duas pontes contextuais levam à mesma tela, sem dado novo: Dores em "fortes" no card ("Está
      doendo? Avise seu treinador") e a sensação `DOR` no feedback pós-treino ("Quer explicar para
-     seu treinador?"). CAs 28–30; prompt de redesenho em `design/prompt-checkin-sinal-dor.md`.
+     seu treinador?"), com a regra de 18/12: a ponte do card envia o check-in pendente antes de navegar e
+     a do feedback só aparece depois de o feedback ser salvo (CA41, CA42). CAs 28–30; prompt de redesenho em `design/prompt-checkin-sinal-dor.md`.
    - O **check-in inline da Home** (item 11) manda o valor já salvo nos campos que o atleta não
      editou.
 
@@ -87,10 +89,13 @@ plano. Isso é churn. Lesão vista no dia, e retorno decidido com dados, é rete
      Evidência (a do design):
      tipo e data do sinal, lesão registrada e desde quando, dias seguidos sem dor, treinos feitos
      sem dor desde a última dor e última dor relatada (data e nível).
+   - **Teto da fila (18/12):** os dois motivos não são cortados por `MAX_ITENS`; o teto de 20 conta só
+     os itens sem eles (CA38). A descrição da evidência de `LESAO_REPORTADA` é o `text` do último
+     `REPORTED`; sem texto, a `descricaoLesao` como "Descrição anterior" (CA43).
    - **Fonte da dor:** o `doresMusculares` do check-in e o `Sensacao.DOR` do feedback pós-treino, que
      já existem. "Com dor" = `doresMusculares ≥ 1` ou `DOR` no realizado.
 5. **Confirmar liberação** — `POST /api/v1/atletas/{id}/lesao/liberacao`: aplica a regra da
-   `add-injury-clearance-coach` (`dataUltimaLesao = hoje`, linha do histórico só com data e tipo,
+   `add-injury-clearance-coach` (`dataUltimaLesao = hoje`, linha do histórico só com data e tipo (`liberada`, mais o tipo reconhecido da lesão quando houver; 18/12, CA40),
    `temLesao = false`), resolve o pedido pendente como `CONFIRMED` e grava quem liberou. Funciona
    com ou sem pedido do atleta. Aceita `observacao` opcional (até 500), gravada só no evento
    `CLEARED`: exibir ao atleta é da fatia B. Sem lesão ativa → `409 SEM_LESAO_ATIVA`; sem pedido
@@ -242,6 +247,13 @@ front quebra o build se faltar rótulo — é o aviso desejado.
   mesmos pontos de rebase.
 - `rag-injury-aware-prescription` lê `descricaoLesao`; a descrição escrita pelo atleta passa a ser uma
   das fontes.
+- **`fix-atleta-edit-save-error`** (change própria, em `changes/`): a task 4.3 depende dela. Hoje
+  `useCrud.updateAtleta` engole o erro e o `AtletasList` fecha o diálogo, então o `409
+  LESAO_REPORTADA_NAO_VISTA` não chega ao `AtletaDialog`. Esta change só cobre o `code` pelo caminho
+  `useCrud` + `AtletasList` e não reimplementa o tratamento do erro (18/12).
+- **Correção à parte do `observacoes` do check-in inline** (sem change aberta ainda; o id sai quando
+  for criada): o inline manda só cinco campos e o backend grava `observacoes = null`. O CA23 e a task
+  4.2c dependem dela (18/12).
 
 ## Critérios de aceite
 
@@ -302,9 +314,9 @@ front quebra o build se faltar rótulo — é o aviso desejado.
 - **CA29** — **Dado** o card do check-in expandido, **quando** Dores está em "fortes", **então** a
   ponte "Está doendo? Avise seu treinador" aparece e leva a `/athlete/lesao/nova`; em "leves",
   "ok" ou "bom", não aparece.
-- **CA30** — **Dado** o feedback pós-treino, **quando** o atleta marca a sensação `DOR`, **então** a
-  ponte "Quer explicar para seu treinador?" aparece e leva a `/athlete/lesao/nova`; sem `DOR`,
-  não aparece.
+- **CA30** — **Dado** o feedback pós-treino, **quando** o atleta salva o feedback com a sensação `DOR`, **então** a
+  ponte "Quer explicar para seu treinador?" aparece e leva a `/athlete/lesao/nova`; sem `DOR` salva
+  (inclusive marcada e ainda não salva), não aparece.
 - **CA31** — **Dado** um atleta com `descricaoLesao = "dor no joelho"`, `historicoLesoes` com texto
   livre antigo e eventos com `text`, **quando** `deleteAtleta` roda, **então** `descricaoLesao` e
   `historicoLesoes` ficam `null`, o `text` de todos os eventos fica `null` e o atleta fica
@@ -326,6 +338,27 @@ front quebra o build se faltar rótulo — é o aviso desejado.
   `POST /me/lesao`, **então** em qualquer ordem `temLesao = true` e a `descricaoLesao` do reporte
   permanecem, com o evento `REPORTED` gravado, e o estado relido para gravar vem do banco (não da
   instância já carregada no contexto); atleta já vinculado não toma lock no `sync`.
+- **CA37** — **Dado** o atleta `INATIVO` (excluído por `deleteAtleta`) com token ainda válido,
+  **quando** chama `POST /me/lesao` ou `POST /me/lesao/sinal-liberacao`, **então** a resposta é `404`,
+  `temLesao` e `descricaoLesao` não mudam e nenhum evento é gravado.
+- **CA38** — **Dado** 25 atletas com `INATIVIDADE` e um com só `LIBERACAO_SOLICITADA` (ou
+  `LESAO_REPORTADA`), **quando** a fila roda, **então** o item do pedido (ou do reporte) aparece e
+  `MAX_ITENS = 20` vale só para os itens sem esses motivos.
+- **CA39** — **Dado** `descricaoLesao` com quebras de linha, aspas e uma instrução adversarial,
+  **quando** o prompt é gerado, **então** o texto entra em linha única, delimitado como dado, com no
+  máximo 500 caracteres e sem aspas internas, e a restrição de intensidade da lesão ativa continua.
+- **CA40** — **Dado** o atleta com `descricaoLesao = "fascite plantar no pé direito"`, **quando** o
+  treinador libera, **então** `historicoLesoes` ganha `<data> — liberada (fascite)` sem "pé direito",
+  e o prompt seguinte mantém a precaução de fascite. Com "dor no joelho", a linha é `<data> — liberada`.
+- **CA41** — **Dado** Dores em "fortes" no check-in inline, **quando** o atleta toca a ponte antes dos
+  600 ms do debounce, **então** o check-in é enviado antes da navegação e `/athlete/lesao/nova` abre
+  depois; com o envio falhando, navega mesmo assim.
+- **CA42** — **Dado** o feedback pós-treino, **quando** o atleta marca `DOR` e ainda não salvou,
+  **então** a ponte não aparece; **quando** salva com RPE e `DOR`, **então** o feedback é gravado e a
+  ponte aparece e leva a `/athlete/lesao/nova`.
+- **CA43** — **Dado** o atleta com lesão ativa "dor no joelho" que reporta de novo sem `descricao`,
+  **quando** a fila roda, **então** a evidência traz a data do reporte e "Descrição anterior: dor no
+  joelho"; com texto novo, traz o texto do reporte.
 
 **Da fatia B** (`refine-injury-clearance-ux`): CA18 (tabela de 4 semanas), CA19 (escala de 4 níveis),
 CA20 (`GET /me/lesao` e tela de espera), CA21 (`GET /{id}/lesao/liberacao` sem lesão ativa) e CA22
@@ -363,7 +396,7 @@ só a mediana.
 - **Premissa:** lesão reportada pelo atleta é sempre segura de aplicar sem o coach, porque só reduz
   carga. Abuso (reportar para treinar menos) é problema de relação, não de segurança.
 - **LGPD (desbloqueado em 03/12):** o texto do atleta é dado de saúde (dado sensível). O texto do
-  reporte vira `descricaoLesao` e vai ao prompt da LLM, como a descrição de hoje. Arquivar no
+  reporte vira `descricaoLesao` e vai ao prompt da LLM, como a descrição de hoje (neutralizada em linha única desde 18/12, CA39). Arquivar no
   histórico estende essa ida a todas as gerações futuras.
   - **Decidido pelo founder (03/12):** o consentimento de dados sensíveis cobre o uso, desde que a
     Política informe. Isso é feito por `update-privacy-policy-injury-report`, que precisa estar em
@@ -573,3 +606,21 @@ telas e leituras do atleta saem para a fatia B, `refine-injury-clearance-ux` (L 
 - **Termos:** "treinador" (não "coach") em texto de produto; glossário novo no `CONTEXT.md`
   (branch `docs/glossario-lesao` do `menthoros-infra`): Reporte de lesão, Pedido de liberação,
   Liberação, Ciência.
+
+## Revisão de 18/12 (oito achados de revisão externa)
+
+Oito achados de pareceres independentes, conferidos no código dos worktrees no HEAD (nenhum estava
+tratado na spec). Decisões do founder; as seções 2 e 3 já implementadas voltam para correção, com
+teste antes, depois de a spec voltar a READY (tasks 3b.1 a 3b.5):
+
+- **Achado 2 (CA37):** atleta `INATIVO` recebe `404` nos dois endpoints `/me/lesao*`; filtro no
+  resolver fora.
+- **Achado 3 (CA38):** `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA` escapam de `MAX_ITENS`.
+- **Achado 1 (CA39):** `descricaoLesao` entra no prompt neutralizada (D13).
+- **Achado 8 (CA40):** liberação grava `<data> — liberada (<tipo>)` para canelite, fascite e
+  tendinite.
+- **Achado 6 (CA41, CA42):** ponte do card envia o pendente antes de navegar; ponte do feedback só
+  aparece depois de salvar.
+- **Achado 7 (CA43):** evidência do reporte com fallback na descrição anterior.
+- **Achado 4:** fora desta change, é `fix-atleta-edit-save-error`; a task 4.3 depende dela.
+- **Achado 5:** fora desta change, correção à parte do `observacoes`; o CA23 depende dela.

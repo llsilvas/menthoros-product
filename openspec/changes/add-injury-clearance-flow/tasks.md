@@ -4,6 +4,8 @@ Fatia A (M). As telas e leituras do atleta são a fatia B, `refine-injury-cleara
 `add-injury-clearance-coach` está arquivada (03/12) e a regra de liberação está em `develop`.
 `add-pain-attention-signal` tem código em `develop` e só validação operacional pendente: é rebase,
 não bloqueio; a busca de realizados com `sensacoes` (`findWithSensacoesForPainWindow`) já existe.
+Dependências de front registradas em 18/12: a 4.3 depende de `fix-atleta-edit-save-error` e a 4.2c
+(CA23) depende da correção à parte do `observacoes` do check-in inline (sem change aberta ainda).
 
 ## 0. Bloqueante
 
@@ -180,6 +182,34 @@ pendente); `CoachAttentionItemOutputDto` manteve o construtor de 9 argumentos (`
       `findWithSensacoesForPainWindow` com início em hoje − 27, só os com sensações informadas;
       fora do flag do `DOR_RECORRENTE`. CA6. verify: testes da função + `./mvnw clean verify`.
 
+## 3b. Correções das seções 2 e 3 (revisão de 18/12)
+
+Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o código; `verify` é
+`./mvnw clean verify` ao fim de cada uma.
+
+- [ ] 3b.1 CA37: `report` e `requestClearance` respondem `404` para atleta `INATIVO`, checando o
+      `Atleta` lido com a trava (depois do `lockRow` e do `refresh`), sem evento e sem mexer em
+      `temLesao`/`descricaoLesao`. O resolver não muda. verify: teste unitário em
+      `InjuryClearanceServiceImplTest` + `@WebMvcTest`/`*IT` dos dois endpoints com atleta `INATIVO`.
+- [ ] 3b.2 CA38: `CoachAttentionQueueServiceImpl` deixa os itens com `LESAO_REPORTADA` ou
+      `LIBERACAO_SOLICITADA` em `motivos` fora do `MAX_ITENS` (hoje `:68`/`.limit` `:129`); o teto conta
+      só os demais, ordem por severidade e peso. verify: `CoachAttentionQueueServiceImplTest` com 25
+      itens `INATIVIDADE` e um pedido; outro com reporte.
+- [ ] 3b.3 CA43: `evaluateReportedInjury` recebe a `descricaoLesao` e mostra o `text` do último
+      `REPORTED`; sem texto, "Descrição anterior" com a `descricaoLesao`; sem nenhuma, só a data.
+      verify: `CoachAttentionSignalEvaluatorTest` (texto novo, sem texto, sem nada) + teste da fila.
+- [ ] 3b.4 CA40: tipo de lesão reconhecido numa fonte única (por exemplo um enum com as palavras que
+      casam), consumida por `InjuryClearanceRule.apply` e pelo `AlertasPromptFormatter`;
+      `<data> — liberada (<tipo>)` quando casa, `<data> — liberada` quando não. Os testes de
+      `AtletaServiceImplTest` e da regra que afirmam a linha são atualizados, sem afrouxar. verify:
+      teste da regra (fascite, canelite por "shin splint", tendinite, sem casamento, sem texto livre
+      na linha) + teste do prompt: depois da liberação a precaução continua.
+- [ ] 3b.5 CA39: `AlertasPromptFormatter` (alerta de lesão ativa e bloco de restrições, `:154` e
+      `:295`) usa `PosProvaSemanaAnterior.literalDePrompt` com limite parametrizado (500) e o rótulo de
+      dado do atleta. verify: teste do formatter com texto adversarial (quebras, aspas, instrução, mais
+      de 500 caracteres) e texto comum; golden do prompt atualizado só no trecho do rótulo; a regra
+      ArchUnit da 3.3 segue verde.
+
 ## 4. Frontend
 
 - [ ] 4.1 `src/api` (à mão) + tipos: endpoints novos, motivos novos em `types/Coach.ts`, e `motivos`
@@ -192,12 +222,16 @@ pendente); `CoachAttentionItemOutputDto` manteve o construtor de 9 argumentos (`
       Perfil/Home ativa. Sem escala nova nesta fatia (D10 é da B). Entram na mesma frente: a
       linha fixa "Senti dor ou lesão nova" na Home (visível com o check-in pendente e com o feito,
       um toque para `/athlete/lesao/nova`), a ponte do card com Dores em "fortes" e a ponte do
-      feedback pós-treino com a sensação `DOR` (CAs 28–30, design em
+      feedback pós-treino, que só aparece depois de salvar com a sensação `DOR` (a ponte do card envia o
+      check-in pendente antes de navegar; CAs 28–30, 41 e 42, design em
       `design/prompt-checkin-sinal-dor.md`).
-      verify: teste Vitest + `npm run lint && npm run build && npm run test:run`.
+      verify: teste Vitest (navegar pela ponte antes dos 600 ms envia o check-in; a ponte do feedback
+      só aparece depois do envio) + `npm run lint && npm run build && npm run test:run`.
 - [ ] 4.2c Check-in inline da Home não apaga dor (item 11, CA23): campo que o atleta não editou vai
       com o valor já salvo em `checkinHoje`, não remapeado para 3 níveis
-      (`useInlineCheckin.ts`, `inlineCheckinMapping.ts`). verify: teste Vitest (editar o sono com
+      (`useInlineCheckin.ts`, `inlineCheckinMapping.ts`). **Depende da correção à parte do `observacoes`**
+      do inline (18/12): sem ela o CA23 passa e a observação continua sendo apagada.
+      verify: teste Vitest (editar o sono com
       `doresMusculares = 5` salvo mantém 5) + gate do front.
 - [ ] 4.3 Coach, Inbox: `REASON_LABEL`/`MOTIVO_TEXTO`, "Ciente" quando `motivos` contém
       `LESAO_REPORTADA` (design "Coach · dor reportada com Ciente"), decisão ("Manter restrição" /
@@ -206,7 +240,10 @@ pendente); `CoachAttentionItemOutputDto` manteve o construtor de 9 argumentos (`
       `AtletaDialog`, que mostra a mensagem do `409 LESAO_REPORTADA_NAO_VISTA`. O teste do
       `AtletaDialog` (`AtletaDialog.test.tsx`) cobre explicitamente o `409` com
       `code = LESAO_REPORTADA_NAO_VISTA`: mostra o texto pelo `code`, não fecha o diálogo e não
-      salva (rodada 2 de 16/12). verify: testes + gate do front.
+      salva (rodada 2 de 16/12). **18/12:** depende de `fix-atleta-edit-save-error` (hoje
+      `useCrud.updateAtleta` engole o erro e o `AtletasList` fecha o diálogo); esta task só cobre o
+      `code = LESAO_REPORTADA_NAO_VISTA` pelo caminho `useCrud` + `AtletasList` (teste do caminho, não só
+      do `AtletaDialog`) e não reimplementa o tratamento do erro. verify: testes + gate do front.
 - [ ] 4.4 E2E: atleta pede liberação → item `LIBERACAO_SOLICITADA` na fila → coach decide no card
       → lesão liberada e o item sai da fila.
       verify: `E2E (Playwright)` verde.
@@ -217,7 +254,7 @@ pendente); `CoachAttentionItemOutputDto` manteve o construtor de 9 argumentos (`
       liberação. Esperado: `tb_injury_event` com `REPORTED` (autor `ATHLETE`), `CLEARANCE_REQUESTED`
       resolvido como `CONFIRMED` e `CLEARED` (autor `COACH`); `tb_atleta.tem_lesao = false` e
       `data_ultima_lesao` no dia da liberação; `historico_lesoes` com uma linha só `<data> —
-      liberada`; a fila sem `LESAO_REPORTADA` nem `LIBERACAO_SOLICITADA`; a fase do plano em
+      liberada` (ou `liberada (<tipo>)` quando a descrição casa fascite, canelite ou tendinite; CA40); a fila sem `LESAO_REPORTADA` nem `LIBERACAO_SOLICITADA`; a fase do plano em
       `RETURN_TO_TRAINING`.
 
 ## Validação pós-deploy
@@ -280,7 +317,7 @@ pendente); `CoachAttentionItemOutputDto` manteve o construtor de 9 argumentos (`
 | CA13 | 3.3 |
 | CA14 | 2.2b e 2.5 |
 | CA15, CA16 | 2.2 |
-| CA23 | 4.2c |
+| CA23 | 4.2c (depende da correção do `observacoes`) |
 | CA27 | 2.6 |
 | CA28, CA29, CA30 | 4.2 |
 | CA31 | 2.2c |
@@ -289,3 +326,9 @@ pendente); `CoachAttentionItemOutputDto` manteve o construtor de 9 argumentos (`
 | CA34 | 2.2 (verify) e 2.5 |
 | CA35 | 2.5 |
 | CA36 | 2.2d e 2.5 |
+| CA37 | 3b.1 |
+| CA38 | 3b.2 |
+| CA39 | 3b.5 |
+| CA40 | 3b.4 |
+| CA41, CA42 | 4.2 |
+| CA43 | 3b.3 |

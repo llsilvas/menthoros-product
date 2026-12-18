@@ -107,6 +107,18 @@ ganha `motivos` (`List<MotivoAtencao>`, todos os que dispararam, principal prime
 `LIBERACAO_SOLICITADA`, em qualquer posição do `primaryReason`; `primaryReason` segue só ordenando e
 escolhendo o rótulo principal.
 
+**Evidência do reporte (18/12):** a descrição que a fila mostra é o `text` do último `REPORTED`; sem texto
+(reporte com lesão ativa e `descricao` opcional vazia), cai na `descricaoLesao` do atleta, rotulada
+"Descrição anterior" para o treinador não confundir com texto novo; sem nenhuma, só a data. O avaliador
+recebe a `descricaoLesao` como argumento (continua puro).
+
+**Teto da fila (18/12):** `MAX_ITENS = 20` corta depois da ordenação por severidade e peso, e o
+`LIBERACAO_SOLICITADA` (`ALTA`, peso 15) é o último item possível, portanto o primeiro a cair. Os itens
+com `LESAO_REPORTADA` ou `LIBERACAO_SOLICITADA` em `motivos` ficam fora do corte: entram sempre, e o
+teto de 20 conta só os demais (a lista pode ter mais de 20). Alternativa descartada: reservar vagas
+dentro dos 20, que faria os protegidos derrubar outros itens `CRITICA`. O perfil
+(`getSinaisParaAtleta`) não passa pelo teto.
+
 Avaliadores puros (`evaluateReportedInjury`, `evaluateClearanceRequest`) recebem records, como os
 outros. A query busca os eventos do episódio aberto **sem limite de idade** (pre-mortem Codex: uma
 janela de 90 dias faria pendências antigas sumirem da fila sem resolução), com `tenant_id` no
@@ -132,6 +144,16 @@ episódio não fecharia (D2).
 `<data> — <tipo>`, onde `tipo` é `liberada` na transição `true → false` e `descrição sem lesão ativa`
 no caminho da descrição sem lesão ativa. O texto do atleta fica só em `tb_injury_event`, que é
 anonimizado no `deleteAtleta`; o histórico continua indo ao prompt, mas sem o texto clínico livre.
+
+**Tipo na linha de liberação (18/12):** o `AlertasPromptFormatter` só dispara as precauções por tipo
+(canelite, fascite, tendinite) lendo `historicoLesoes`, e a linha `<data> — liberada` não carrega o tipo:
+depois de uma liberação nova a precaução some do plano, mesmo com o atleta ainda no retorno. Na
+liberação, a regra compara a `descricaoLesao` anterior (sem caixa nem acento) com a lista de tipos
+reconhecidos e grava `<data> — liberada (<tipo>)` com o nome canônico do tipo, nunca o texto do
+atleta; sem casamento, `<data> — liberada`. A lista de tipos e de palavras vive num lugar só (por
+exemplo um enum de tipo de lesão), consumido pela `InjuryClearanceRule` e pelo formatter, para as
+duas não divergirem. O caminho "descrição sem lesão ativa" não ganha tipo. Linhas antigas de texto livre
+seguem sendo lidas pelo formatter como hoje.
 
 **`deleteAtleta` anonimiza o texto clínico de `tb_atleta` (16/12, rodada 2):** além de `tb_injury_event.text
 = null`, anula `descricaoLesao` e `historicoLesoes` — o histórico gravado antes desta change pode
@@ -204,6 +226,14 @@ ganha o mesmo, porque copia campos do atleta.
   `SubjectInvalidoException` (nova, em `exception/`), e handler novo no `GlobalExceptionHandler`
   responde `400` com mensagem fixa ("Token com identificador de usuário inválido."), sem `code` (não
   é regra de negócio, é token quebrado) e sem gravar evento.
+- **Atleta `INATIVO` (18/12):** `POST /me/lesao` e `POST /me/lesao/sinal-liberacao` respondem `404`
+  (mesmo corpo de atleta não encontrado), sem evento. A checagem é do serviço, sobre o `Atleta` lido com
+  a trava (`lockRow` e `refresh`, D7), porque o `AuthenticatedAtletaResolver` não filtra `ativo` e o
+  `JwtTenantFilter` só barra `Usuario.ativo = false`; depois do `deleteAtleta` o token do atleta segue
+  válido e o reporte regravaria texto de saúde já anonimizado. O filtro no resolver afetaria todos os
+  `/me` e fica fora; os `/{id}/lesao/*` do treinador não mudam. Limite conhecido: o `deleteAtleta`
+  não toma a trava da linha, então um reporte em voo no mesmo instante da exclusão pode gravar depois
+  da anonimização (janela de uma transação, não tratada aqui).
 - `404` para atleta de outro tenant (lookup por `findByIdAndTenantId`). Por isso os endpoints
   `/{id}` da A **não** levam `@RequireTenant`: nos vizinhos (`AtletaController`, `PUT`/`GET`/`DELETE
   /{id}`) a anotação não é usada, e o aspecto `TenantValidationAspect` lança
@@ -316,8 +346,8 @@ O bloco do check-in da A precisa saber que há lesão ativa (inclusive depois de
 tem `GET /me/lesao` (fatia B). `AtletaHomeDto` (`GET /api/v1/atletas/me/home`,
 `AtletaProgressServiceImpl.getHome`) ganha `temLesao` (booleano) e `descricaoLesao` (omitida quando
 não há lesão ativa), lidos do `Atleta` do token. Sem endpoint novo, sem observação do treinador, sem
-histórico nem evento. `descricaoLesao` é a mesma que hoje vai ao prompt da LLM; o reporte do item 1
-grava nela o texto do atleta.
+histórico nem evento. `descricaoLesao` é a mesma que hoje vai ao prompt da LLM (neutralizada, D13); o reporte
+do item 1 grava nela o texto do atleta.
 
 ### D12 — Entrada do sinal de dor na Home (16/12)
 
@@ -327,10 +357,32 @@ do check-in feito fica atrás do "Editar". A entrada do gesto passa a ser uma li
 com o feito, que abre `/athlete/lesao/nova` em um toque. Não é botão preenchido: o vermelho
 preenchido fica no card com lesão ativa e na tela de descrição.
 
-Duas pontes contextuais usam a mesma rota, sem gravar nada: Dores em "fortes" no card ("Está
+Duas pontes contextuais usam a mesma rota (o toque em si não grava; ver a revisão de 18/12 abaixo): Dores em "fortes" no card ("Está
 doendo? Avise seu treinador") e a sensação `DOR` no feedback pós-treino ("Quer explicar para seu
 treinador?"). O desenho está em `design/prompt-checkin-sinal-dor.md`, que substitui o
 `Main.dc.html` do canvas de 28/11 (que não é o check-in real do app).
+
+**Revisão de 18/12 (pontes):** `useInlineCheckin` agenda o envio em 600 ms e a limpeza do `useEffect`
+cancela o timer ao desmontar sem descarregar (`useInlineCheckin.ts:45`, `:71`, `:83`); a ponte que só
+navega perdia o que o atleta acabara de marcar. Regra: a ponte do card descarrega o envio pendente
+antes de navegar e navega quando ele termina, com sucesso ou erro (o reporte de dor pesa mais que o
+check-in). No feedback pós-treino o estado (RPE, sensações, comentário) vive só em `useState` e vai no
+`enviar` (`TodayFeedbackCard.tsx:27-37`); a ponte passa a aparecer só depois de o feedback ser salvo
+com `DOR`, então nada pendente se perde ao navegar. Alternativa descartada: guardar o rascunho do
+feedback fora do componente, que seria estado novo sem necessidade.
+
+### D13 — Texto livre de saúde no prompt vai neutralizado (18/12)
+
+`AlertasPromptFormatter` interpola `descricaoLesao` crua em dois pontos (o alerta "LESÃO ATIVA" e o
+bloco de restrições de lesão). Isso já era verdade para o onboarding, mas o `POST /me/lesao` amplia a
+exposição: o texto é escrito pelo atleta, de até 500 caracteres, a qualquer momento. O consentimento
+LGPD cobre o uso do dado (proposal, "LGPD"), não a injeção de instrução. A descrição passa a entrar em
+linha única, delimitada como dado e com limite de 500: quebras e caracteres de controle viram espaço,
+espaços colapsam, aspas e delimitadores que fecham o trecho saem, o corte é em 500 e o trecho vem
+depois de um rótulo que o marca como informação do atleta. Reusa `PosProvaSemanaAnterior.literalDePrompt`
+(hoje limite 80, usado em `nomeProva`) com o limite parametrizado, em vez de segunda implementação. A
+restrição de intensidade do alerta de lesão ativa não depende do texto. A observação do treinador
+continua fora do prompt (CA13). `historicoLesoes` legado com texto livre segue cru: questão aberta.
 
 ## Riscos e mitigações
 
@@ -359,7 +411,18 @@ treinador?"). O desenho está em `design/prompt-checkin-sinal-dor.md`, que subst
 - **Cross-tenant nos `/{id}`:** sem `@RequireTenant`; `findByIdAndTenantId` e `404` (CA11).
 - **Fila inflada**: `LESAO_REPORTADA` some com ciência; `LIBERACAO_SOLICITADA` some com decisão.
 - **Check-in inline apagando dor:** o inline da Home não reenvia `doresMusculares` que o atleta
-  não editou (item 11 do proposal, CA23).
+  não editou (item 11 do proposal, CA23). O `observacoes` do inline é de uma correção à parte, da qual
+  o CA23 depende.
+- **Reporte depois da exclusão:** o resolver não filtra `ativo` e o token do atleta excluído segue
+  válido; `report` e `requestClearance` respondem `404` para `INATIVO` (D6, CA37).
+- **Pedido de liberação cortado pelo teto da fila:** `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA` ficam
+  fora de `MAX_ITENS` (D2, CA38).
+- **Injeção de prompt por `descricaoLesao`:** neutralização em linha única, delimitada e limitada (D13,
+  CA39).
+- **Precaução por tipo perdida na liberação:** a linha de histórico guarda o tipo canônico reconhecido
+  (D3, CA40).
+- **Ponte que perde o que o atleta marcou:** a do card descarrega o envio pendente; a do feedback só
+  aparece depois de salvar (D12, CA41, CA42).
 
 ## Rollback
 

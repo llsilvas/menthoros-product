@@ -10,7 +10,9 @@
 
 A fila de atenção SHALL produzir o motivo `LESAO_REPORTADA` (peso 60, severidade `CRITICA`) quando
 existe um evento `REPORTED` de autor `ATHLETE` sem `ACKNOWLEDGED`, `CLEARED` ou `CLEARANCE_DECLINED`
-posterior do coach, e `temLesao = true`. A evidência SHALL trazer a data do reporte e a descrição. O
+posterior do coach, e `temLesao = true`. A evidência SHALL trazer a data do reporte e a descrição: o `text` do
+último `REPORTED` do atleta no episódio aberto; sem texto nesse evento, a `descricaoLesao` do atleta,
+identificada como "Descrição anterior"; sem nenhuma das duas, só a data. O
 motivo SHALL sair da fila com a ciência, a liberação ou a recusa do coach. A avaliação SHALL respeitar o
 tenant e SHALL continuar sem escrita (leitura pura).
 
@@ -29,6 +31,18 @@ tenant e SHALL continuar sem escrita (leitura pura).
 #### Scenario: Reporte com lesão ativa volta à fila
 - **WHEN** o coach deu ciência em 27/11 e o atleta reporta de novo em 30/11 ("a dor voltou")
 - **THEN** `LESAO_REPORTADA` volta à fila com a evidência de 30/11
+
+#### Scenario: Reporte sem texto cai na descrição anterior
+- **WHEN** o atleta com lesão ativa ("dor no joelho") reporta de novo em 30/11 sem `descricao`
+- **THEN** a evidência traz 30/11 e "Descrição anterior: dor no joelho"
+
+#### Scenario: Reporte com texto novo mostra o texto do reporte
+- **WHEN** o atleta com lesão ativa ("dor no joelho") reporta "torção no tornozelo" em 30/11
+- **THEN** a evidência traz 30/11 e "torção no tornozelo", sem trocar pela "Descrição anterior"
+
+#### Scenario: Reporte sem nenhuma descrição
+- **WHEN** o último `REPORTED` não tem texto e `descricaoLesao` está nula
+- **THEN** a evidência traz só a data do reporte
 
 ### Requirement: Pedido de liberação entra na fila de atenção
 
@@ -144,6 +158,23 @@ lesão seguinte. A query dos eventos do episódio aberto SHALL NOT ter limite de
 - **WHEN** `app.coach.atencao.dor.enabled = false`, o atleta reportou lesão e pediu liberação
 - **THEN** a fila mostra `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA`, com a evidência de dor do pedido
 
+### Requirement: Os dois motivos de lesão não são cortados pelo teto da fila
+
+A fila SHALL NOT cortar por `MAX_ITENS` (20, em `CoachAttentionQueueServiceImpl`) os itens cujos
+`motivos` contenham `LESAO_REPORTADA` ou `LIBERACAO_SOLICITADA`: esses itens SHALL entrar sempre. O
+teto SHALL valer só para os demais itens, que continuam limitados a `MAX_ITENS` na mesma ordem, e a
+lista final SHALL poder passar de `MAX_ITENS`, mantendo a ordem por severidade e depois por peso. O
+valor de `MAX_ITENS` e o corte de severidade SHALL NOT mudar. A leitura do perfil
+(`getSinaisParaAtleta`) não é afetada.
+
+#### Scenario: Pedido entre mais de 20 itens elegíveis
+- **WHEN** 25 atletas têm `INATIVIDADE` (`ALTA`, peso 20) e um atleta tem só um pedido `PENDING` (`LIBERACAO_SOLICITADA`, `ALTA`, peso 15), e a fila roda
+- **THEN** o item do pedido aparece, os itens sem motivo de lesão são no máximo 20 e a lista tem 21 itens
+
+#### Scenario: Reporte entre mais de 20 itens elegíveis
+- **WHEN** há mais de 20 itens elegíveis de severidade e peso maiores ou iguais ao de um atleta com `LESAO_REPORTADA`, e a fila roda
+- **THEN** o item da lesão reportada aparece e o teto de 20 vale só para os itens sem motivo de lesão
+
 ### Requirement: Os motivos de lesão não geram sugestão de IA
 
 `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA` SHALL ficar em `MOTIVOS_IGNORADOS` do
@@ -211,6 +242,14 @@ Decisões de 16/12 que fecharam as questões abertas do delta de staging:
   `motivos`. Sem isso, `INATIVIDADE` (ALTA, peso 20) esconderia o pedido (peso 15) atrás de um card
   sem decisão (CA32).
 
+Decisões de 18/12 (revisão externa, achados 3 e 7):
+
+- **Teto da fila:** `LESAO_REPORTADA` e `LIBERACAO_SOLICITADA` escapam de `MAX_ITENS`. O teto passa a
+  contar só os itens sem esses motivos (CA38). Escolha de leitura: os itens protegidos entram além
+  dos 20, em vez de tomar vagas deles.
+- **Evidência do reporte:** o `text` do último `REPORTED`; sem texto, a `descricaoLesao` como
+  "Descrição anterior"; sem nenhuma, só a data (CA43).
+
 ## Cobertura de critérios de aceite
 
 | CA | Cenário |
@@ -238,3 +277,9 @@ Decisões de 16/12 que fecharam as questões abertas do delta de staging:
 | CA34 | Coberto em `athlete-injury-clearance`: Liberação depois de uma recusa do mesmo episódio |
 | CA35 | Coberto em `athlete-injury-clearance`: Liberação depois de uma recusa concorrente |
 | CA36 | Coberto em `athlete-injury-clearance`: Aceite de convite concorrente com o reporte |
+| CA37 | Coberto em `athlete-injury-clearance`: Atleta excluído tenta reportar |
+| CA38 | Pedido entre mais de 20 itens elegíveis (e: Reporte entre mais de 20 itens elegíveis) |
+| CA39 | Coberto em `athlete-injury-clearance`: Texto adversarial no prompt |
+| CA40 | Coberto em `athlete-injury-clearance`: Liberação de tipo reconhecido |
+| CA41, CA42 | Cobertos em `athlete-injury-clearance`: pontes de dor |
+| CA43 | Reporte sem texto cai na descrição anterior |
