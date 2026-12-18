@@ -1,25 +1,31 @@
 # Tasks — fix-atleta-edit-save-error
 
 Repositório afetado: `apps/menthoros-front` (branch `fix/fix-atleta-edit-save-error`, em worktree).
-Handoff de origem: HND-erro-edicao-atleta-20261218. **Implementação NÃO autorizada.**
+Origem: HND-erro-edicao-atleta-20261218. **Implementação NÃO autorizada.** Ordem: 1 → 2 → 3 → 4 → 5.
 
-## 1. Falha de salvamento chega ao diálogo
+## 1. Mensagem e `code` no diálogo (as duas telas)
 
-- [ ] 1.1 (CA2, CA5) Confirmar o formato do corpo do 400 de `PUT /api/v1/atletas/{id}` (Open Question 4) e escrever o teste do helper de mensagem: `ApiError` 409 e 400 com `body.message` devolvem a `message`; sem `body.message` devolve o texto padrão; erro que não é `ApiError` mantém sua mensagem. Generalizar o padrão de `seasonPlanError` em vez de duplicá-lo.
-- [ ] 1.2 (CA1, CA2, CA5) Teste primeiro, depois ajuste: `useCrud.updateAtleta` relança o erro com a mensagem do helper e não preenche o banner da listagem na falha. Registrar a mensagem exibida quando só o `loadAtletas()` pós-gravação falha (Open Question 5).
-- [ ] 1.3 (CA1, CA3, CA4) Teste de componente `AtletasList` + `AtletaDialog` (serviço simulado): 409 → diálogo aberto, valores preservados, mensagem do servidor, sem "Generic Error"; recusa → corrigir → salvar fecha; recusa → cancelar fecha; sucesso fecha e a lista mostra a alteração.
-- [ ] 1.4 (CA5) Mesmo teste com resposta 400 com `message`.
-- [ ] 1.5 Validação: `npm run lint && npm run build && npm run test:run`.
+- [ ] 1.1 (CA1, CA2, CA3) Teste primeiro, depois `descreverErroSalvarAtleta(error): { message; code? }` em `src/components/features/atleta/` (puro). Casos, com `ApiError` construído com `body` no formato real: 409 com `message`; 400 com `fields` (2 campos, sem repetição, ordem do corpo); 400 com `message`; 400 com `fields` vazio → texto padrão; 500 sem corpo → texto padrão; erro que não é `ApiError` → texto padrão; `body.code` string devolvido; nenhuma saída contém "Generic Error". verify: `npx vitest run <arquivo>`.
+- [ ] 1.2 (CA1, CA2, CA4, CA6) `AtletaDialog` usa a função no `catch` (substitui `error.message`). Testes de componente (hoje não há caso de rejeição em `AtletaDialog.test.tsx`): `onSave` rejeita com 409/400 em edição e em criação → diálogo aberto, valores preservados, mensagem esperada; digitar apaga a mensagem; corrigir e salvar chama `onClose`; Cancelar chama `onClose` sem nova chamada de `onSave`. verify: `npm run test:run`.
 
-## 2. Cobertura de fluxo crítico
+## 2. Admin (`useCrud` + `AtletasList`)
 
-- [ ] 2.1 Conferir se o E2E de `tests/e2e/atletas/` exercita a edição; se sim, estender com o cenário de recusa (409 simulado na rede). Se não for viável, registrar aqui o adiamento com motivo.
-- [ ] 2.2 Conferência manual em `/atletas` com 409 provocado. Validação: `npm run test:e2e` nos specs de atletas.
+- [ ] 2.1 (CA7, CA9) Teste primeiro de `useCrud` (serviço simulado): `updateAtleta` e `createAtleta` rejeitam com a **mesma instância** de `ApiError` recebida, com `loading:false` e `error:null` no estado; sucesso recarrega a lista; falha só no `loadAtletas` não rejeita e preenche `error` (comportamento atual). Depois relançar nos dois e recolocar `loading:false`. `deleteAtleta`/`loadAtletas` intocados. verify: `npm run test:run`.
+- [ ] 2.2 (CA7, CA8) Teste de integração `AtletasList` + `AtletaDialog` (serviço simulado, sem busca ativa): recusa 409 (edição e criação) mantém o diálogo aberto e sem banner; recusa → corrigir → salvar fecha e a lista mostra o valor novo; recusa → cancelar fecha sem gravar; sucesso fecha. `handleSave` deve funcionar sem alteração (a rejeição já impede o `handleCloseDialog`); só ajustar se o teste mostrar o contrário. verify: `npm run test:run`.
 
-## 3. Criação de atleta (decisão do fundador, 2026-12-18)
+## 3. Treinador (`CoachAthletesPage`)
 
-- [ ] 3.1 (CA6) Mesma mudança em `createAtleta` (relançar com a mensagem do helper, sem banner) e teste equivalente à 1.3 em modo de criação: recusa mantém o diálogo e os valores; sucesso fecha e o atleta aparece na lista. Validação: `npm run lint && npm run build && npm run test:run`.
+- [ ] 3.1 (CA1–CA6) Teste de componente de `CoachAthletesPage` com `AtletasService` simulado: editar com 409 → diálogo aberto, valores preservados, mensagem do servidor, sem "Generic Error"; 400 com `fields` → texto padrão + mensagens; criação com 409 → mensagem do servidor, não "Atleta já existe"; sucesso fecha e recarrega o roster. Se montar a página inteira for inviável, registrar aqui o motivo e cobrir o mesmo cenário pelo E2E da 4.1. **Sem alteração em `CoachAthletesPage.tsx`** (o erro já sobe). verify: `npm run test:run`.
+
+## 4. Fluxo crítico
+
+- [ ] 4.1 E2E em `tests/e2e/atletas/` (estender `editar-data-nascimento.spec.ts` ou novo spec), rota `/coach/athletes`, papel TECNICO: 409 simulado na rede ao editar → diálogo aberto com a mensagem do servidor; depois corrigir e salvar fecha. verify: `npm run test:e2e` nos specs de atletas.
+- [ ] 4.2 E2E do ADMIN em `/atletas`: se o helper de login do E2E suportar o papel `ADMIN`, cobrir o 409 na edição; senão registrar aqui o adiamento com motivo (CA7 fica coberta pela 2.2).
+
+## 5. Validação final
+
+- [ ] 5.1 `npm run lint && npm run build && npm run test:run`. Conferência manual: 409 e 400 provocados em `/coach/athletes` e em `/atletas`, edição e criação.
 
 ## Estimativa
 
-S (aprox. 0,5–1 dia). Uma mudança de comportamento em `useCrud`, um helper de mensagem e testes.
+S (aprox. 1 dia). Uma função pura, uma troca no `catch` do diálogo, relançar em duas funções do hook e testes.
