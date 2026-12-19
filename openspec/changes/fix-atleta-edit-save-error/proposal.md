@@ -71,6 +71,11 @@ erro do diálogo nunca recebe nada.
    `AtletasList.handleSave` então não chega ao `handleCloseDialog()` na falha. `deleteAtleta` e `loadAtletas` não mudam.
 4. Fora disso nada muda: backend, contrato, `request.ts`, `AtletasService`, `CoachAthletesPage`.
 
+## Ressalva: CA2 depende do backend (fundador, 2026-12-19)
+
+A conferência com backend real mostrou que o 400 de `@Valid` **não** chega com `fields`: `spring.mvc.problemdetails.enabled: true` (`application.yml:19`) põe o handler do Spring à frente do `GlobalExceptionHandler`, e o corpo é um `ProblemDetail` (`detail: "Invalid request content."`). A conferência 3 acima leu o handler, não a resposta.
+Até o backend ser corrigido, peso 301 e altura 99 mostram o texto padrão, com o diálogo aberto e os valores mantidos. O front já trata `fields` e não precisa mudar quando ele chegar. Vale para a parte de `fields` de CA2, CA6 e CA7. A correção é uma change própria de backend, **ainda não criada**, porque muda o corpo do 400 de validação em toda a API.
+
 ## Critérios de aceite
 
 Os critérios A1–A5 do handoff, **na redação da errata `8d83719` (por tela)**, estão mapeados na tabela. CA3, CA6, CA9 e CA10 não vêm do A1–A5 e têm origem declarada na segunda tabela. A criação é coberta por CA6 (treinador) e CA7 (admin). **A5 vale para 4xx:** o handoff diz "outro motivo informado pelo servidor"; o 5xx é exceção por decisão do fundador (2026-12-18), CA10. Cenários com resposta HTTP
