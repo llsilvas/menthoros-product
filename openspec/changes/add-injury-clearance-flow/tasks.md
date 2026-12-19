@@ -285,12 +285,18 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
 
 ## 5. Validação local
 
-- [ ] 5.1 Homelab (leitura): eventos e fase do plano depois de um ciclo reporte → pedido →
+- [x] 5.1 Homelab (leitura): eventos e fase do plano depois de um ciclo reporte → pedido →
       liberação. Esperado: `tb_injury_event` com `REPORTED` (autor `ATHLETE`), `CLEARANCE_REQUESTED`
       resolvido como `CONFIRMED` e `CLEARED` (autor `COACH`); `tb_atleta.tem_lesao = false` e
       `data_ultima_lesao` no dia da liberação; `historico_lesoes` com uma linha só `<data> —
       liberada` (ou `liberada (<tipo>)` quando a descrição casa fascite, canelite ou tendinite; CA40); a fila sem `LESAO_REPORTADA` nem `LIBERACAO_SOLICITADA`; a fase do plano em
       `RETURN_TO_TRAINING`.
+      Registro 2026-12-19: **aprovado**, com o backend `ab4839f` local em banco descartável (pg17, migrations até a V125),
+      tokens de teste e LLM simulado (não houve leitura no homelab). Ciclo por HTTP: reporte, pedido, ciência, liberação. `REPORTED`
+      e `CLEARANCE_REQUESTED` (`CONFIRMED`) de `ATHLETE`, `ACKNOWLEDGED` e `CLEARED` de `COACH`; `tem_lesao = false`,
+      `data_ultima_lesao = 2026-12-19`, `historico_lesoes = "2026-12-19 — liberada (fascite)"`; fila sem os dois motivos;
+      `planner_phase = RETURN_TO_TRAINING`. Recusas conferidas: `409 SEM_LESAO_ATIVA`, `409 LESAO_REPORTADA_NAO_VISTA`,
+      `403` do atleta na liberação. A fase só é gravada com `PLANNER_ENGINE_SHADOW=true` (padrão: desligado).
 
 ## Validação pós-deploy
 
