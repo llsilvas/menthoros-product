@@ -703,8 +703,8 @@ READY só depois de um novo parecer do spec-reviewer):
   gravar depois da anonimização; a janela é de uma transação e não é tratada aqui (CA37).
 - **Prompt:** `descricaoLesao` entra neutralizada (linha única, delimitada como dado, até 500
   caracteres), reusando `PosProvaSemanaAnterior.literalDePrompt` com limite parametrizado (CA39).
-  `historicoLesoes` antigo, com texto livre anterior a esta change, segue cru e não foi decidido:
-  fica como questão aberta.
+  `historicoLesoes`, que pode trazer texto livre do onboarding, entra do mesmo jeito (linhas unidas
+  por `; `), sem corte: a liberação mais recente é a última linha (decidido em 19/12, no QA).
 - **Histórico:** a liberação grava `<data> — liberada (<tipo>)` quando a descrição anterior casa
   `canelite`, `fascite` ou `tendinite`, com fonte única da lista entre a regra e o formatter, para as
   precauções por tipo continuarem disparando (CA40).

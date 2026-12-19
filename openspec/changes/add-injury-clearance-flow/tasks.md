@@ -249,6 +249,18 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
       não há mudança de contrato nem de backend (18/12).
       verify: teste Vitest (editar o sono com
       `doresMusculares = 5` salvo mantém 5; editar a própria dor envia o nível escolhido; editar o sono mantém o `observacoes` salvo) + gate do front.
+- [x] 4.2d Correções do QA (19/12). Front: `useInlineCheckin` guarda só as edições ainda não salvas sobre o
+      último check-in salvo (edição que falhou ou dor salva pelo modal não é mais sobrescrita, CA23) e envia
+      um POST por vez (CA41); a ponte de dor ignora o segundo toque; `conflictCode` só aceita os códigos
+      conhecidos e vai para `src/utils`. Backend: `historicoLesoes` neutralizado no prompt (D13); `CHECK` na
+      V125 (`request_status` só em `CLEARANCE_REQUESTED`); `registrarLiberacaoPeloCadastro` exige a
+      transação do chamador (`MANDATORY`). verify: um teste por correção + gate dos dois repositórios.
+- [x] 4.3d Detalhes do design que faltavam (19/12). Coach: o card diz o efeito de "Ciente" e de "Liberar"
+      (sem prometer 30 dias: depende de `PLANNER_ENGINE_ENABLED`), exemplo e legenda na observação, selo
+      "Modo seguro" no cabeçalho quando há reporte ou pedido em aberto, e a evidência do pedido traz "Lesão
+      registrada" e "Lesão desde". Atleta: exemplo no campo do reporte; no check-in com lesão ativa, o estado
+      vem antes dos cinco sinais e o pedido de volta depois, com "Estou sem dor" em destaque. verify: testes
+      do avaliador, do card e da Home + E2E `liberacao-lesao`.
 - [x] 4.3 Coach, Inbox: `REASON_LABEL`/`MOTIVO_TEXTO`, "Ciente" quando `motivos` contém
       `LESAO_REPORTADA` (design "Coach · dor reportada com Ciente"), decisão ("Manter restrição" /
       "Liberar" com observação opcional) quando `motivos` contém `LIBERACAO_SOLICITADA`, em
