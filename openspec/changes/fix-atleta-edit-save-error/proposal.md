@@ -5,9 +5,9 @@
 **Gaps:** nenhum — sem gap de portfólio; as pendências desta change estão em Open Questions e na seção de destino dos Minor
 **Evidências:** HND-erro-edicao-atleta-20261218 (menthoros-brain/10-Product/Engineering Handoffs/sem-iniciativa/HND-erro-edicao-atleta-20261218.md); errata do handoff (menthoros-brain, commit 8d83719: seção 2 corrigida, A1–A5 reescritos por tela); pareceres de DoR da spec `3a1db310` (arquivos gravados com o SHA anterior ao rebase, `ca957cf2`) em menthoros-brain/10-Product/Engineering Workflow/R11-Spec Harness/teste-fora-da-amostra/ (`DoR-spec-reviewer-…-ca957cf2.md`, `DoR-codex-…-ca957cf2.md`)
 **Interação:** a task 4.3 de `add-injury-clearance-flow` (409 `LESAO_REPORTADA_NAO_VISTA` no `AtletaDialog`) depende desta change e não deve reimplementar o tratamento do erro de salvamento. O caminho dela é `/coach/athletes` (`CoachAthletesPage.salvarAtleta` + `AtletaDialog`). Esta change deixa pronto o ponto onde ela se encaixa: a função `describeAthleteSaveError` (task 1.1) devolve `{ message, code }`, e o diálogo recebe o `ApiError` original. A 4.3 só acrescenta o texto por `code` ali.
-**Status:** proposta v6 (v1 `3a1db310`; v2 `0650cef5` após DoR NOT READY de v1; v3 `ddaa929f` com a regra do 5xx; v4 `9d992532` reconcilia a errata A1–A5; v5 `6b6e3ac2` fecha os Minor da rodada 3; v6 fecha os da rodada 4/5 e renomeia o helper). DoR READY até v5; v6 aguarda nova passada
+**Status:** proposta v6 (v1 `3a1db310`; v2 `0650cef5` após DoR NOT READY de v1; v3 `ddaa929f` com a regra do 5xx; v4 `9d992532` reconcilia a errata A1–A5; v5 `6b6e3ac2` fecha os Minor da rodada 3; v6 fecha os da rodada 4/5 e renomeia o helper). DoR READY na v6 (`3e60fef6`, spec-reviewer e Codex); em implementação desde 2026-12-19
 **Criado:** 2026-12-18
-**IMPLEMENTATION_AUTHORIZATION:** NOT_GRANTED
+**IMPLEMENTATION_AUTHORIZATION:** GRANTED (fundador, 2026-12-19, ao chamar o `/implement` após o `init`)
 
 Por que S/Fast: só `apps/menthoros-front`, nenhum contrato de API ou schema muda, sem risco de segurança ou multi-tenancy
 (a mensagem exibida já é devolvida pelo servidor hoje). Rollback: reverter o commit/PR; nada de contrato, schema ou dado.
@@ -79,7 +79,7 @@ simulada na camada do serviço (`AtletasService`) mais o `ApiError` com `body` n
 **Treinador (`/coach/athletes`, `CoachAthletesPage` + `AtletaDialog`)**
 - **CA1 (A1, A2)** — Given edição de atleta, When o servidor responde 409 com `message: "Operação não permitida: conflito de dados. Verifique os dados enviados e tente novamente."` (a mensagem real do handler de `DataIntegrityViolationException`, `GlobalExceptionHandler.java:219`), Then o diálogo permanece aberto com os valores digitados e exibe essa mensagem, sem nenhum texto "Generic Error".
 - **CA2 (A5)** — Given edição, When o servidor responde 400 com `fields: {pesoKg: "Peso máximo é 300kg", alturaCm: "Altura mínima é 100cm"}` (sem `message`; alcançável com peso 301 e altura 99, valores que o formulário aceita), Then o diálogo permanece aberto e exibe "Revise os dados informados: Peso máximo é 300kg; Altura mínima é 100cm" (mensagens na ordem em que vierem no corpo, sem garantia de ordem em produção), e não "Dados inválidos". Com 400 que traga `message`, exibe a `message`.
-- **CA3 (code)** — Given a recusa com `body.code` (ex.: `code: "LESAO_REPORTADA_NAO_VISTA"`, 409), Then o erro que chega ao `catch` do diálogo é o `ApiError` original (`status` e `body.code` intactos) e `describeAthleteSaveError` devolve esse `code`; a `message` exibida continua sendo a do servidor.
+- **CA3 (code)** — Given a recusa com `body.code` (ex.: `code: "LESAO_REPORTADA_NAO_VISTA"`, 409), Then o erro que chega ao `catch` do diálogo é o `ApiError` original (`status` e `body.code` intactos) e `describeAthleteSaveError` devolve esse `code`; a `message` exibida continua sendo a do servidor, exceto em 5xx, onde vale o CA10.
 - **CA4 (A1)** — Given uma recusa exibida (vale também para a criação), When o treinador corrige e salva com sucesso, Then o diálogo fecha; When cancela, Then fecha sem nova chamada de gravação; ao digitar, a mensagem some (`limparErro`, comportamento atual, preservado).
 - **CA5 (A5, sucesso)** — Given salvamento bem-sucedido, Then o diálogo fecha, o roster é recarregado e a lista mostra a alteração.
 - **CA6 (criação)** — Given o diálogo em modo de criação, When o servidor recusa (409 com `message`, 400 com `fields`), Then permanece aberto com os valores e exibe a mensagem pelas regras de CA1/CA2 — inclusive o 409 que hoje aparece como "Atleta já existe".
@@ -149,7 +149,7 @@ Pareceres: `DoR-spec-reviewer-…-e1bb84ca.md` (M1–M6) e `DoR-codex-…-e1bb84
 | Codex C4 / spec-reviewer (E2E ADMIN viável) | task 4.2 passa a obrigatória, sem cláusula de adiamento |
 | spec-reviewer M2 (3.1 e o diálogo mockado em `CoachAthletesPage.test.tsx:60`) | task 3.1: arquivo de teste novo com o `AtletaDialog` real; CA2, CA3 e CA6 provados por `/coach/athletes` |
 | Codex C3 (500 com `message`) | regra do 5xx explícita (Abordagem 1), CA10 e casos na task 1.1 |
-| spec-reviewer M6 (teste deve falhar na base) | linha `falha na base:` em cada task de teste (1.1, 1.2, 2.1, 2.2, 3.1) |
+| spec-reviewer M6 (teste deve falhar na base) | linha `falha na base:` em cada task de teste (1.1, 1.2, 2.1, 2.2, 2.3, 3.1, 3.2, 4.1, 4.2) |
 | Codex C2 (exemplo de CA2 inalcançável) | CA2 com peso 301 e altura 99; conferência manual da task 5.1 idem |
 | spec-reviewer M3 (ordem das mensagens) | Abordagem 1 e CA2: "na ordem em que vierem no corpo, sem garantia de ordem em produção" |
 | spec-reviewer M4 (mensagem do 409 em CA1) | CA1 usa a mensagem real de `GlobalExceptionHandler.java:219` |
@@ -164,7 +164,7 @@ Pareceres: `DoR-spec-reviewer-…-432955e1.md` e `DoR-codex-…-432955e1.md` (`4
 | Minor | Destino |
 |---|---|
 | Ambos: falha do `GET` antes do `PUT` em `useCrud.updateAtleta` sem cenário | CA7 cobre; task 2.1 (hook) e 2.3 (integração) com `verify:` |
-| Ambos: `falha na base:` da 1.1 não é asserção de defeito | task 1.1 reescrita: separa casos de regressão (passam na base) dos que provam o defeito, que ficam em 1.2/3.1 |
+| Ambos: `falha na base:` da 1.1 não é asserção de defeito | task 1.1 reescrita: separa casos de regressão (passam após implementar a função) dos que provam o defeito, que ficam em 1.2/3.1 |
 | spec-reviewer m1 (Riscos sobre E2E) | Riscos corrigido: `lista.spec.ts` roda como ADMIN em `/#/atletas` |
 | spec-reviewer m2 (stubs da 3.1) | task 3.1: copiar os stubs de `DataGrid`, `useCoachRoster` e `useOutletContext`, sem mockar `AtletaDialog` |
 | spec-reviewer m3 (observar `code`) | CA3/3.1: `describeAthleteSaveError` embrulhado em `vi.fn` (`vi.mock` com `importOriginal`); o teste afirma que recebeu a instância original do `ApiError` |
