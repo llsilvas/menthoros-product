@@ -256,7 +256,7 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
       `AtletaDialog`. Sem dependência de outra change. verify: testes do Inbox para "Ciente",
       "Manter restrição" (com e sem observação) e "Liberar", com `INATIVIDADE` principal + gate do
       front.
-- [ ] 4.3c **ADIADA (2026-12-18): `fix-atleta-edit-save-error` ainda sem autorização/merge.** Coach, texto do `409 LESAO_REPORTADA_NAO_VISTA` no `AtletaDialog` (CA45). **Pré-condição:**
+- [x] 4.3c (PR #252 mergeado em 2026-12-19) Coach, texto do `409 LESAO_REPORTADA_NAO_VISTA` no `AtletaDialog` (CA45). **Pré-condição:**
       merge de `fix-atleta-edit-save-error`, que entrega `describeAthleteSaveError`
       (`{ message, code }`) e o `ApiError` intacto até o `catch` do diálogo; esta task não reimplementa
       o tratamento do erro, só mapeia o `code` para o texto. O caminho é o do treinador:
