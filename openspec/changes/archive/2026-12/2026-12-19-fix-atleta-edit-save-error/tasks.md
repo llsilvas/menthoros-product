@@ -4,6 +4,9 @@ Repositório afetado: `apps/menthoros-front` (branch `fix/fix-atleta-edit-save-e
 Origem: HND-erro-edicao-atleta-20261218. **Implementação autorizada em 2026-12-19.** Ordem: 1 → 2 → 3 → 4 → 5.
 Em toda task de teste, o teste vem primeiro e **tem de falhar na base** pela asserção do defeito (linha `falha na base:`). Exceção declarada: a 1.1 só prova o contrato da função (na base o arquivo não compila); o defeito é provado em 1.2 e 3.1. Também o arquivo do `code` (3.2) falha na base por import ausente (`vi.mock` do módulo novo). "Base" = `develop` do front (`9e07606`, conferido no `init` de 2026-12-19) **sem** as tasks anteriores; seguindo a ordem 1→2→3, parte dos testes posteriores já passa com as correções anteriores, e casos de preservação (diálogo aberto com valores, cancelar) podem passar na base por já serem o comportamento atual do treinador.
 
+**Encerramento (2026-12-19):** front PR #252 mergeado em `develop` (`9bd91eb`). 11/11 tasks; sem validação pós-deploy. `/qa` pós-merge aprovado: lint, build e 3346 testes verdes; revisores e Codex sem Critical nem Important.
+**Adiado:** CA2 e a parte de `fields` de CA6 e CA7, que dependem de uma change própria de backend (o 400 de `@Valid` chega sem `fields`), **ainda não criada**. Ver "Ressalva" no `proposal.md`.
+
 Dependências: 1.1 → 1.2 → {3.1, 3.2, 4.1}; 1.2 + 2.1 → {2.2, 2.3, 4.2}; tudo → 5.1 → 5.2. O CA3 se lê com a precedência do CA10: em 5xx o `code` fica acessível, mas o texto é o padrão.
 Execução: lint, build e Vitest podem rodar em paralelo. O E2E **não** roda junto com o build no mesmo worktree: o `webServer` do `playwright.config.ts` também gera `dist`.
 
