@@ -387,8 +387,11 @@ depois de um rótulo que o marca como informação do atleta. Reusa `PosProvaSem
 (hoje limite 80, usado em `nomeProva`) com o limite parametrizado, em vez de segunda implementação. A
 restrição de intensidade do alerta de lesão ativa não depende do texto. A observação do treinador
 continua fora do prompt (CA13). `historicoLesoes` recebe o mesmo tratamento
-(19/12, QA): cada linha neutralizada, unidas por `; ` num só trecho rotulado como dado. Sem corte,
-porque a liberação mais recente é a última linha.
+(19/12, QA): cada linha neutralizada, unidas por `; ` num só trecho rotulado como dado. O
+trecho fica com os últimos 2000 caracteres, porque a liberação mais recente é a última linha; as
+precauções por tipo leem o histórico inteiro. A regra obrigatória de intervalado
+(`IntervaladoElegibilidadeService`) também interpolava a descrição crua, cortada em 80, e a gravava no
+log: ela deixa de levar o texto (19/12, segundo QA). A descrição já está nos dois pontos acima, rotulada.
 
 ## Riscos e mitigações
 

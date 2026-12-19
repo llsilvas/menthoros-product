@@ -477,8 +477,8 @@ só a mediana.
   `404` padrão (D6).
 - **Testes da task 1.3:** os testes que afirmam `data — descrição` em `AtletaServiceImplTest`
   (`liberaLesao`, `preservaHistorico`, `quebraDeLinhaViraEspaco`, `CA3`, `CA4b`) são reescritos com
-  o valor novo; a asserção não é removida nem afrouxada. O golden de prompt não muda (usa
-  `descricaoLesao`).
+  o valor novo; a asserção não é removida nem afrouxada. O golden de prompt não muda por
+  esta task (usa `descricaoLesao`); muda na 3b.5 (rótulo) e na 4.2e (regra obrigatória sem a descrição).
 - **Dois motivos no mesmo atleta:** `montarItem` consolida em um item por atleta; com os dois
   motivos, `primaryReason = LESAO_REPORTADA` (`CRITICA` vence `ALTA`, e 60 > 15 por peso), as
   evidências das duas fontes vão no mesmo item com a do principal primeiro; a ciência tira o
