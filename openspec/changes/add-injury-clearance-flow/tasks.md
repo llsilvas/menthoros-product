@@ -255,7 +255,7 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
       conhecidos e vai para `src/utils`. Backend: `historicoLesoes` neutralizado no prompt (D13); `CHECK` na
       V125 (`request_status` só em `CLEARANCE_REQUESTED`); `registrarLiberacaoPeloCadastro` exige a
       transação do chamador (`MANDATORY`). verify: um teste por correção + gate dos dois repositórios.
-- [ ] 4.2e Correções do segundo QA (19/12). Backend: a regra obrigatória de intervalado não leva mais a
+- [x] 4.2e Correções do segundo QA (19/12). Backend: a regra obrigatória de intervalado não leva mais a
       `descricaoLesao` (CA39; golden `com-lesao-ativa` regenerado só nessa linha), o histórico no prompt fica
       nos últimos 2000 caracteres, e "Reportada em", "Pedido em" e "Lesão desde" saem no dia de Brasília.
       Front: o toque pendente é enviado ao sair da Home e antes de "Mais detalhes"; a falha no primeiro
