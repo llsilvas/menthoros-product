@@ -320,6 +320,11 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
 
 **Estado:** VALIDATION_PENDING
 
+Engenharia concluída em 2026-12-20: backend #293 (`45961000`) e front #253 (`e1033e24`) mergeados em
+`develop` (ambiente de testes). Ainda não promovida a `main`: o D0 não ocorreu e nenhuma validação
+abaixo começou. Antes da promoção, confirmar `PLANNER_ENGINE_ENABLED` em produção: o texto do
+`AtletaDialog` supõe o planner desligado.
+
 - [ ] 5.2 Deploy em `develop` e depois em `main` (sem flag: entra ligada). Esperado em produção
       (leitura no banco): um reporte real do piloto cria `REPORTED` em `tb_injury_event`, o dado
       aparece em `GET /api/v1/atletas/me/home` (`temLesao` e `descricaoLesao`) e o atleta aparece na
