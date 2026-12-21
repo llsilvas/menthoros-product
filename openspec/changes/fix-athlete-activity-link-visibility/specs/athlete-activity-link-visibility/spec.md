@@ -5,8 +5,9 @@
 >
 > **Gap:** GAP-159. **Change:** `fix-athlete-activity-link-visibility`. Critérios A5 a A8 vêm do
 > handoff HND-vinculo-atividade-20261220 (lá A1 a A4). O A9 (lá A5) é leitura pós-deploy e vive na
-> `## Validação pós-deploy` do `tasks.md`, não aqui. Os trechos marcados "conforme Q<n>" dependem das
-> perguntas abertas do `proposal.md` e são reescritos quando o fundador responder.
+> `## Validação pós-deploy` do `tasks.md`, não aqui. As perguntas Q1 a Q6 do `proposal.md` foram
+> decididas pelo fundador em 2026-12-21 (HND-decisoes-onda-atleta-20261221); os cenários abaixo trazem
+> o valor decidido.
 >
 > **Superfície:** "a atividade" é o item da lista `RecentTrainingsList` em `/athlete/training/log`
 > (não há tela de detalhe da atividade; `design.md` D4). **Planejado visível ao atleta** = os dois
@@ -28,23 +29,23 @@ estiver, qual planejado é, com data e tipo.
 - **When** o atleta vê a atividade na lista
 - **Then** a tela mostra a data e o tipo do treino planejado, não só "vinculado"
 
-#### Scenario: A2 — atividade sem vínculo em dia com plano (conforme Q1)
+#### Scenario: A2 — atividade sem vínculo em dia com plano (Q1: A com o corte do A6)
 - **Given** uma atividade sem `treino_planejado_id` numa data em que o atleta tem treino planejado
   visível (dois níveis) ainda sem atividade vinculada
 - **When** o atleta vê a atividade na lista
 - **Then** a tela mostra explicitamente "não vinculada"
 
-#### Scenario: A6 — dia sem treino planejado não é falta de vínculo (regra-base, conforme Q1)
+#### Scenario: A6 — dia sem treino planejado não é falta de vínculo (Q1: A com o corte do A6)
 - **Given** uma atividade sem vínculo numa data em que o atleta não tem treino planejado visível
   (dois níveis)
 - **When** o atleta vê a atividade na lista
 - **Then** a tela não mostra "não vinculada" nem outro estado de falta de vínculo
 
-#### Scenario: A8 — saída do estado "não vinculada" (conforme Q2)
+#### Scenario: A8 — saída do estado "não vinculada" (Q2)
 - **Given** uma atividade exibida como "não vinculada"
 - **When** o atleta vê o estado
-- **Then** a tela orienta a falar com o treinador, ou o estado é declarado informativo; nenhum botão
-  de escrita é oferecido
+- **Then** a tela mostra uma linha de orientação para falar com o treinador; nenhum endpoint novo e
+  nenhum botão de escrita é oferecido
 
 ## Requirement: Estado interno de conciliação não chega ao atleta
 
@@ -80,12 +81,12 @@ planejado de plano fora da regra de visibilidade.
   o único planejado) e a vinculada não mostra data, tipo nem estado de vínculo; nada do treino em
   revisão é exposto
 
-#### Scenario: N7 — planejado do dia já vinculado a outra atividade (conforme Q6)
+#### Scenario: N7 — planejado do dia já vinculado a outra atividade (Q6)
 - **Given** um treino planejado visível já vinculado a uma atividade do atleta, e uma segunda
   atividade sem vínculo na mesma data
 - **When** o atleta vê a segunda atividade na lista
-- **Then** ela não mostra o planejado da primeira como seu; se mostra "não vinculada" ou nenhum
-  estado segue a resposta à Q6
+- **Then** ela não mostra o planejado da primeira como seu e não mostra nada: nem planejado, nem
+  "não vinculada"
 
 ## Requirement: Endpoints de conciliação inalterados
 
@@ -97,7 +98,7 @@ conciliação.
 - **When** um `ATLETA` tenta acessá-los
 - **Then** o acesso continua negado como hoje
 
-#### Scenario: N2 — planejado removido (conforme Q1)
+#### Scenario: N2 — planejado removido (Q1)
 - **Given** uma atividade cujo planejado foi removido
 - **When** o atleta vê a atividade na lista
 - **Then** nenhum planejado é mostrado e não há erro; o estado "não vinculada" segue a regra de A2/A6

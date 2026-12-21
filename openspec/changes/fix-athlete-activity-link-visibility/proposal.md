@@ -5,7 +5,7 @@ atleta)
 **Iniciativa:** INI-04
 **Gaps:** GAP-159
 **Evidências:** EV-20261205-256, EV-20261205-257, EV-20261205-342,
-HND-vinculo-atividade-20261220 (adendo do CPO de 2026-12-20,
+HND-vinculo-atividade-20261220, HND-decisoes-onda-atleta-20261221 (adendo do CPO de 2026-12-20,
 `menthoros-brain/10-Product/Engineering Handoffs/INI-04/HND-vinculo-atividade-20261220.md`)
 INI-04 = predicado único de visibilidade e publicação ao atleta. GAP-159 = P2 · CONFIRMED ·
 FRAGMENTED · HIGH · TWO_ROUTES.
@@ -16,9 +16,8 @@ FRAGMENTED · HIGH · TWO_ROUTES.
 
 - Proposta em 2026-12-14 (onda Atleta).
 - `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente.
-- **Decisão pendente do fundador (P-01, agora Q1):** o atleta apenas **vê** o vínculo (opção A), vê e
-  **contesta** (opção B, que exige endpoint de escrita e fila do treinador — outra classe de change),
-  ou vê com o corte do A6 (opção A com corte). Sem a decisão, a change fica em rascunho.
+- *Histórico:* a decisão P-01 (Q1) estava pendente do fundador entre a opção A (ver), a B (ver e
+  contestar) e a A com o corte do A6. **Decidida em 2026-12-21: A com o corte do A6** (ver Q1).
 - Backend conferido em `develop` `18a7ea65`.
 - 2026-12-20: refinada com o handoff HND-vinculo-atividade-20261220 (seções 2, 3, 4 e 7); linhas
   reconferidas em backend develop `4596100` e front develop `afeb5d7`. Tamanho e trilha não mudam.
@@ -32,9 +31,16 @@ FRAGMENTED · HIGH · TWO_ROUTES.
   de 63 casos sem defeito; a change não tem sinal de sucesso próprio (a leitura pós-deploy é baseline
   que ela declara não mover); e a proposta derivada da seção 8 do handoff (alerta antes do
   fechamento, ROI 1,6) ataca o efeito do mesmo vínculo ausente com retorno maior, o que abre a
-  pergunta de ordem (Q5). O estado da change não muda: segue em rascunho, `NOT_GRANTED`, sem arquivar.
+  pergunta de ordem (Q5). O estado da change não mudou naquele dia: seguiu em rascunho, `NOT_GRANTED`, sem arquivar.
   Achados da revisão incorporados: Q5, sinal indireto na métrica, A2 × A6 coerentes, superfície
   nomeada (D4), cenários N6 e N7 e a visibilidade em dois níveis (pre-mortem).
+- **2026-12-21 — respostas do fundador (HND-decisoes-onda-atleta-20261221, seção 7):** Q1 a Q6
+  decididas e registradas nas Open Questions e nos critérios. Com a Q1 = "A com o corte do A6", o
+  veredito da revisão de produto passa de **RECONSIDER para Refine**. Q5: a change entra na **5ª
+  posição** da onda, depois das quatro P1, sem esperar a derivada D4. Pre-mortem: incorporado na
+  revisão de 12-21 (N5, N6, N7, dois níveis); não se roda outro.
+- **Estado: Refine; aguarda init na 5ª posição da onda** (`/menthoros-workflow:implement init`, que
+  roda o DoR). `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED` até o init.
 
 ## Problema
 
@@ -69,7 +75,7 @@ re-corte, exibir "não vinculada" em toda atividade sem vínculo mostraria o est
 para uma atividade que só não tinha plano no dia — não é defeito e o atleta não tem o que fazer com
 ele (handoff, seção 2).
 
-## Escopo (opção A; o corte do A6 depende da Q1)
+## Escopo (opção A com o corte do A6, decidida na Q1 em 2026-12-21)
 
 - **Superfície (revisão de 2026-12-21, `design.md` D4):** o atleta não tem tela de detalhe da
   atividade. A única leitura das próprias atividades é o item da lista `RecentTrainingsList`, na página
@@ -80,7 +86,7 @@ ele (handoff, seção 2).
   Conferido em front `develop` `afeb5d7`.
 - Exibir no item da atividade do atleta o treino planejado correspondente (data e tipo) quando
   houver vínculo e o planejado for visível ao atleta nos dois níveis (ver N5).
-- Exibir o estado "não vinculada" nos termos de A2/A6, conforme a Q1.
+- Exibir o estado "não vinculada" só nos termos de A2/A6 (Q1), com a linha de orientação de A8 (Q2).
 - Leitura apenas: nenhum endpoint novo de escrita, nenhuma mudança de papel.
 
 ## Fora de escopo
@@ -91,16 +97,15 @@ ele (handoff, seção 2).
 - **Alerta antes do fechamento semanal** (handoff, seção 8): treino planejado cujo dia tem atividade
   importada sem vínculo vira sinal na fila do treinador antes de fechar como `PERDIDO`. Hoje `elegiveis`
   (`EncerramentoSemanaServiceImpl.java:188`, conferido em `4596100`) fecha só pelo status. Medido: 3
-  dos 30 `PERDIDO` tinham atividade sem vínculo no mesmo dia. **Candidata a Gate 3** (ROI do CPO 1,6);
-  não entra nesta change em nenhum caso (Q3).
+  dos 30 `PERDIDO` tinham atividade sem vínculo no mesmo dia. Derivada **D4, candidata a Gate 3 (T2),
+  sem change aberta** (ROI do CPO 1,6; Q3 decidida em 2026-12-21); não entra nesta change.
 
 ## Critérios de aceite
 
 - **A1.** Atividade vinculada mostra o estado e o planejado correspondente.
-- **A2** (conforme Q1). Atividade sem vínculo **em dia com treino planejado visível ao atleta** (dois
-  níveis, ver N5) mostra o estado "não vinculada" de forma explícita. Reescrito na revisão de
-  2026-12-21 para ficar coerente com A6: A2 não fala mais de dia sem plano. Se a Q1 for "A" pura, A6
-  sai e A2 volta a valer para toda atividade sem vínculo; a opção B segue na Q1.
+- **A2** (Q1 decidida: A com o corte do A6). Atividade sem vínculo **em dia com treino planejado
+  visível ao atleta** (dois níveis, ver N5) e ainda sem atividade vinculada (ver N7) mostra o estado
+  "não vinculada" de forma explícita. A2 não vale para dia sem plano (A6).
 - **A3.** Nenhum endpoint novo de escrita; os endpoints existentes mantêm `hasAnyRole` atual.
 - **A4.** A resposta do atleta não expõe dado de outro atleta (tenant e atleta do principal).
 
@@ -109,7 +114,7 @@ renumerados aqui para não colidir):
 
 - **A5** (HND A1). Atividade vinculada a treino planejado do próprio atleta mostra o planejado
   correspondente com **data e tipo**, não só "vinculado". Verifica-se com cenário com vínculo.
-- **A6** (HND A2; regra-base recomendada, conforme Q1). "Não vinculada" só aparece quando havia, no
+- **A6** (HND A2; regra decidida na Q1 em 2026-12-21). "Não vinculada" só aparece quando havia, no
   mesmo dia, treino planejado do atleta visível nos **dois níveis**: plano em
   `PlanoSemanalRepository.VISIVEL_AO_ATLETA` **e** treino fora de revisão
   (`TreinoPlanejadoRepository.TREINO_VISIVEL_AO_ATLETA` = `tp.revisaoPendente = false`,
@@ -118,17 +123,20 @@ renumerados aqui para não colidir):
 - **A7** (HND A3). Nenhum estado interno de conciliação (`NAO_PLANEJADO`, `AMBIGUO`, `PENDENTE`, nem
   os demais valores de `ReconciliationStatus`) é exibido ao atleta: o DTO do atleta não carrega o enum
   e o texto da tela não o reproduz. Verifica-se por revisão de DTO e texto, com teste.
-- **A8** (HND A4). Se o estado "não vinculada" aparecer, o atleta tem uma saída (orientação para falar
-  com o treinador) **ou** a spec declara explicitamente que o estado é informativo. A forma é a Q2.
+- **A8** (HND A4; Q2 decidida). O estado "não vinculada" traz uma **linha de orientação para falar
+  com o treinador**. Sem endpoint novo e sem botão de escrita.
 - **A9** (HND A5). A spec registra a leitura pós-deploy do GAP-159 **re-cortada** (vinculadas / em dia
   com treino planejado sem vínculo), não a razão bruta 8 de 71. A leitura e a consulta ficam na
-  `## Validação pós-deploy` do `tasks.md`; o limiar é a Q4.
+  `## Validação pós-deploy` do `tasks.md`. Q4 decidida: **sem limiar de efeito**; a leitura é
+  conferência do recorte, vinculadas em dia com plano visível (dois níveis) ÷ (vinculadas + sem
+  vínculo em dia com plano visível) **≥ 80% em 30 dias** a partir do deploy; baseline 8/12 = 67%.
 
 ## Cenários negativos
 
 - **N1.** Atividade importada com vínculo apontando para planejado de outro atleta: nada é exposto.
-- **N2.** Planejado removido: a atividade não mostra planejado e não dá erro. Com o corte do A6, o dia
-  deixa de ter plano e o estado "não vinculada" não aparece (conforme Q1).
+- **N2.** Planejado removido: a atividade não mostra planejado e não dá erro. Com o corte do A6 (Q1),
+  o dia deixa de ter plano e o estado "não vinculada" não aparece, salvo se restar outro planejado
+  visível sem atividade vinculada no mesmo dia (A2).
 - **N3.** Atleta sem nenhuma atividade: tela vazia preservada.
 - **N4.** Vínculo por decisão manual do treinador: o atleta vê o vínculo manual como vinculado.
 - **N5.** Treino planejado que falha qualquer um dos dois níveis de visibilidade (plano fora de
@@ -141,8 +149,8 @@ renumerados aqui para não colidir):
   e uma atividade vinculada a ele não mostra data nem tipo nem estado de vínculo. Nada vaza do
   treino em revisão.
 - **N7.** Atividade sem vínculo em dia cujo planejado visível já está vinculado a **outra** atividade
-  do atleta (acrescentado na revisão de 2026-12-21; conforme Q6): o planejado não é atribuído à
-  segunda atividade. Se ela mostra "não vinculada" ou nada é a Q6.
+  do atleta (acrescentado na revisão de 2026-12-21; Q6 decidida): o planejado não é atribuído à
+  segunda atividade e ela **não mostra nada** — nem planejado, nem "não vinculada".
 
 ## Métrica de sucesso
 
@@ -153,44 +161,60 @@ Do handoff (seção 3), lidas em produção, por tenant:
 
 **Esta change não move esses números:** ela só mostra ao atleta o vínculo que já existe; não muda a
 conciliação nem faz backfill. A leitura pós-deploy (A9) serve para confirmar que o estado exibido
-corresponde ao re-corte, não para medir melhora.
+corresponde ao re-corte, não para medir melhora. Q4 decidida em 2026-12-21: **sem limiar de efeito**;
+a leitura é conferência do recorte — vinculadas em dia com plano visível ≥ 80% em 30 dias a partir do
+deploy (baseline 8/12 = 67%: 8 vinculadas e 4 sem vínculo em dia com plano, 90 dias até 2026-12-20).
 
 **Sinal indireto candidato** (acrescentado na revisão de 2026-12-21; **a forma de medir é a
 confirmar**): o que indicaria que mostrar o vínculo serviu ao atleta e ao treinador. Candidatos: (a)
 atletas que abrem a lista de atividades (`/athlete/training/log`) depois do deploy, contra antes; (b)
 pedidos do atleta ao treinador sobre vínculo/aderência de uma atividade (mensagem no chat do
 treinador ou relato do treinador). Hoje não há evento de navegação nem marcação de mensagem que meça
-(a) ou (b); escolher o sinal e o jeito de medir é parte da Q5/Q4, e só então ele entra na
-`## Validação pós-deploy`.
+(a) ou (b). Com a Q4 decidida "sem limiar de efeito", nenhum desses sinais entra na
+`## Validação pós-deploy`; ficam só registrados aqui.
 
 ## Open Questions & Assumptions
 
 Do handoff, seção 7. Nenhuma vira critério de aceite: cada resposta muda o texto dos critérios acima.
-Todas são do fundador.
+Todas são do fundador. **Todas decididas em 2026-12-21** (HND-decisoes-onda-atleta-20261221, seção 7).
 
 - **Q1. P-01:** opção A (ver), opção B (ver e contestar) ou A com o corte do A6 (não exibir "não
   vinculada" em dia sem plano)? Recomendação do CPO: **A com o corte**; B é outra classe de change
   (endpoint de escrita + fila do treinador) e o número medido (4 de 71) não a justifica. O ROI de 0,85
   e o "não fazer agora nesta forma" (ver Status) referem-se ao recorte sem o corte. A resposta resolve
   o conflito A2 × A6 e o texto de N2.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** opção A com o corte do A6 (não exibir
+  "não vinculada" em dia sem treino planejado); o veredito vira Refine. Entrou em A2, A6, N2, Escopo,
+  Status e `design.md` D2.
 - **Q2. Saída do atleta:** o atleta pode avisar o treinador que a atividade não foi vinculada, sem
   endpoint novo (uma linha de orientação no estado "não vinculada")? Recomendação do CPO: sim. Se não,
   a spec declara o estado como informativo (A8).
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** linha de orientação para falar com o
+  treinador, sem endpoint novo. Entrou em A8 e `design.md` D3.
 - **Q3. Fora do DoR.** A proposta derivada (handoff, seção 8: alerta antes do fechamento) vira
   candidata a Gate 3? Decisão de roadmap; não entra nesta change em nenhum caso e o DoR não espera
   por ela.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** derivada D4 candidata a Gate 3 (T2), sem
+  change aberta. Entrou em Fora de escopo.
 - **Q4. Limiar de fechamento do GAP-159** para a leitura de A9. O A5 do handoff pede a leitura sem
   fixar limiar. Pergunta acrescentada no refine, não está no handoff.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** sem limiar de efeito: a leitura é
+  conferência do recorte (vinculadas em dia com plano visível ≥ 80% em 30 dias, baseline 8/12).
+  Entrou em A9, Métrica de sucesso e `tasks.md` 5.1.
 
 - **Q5. Ordem na onda** (acrescentada na revisão de 2026-12-21): a change entra na onda agora ou é
   adiada para depois da proposta derivada (alerta antes do fechamento, ROI 1,6, seção 8 do handoff)?
   É a pergunta de fundo do veredito RECONSIDER. Do fundador; não muda o escopo desta change, muda
   quando ela anda.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** entra na 5ª posição, depois das quatro
+  P1, sem esperar a derivada. Entrou no Status.
 - **Q6. Planejado já vinculado a outra atividade** (acrescentada na revisão de 2026-12-21): em dia
   cujo único planejado visível já está vinculado a outra atividade do atleta, a segunda atividade
   mostra "não vinculada" ou nada? Afeta N7. Pelo espírito do A6 (não cobrar quem não tem o que fazer),
   "nada" é o candidato natural, mas um treino duplo mal conciliado ficaria invisível; decisão do
   fundador.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** nada a mostrar quando o planejado já
+  está vinculado a outra atividade. Entrou em N7, A2 e `design.md` D5.
 
 Premissas:
 
@@ -200,9 +224,9 @@ Premissas:
 ## Riscos
 
 - **R1.** Exibir o vínculo pode gerar expectativa de correção que a opção A não entrega. Mitigação:
-  texto sem promessa de edição (A8/Q2); opção B é outra change.
+  texto sem promessa de edição, com a linha de orientação ao treinador (A8, Q2 decidida); opção B é outra change.
 - **R2.** "Não vinculada" em dia sem plano vira cobrança ao atleta por classificação automática
-  (restrição do handoff, seção 6). Mitigação: A6, A7 e Q1 antes do DoR.
+  (restrição do handoff, seção 6). Mitigação: A6 e A7, com a Q1 decidida (corte do A6).
 - **R3.** Calcular "havia treino planejado no dia" fora da regra de visibilidade expõe plano não
   aprovado ou treino em revisão. A regra tem dois níveis (plano e treino); aplicar só o do plano vaza
   treino com `revisaoPendente = true`. Mitigação: N5 e N6, reaproveitando os dois predicados como o

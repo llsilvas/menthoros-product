@@ -1,8 +1,8 @@
 # Design: fix-athlete-activity-link-visibility
 
 > Rascunho de 2026-12-20, escrito no refine com o handoff HND-vinculo-atividade-20261220. Mostra as
-> opções e onde cada uma toca o código. **Nenhuma decisão está tomada aqui:** Q1, Q2 e Q4 são do
-> fundador (ver `proposal.md`). Linhas conferidas em backend `develop` `4596100` e front `develop`
+> opções e onde cada uma toca o código. Q1 a Q6 decididas pelo fundador em 2026-12-21
+> (HND-decisoes-onda-atleta-20261221; ver `proposal.md`): D2, D3 e D5 registram a escolha. Linhas conferidas em backend `develop` `4596100` e front `develop`
 > `afeb5d7`.
 
 ## D1. De onde vem o vínculo na leitura do atleta
@@ -15,14 +15,14 @@
 O caminho do front também não aplica o segundo nível: `treinoRealizadoId` vem por treino do plano,
 e o recorte por `revisaoPendente` teria de ser refeito no front. O caminho do front não cobre a
 janela da lista; a opção de backend é a que cumpre A5/A6 para toda
-atividade listada. A escolha final é do `/implement`, depois da Q1.
+atividade listada. A escolha final é do `/implement` (a Q1 já está decidida).
 
 ## D2. O estado "não vinculada" (Q1)
 
 | Opção | O que o atleta vê | Custo |
 |---|---|---|
 | A | planejado quando vinculado; "não vinculada" em toda atividade sem vínculo (A2) | base |
-| A com corte (recomendação do CPO; regra-base da spec) | planejado quando vinculado; "não vinculada" só em dia com treino planejado visível nos dois níveis (A2, A6); dia sem plano não mostra estado | igual a A: o dado do dia já é necessário para A5 |
+| **A com corte — decidida (Q1, 2026-12-21)** | planejado quando vinculado; "não vinculada" só em dia com treino planejado visível nos dois níveis (A2, A6); dia sem plano não mostra estado | igual a A: o dado do dia já é necessário para A5 |
 | B | A + contestação | endpoint de escrita + fila do treinador; outra change |
 
 Medido: sem o corte, 59 de 63 estados "não vinculada" cairiam em dia sem plano.
@@ -32,6 +32,8 @@ Medido: sem o corte, 59 de 63 estados "não vinculada" cairiam em dia sem plano.
 - **Orientação:** uma linha de texto no estado "não vinculada" sugerindo falar com o treinador; sem
   endpoint, sem botão de escrita.
 - **Informativo:** sem orientação, e a spec declara o estado como informativo (A8).
+
+**Decidida (Q2, 2026-12-21): orientação**, uma linha no estado "não vinculada"; sem endpoint novo.
 
 ## D4. Superfície do atleta (revisão de 2026-12-21)
 
@@ -55,10 +57,10 @@ para a janela inteira.
 ## D5. Atividade em dia cujo planejado já tem outra atividade (Q6)
 
 O vínculo é 1:1 (`tp.treinoRealizado`). A regra do "dia com plano" de A2 considera só planejado
-visível **ainda sem atividade vinculada**; a atividade extra num dia já cumprido cai em N7, cujo texto
-depende da Q6.
+visível **ainda sem atividade vinculada**; a atividade extra num dia já cumprido cai em N7. **Decidida (Q6, 2026-12-21): nada a mostrar** — nem
+planejado, nem "não vinculada".
 
 ## Fora deste design
 
-Alerta antes do fechamento semanal (handoff, seção 8; Q3) e o limiar do gap (Q4, só validação
-pós-deploy).
+Alerta antes do fechamento semanal (handoff, seção 8; Q3: derivada D4, candidata a Gate 3, sem change
+aberta) e o limiar do gap (Q4, só validação pós-deploy).
