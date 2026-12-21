@@ -30,7 +30,8 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 ## 1. RED — backend
 
 - [ ] 1.1 Teste: concluir treino planejado grava `REALIZADO` e vínculo ao realizado (A1, A6).
-- [ ] 1.2 Teste: plano fora de `VISIVEL_AO_ATLETA` não recebe vínculo; reaberto recebe (A5, A5b, N1).
+- [ ] 1.2 Teste: plano fora de `VISIVEL_AO_ATLETA` não recebe vínculo; treino com `revisaoPendente` em
+      plano visível também não; reaberto sem revisão pendente recebe (A5, A5b, N1).
 - [ ] 1.3 Teste: parcial grava `PARCIAL` (A3).
 - [ ] 1.4 Teste: clique duplo não duplica, com duas transações reais e retry após resposta perdida (N2,
       R6).

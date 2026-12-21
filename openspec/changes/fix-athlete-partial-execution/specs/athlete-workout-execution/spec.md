@@ -22,7 +22,8 @@ manual.
 
 #### Scenario: N1 — plano fora da visibilidade não vincula
 - **Given** um treino planejado cujo plano está fora de `VISIVEL_AO_ATLETA` na data (nunca aprovado,
-  `REJEITADO`, ou `AGUARDANDO_REVISAO` sem reabertura)
+  `REJEITADO`, ou `AGUARDANDO_REVISAO` sem reabertura), ou um treino com `revisaoPendente = true` em
+  plano visível
 - **When** o atleta registra a execução
 - **Then** nenhum vínculo é criado e o plano não muda de estado
 
@@ -100,7 +101,8 @@ O registro manual DEVE continuar funcionando para treino sem planejado correspon
 - **Given** um treino planejado de plano em `AGUARDANDO_REVISAO` com `motivoReabertura`, visível ao
   atleta
 - **When** o atleta toca "Concluí o treino"
-- **Then** a conclusão grava estado e vínculo como num plano aprovado
+- **Then** a conclusão grava estado e vínculo como num plano aprovado, desde que o treino não esteja
+  com revisão pendente
 
 #### Scenario: N8 — pulo não apaga o parcial
 - **Given** um treino planejado de hoje em `PARCIAL`

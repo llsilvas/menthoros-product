@@ -94,8 +94,10 @@ no `develop` atual — o botão existe; o defeito é o destino dele.
 - A spec declara qual leitor do estado de execução manda para o parcial e quanto ele vale (pergunta
   aberta Q2; A7).
 - O registro manual continua existindo para o treino avulso e, quando casar com um planejado, segue
-  a regra de visibilidade canônica (`PlanoSemanalRepository.VISIVEL_AO_ATLETA`: `APROVADO`, ou
-  `AGUARDANDO_REVISAO` reaberto), que o match já aplica.
+  a regra de visibilidade canônica, que tem **dois níveis** e o match já aplica os dois
+  (`TreinoPlanejadoRepository.java:153-154`): plano visível (`PlanoSemanalRepository.VISIVEL_AO_ATLETA`:
+  `APROVADO`, ou `AGUARDANDO_REVISAO` reaberto) **e** treino fora de revisão
+  (`TreinoPlanejadoRepository.TREINO_VISIVEL_AO_ATLETA`: `revisaoPendente = false`).
 - O pulo do dia passa a recusar treino em `PARCIAL` (transição `PARCIAL → PERDIDO` proibida).
 
 ## Fora de escopo
@@ -121,9 +123,11 @@ no `develop` atual — o botão existe; o defeito é o destino dele.
   completo e não empurra para "pulei" (handoff, seção 3): se o parcial for desconfortável, o atleta
   declara completo e a aderência continua inflada para o treinador.
 - **A4.** Registro manual de treino avulso (sem planejado correspondente) continua funcionando igual.
-- **A5.** Plano fora da regra de visibilidade canônica (`VISIVEL_AO_ATLETA`) não recebe vínculo pelo
-  match manual nem pela conclusão: nunca aprovado, `REJEITADO`, ou `AGUARDANDO_REVISAO` sem
-  reabertura. Plano reaberto em `AGUARDANDO_REVISAO` continua visível e aceita a conclusão.
+- **A5.** Treino fora da regra de visibilidade canônica não recebe vínculo pelo match manual nem pela
+  conclusão: plano fora de `VISIVEL_AO_ATLETA` (nunca aprovado, `REJEITADO`, ou `AGUARDANDO_REVISAO`
+  sem reabertura) **ou** treino com `revisaoPendente = true` (`TREINO_VISIVEL_AO_ATLETA`). Plano
+  reaberto em `AGUARDANDO_REVISAO` continua visível, e seus treinos sem revisão pendente aceitam a
+  conclusão.
 - **A6.** Teste assere o vínculo novo em banco (não só o status), e a ausência de vínculo em plano não
   aprovado.
 
