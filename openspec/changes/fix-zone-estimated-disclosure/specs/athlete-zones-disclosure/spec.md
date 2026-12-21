@@ -66,7 +66,7 @@ treinador (`/api/v1/coach/atletas/{atletaId}/zonas`) não serve de fonte.
 #### Scenario: A2 — ponta a ponta
 - **Given** um atleta autenticado com zona estimada
 - **When** chama o endpoint de zonas do atleta
-- **Then** a resposta traz o sinal de estimativa (`zonaEstimada: boolean`, nome do `design.md` D1
+- **Then** a resposta traz o sinal de estimativa (`zonesEstimated: boolean`, nome do `design.md` D1 (renomeado de `zonaEstimada` na implementação, 2026-12-21: identificador novo em inglês pela ADR-0007 do backend)
   opção A, o mesmo no DTO do backend e no tipo do front) junto de z1..z5 e `duracaoTotalSegundos`
 - **And** a tela que consome essa resposta exibe o aviso
 

@@ -19,7 +19,7 @@ que devolve `ZonaDistribuicaoDto` (`ZonaDistribuicaoDto.java:12-31`). O sinal vi
 
 | Opção | O que muda | Toca | Trilha |
 |---|---|---|---|
-| A. Campo aditivo no endpoint do atleta (recomendação do CPO, implícita em A2) | `ZonaDistribuicaoDto` ganha `boolean zonaEstimada`, calculado em `AtletaProgressServiceImpl.getDistribuicaoZonas` (`:112-133`) com `AncorasZonas.de(atleta, null)` | backend: DTO, service, IT do controller; front: `AthleteZones` (`AthleteProgress.ts:11-18`), `buildZonesReading` (`buildProgressReadings.ts:95`), `ZonesBlock.tsx` | Full |
+| A. Campo aditivo no endpoint do atleta (recomendação do CPO, implícita em A2) | `ZonaDistribuicaoDto` ganha `boolean zonesEstimated`, calculado em `AtletaProgressServiceImpl.getDistribuicaoZonas` (`:112-133`) com `AncorasZonas.de(atleta, null)` | backend: DTO, service, IT do controller; front: `AthleteZones` (`AthleteProgress.ts:11-18`), `buildZonesReading` (`buildProgressReadings.ts:95`), `ZonesBlock.tsx` | Full |
 | B. Endpoint novo de leitura das âncoras para o atleta (`/atletas/me/zonas`) | novo controller `hasRole('ATLETA')` reusando `AncorasZonas` | backend maior (controller, autorização, teste de tenant); front: hook novo | Full |
 | C. Front-only | o atleta não pode chamar o endpoint do treinador (`CoachAthleteZonesController.java:31`); não há dado legível | — | **Não cumpre A2** |
 

@@ -1,7 +1,10 @@
 # Tasks: fix-zone-estimated-disclosure
 
 `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR READY em 2026-12-21 (spec-reviewer; passada
-cruzada do Codex dispensada pelo fundador na mesma data, ver 0.7). Init em 2026-12-21. Q1 a Q5 decididas em 2026-12-21
+cruzada do Codex dispensada pelo fundador na mesma data, ver 0.7). Init em 2026-12-21.
+Implementação autorizada pelo fundador em 2026-12-21 (`/menthoros-workflow:implement run`). Backend
+`0277b2f` e front `47c510d` na branch `fix/fix-zone-estimated-disclosure`. Nome do campo:
+`zonesEstimated` (o design dizia `zonaEstimada`; identificador novo em inglês pela ADR-0007 do backend). Q1 a Q5 decididas em 2026-12-21
 (HND-decisoes-onda-atleta-20261221): trilha Full · S, D1 opção A, regra "estimada" =
 `fcLimiarEstimada` e `modo_zonas_fc != MANUAL`.
 
@@ -54,50 +57,58 @@ Front: `src/features/athlete`, `src/types`.
 
 ## 1. RED — backend
 
-- [ ] 1.1 Teste do serviço: zona estimada e zona medida produzem o sinal pela regra decidida
+- [x] 1.1 Teste do serviço: zona estimada e zona medida produzem o sinal pela regra decidida
       (`fcLimiarEstimada` e `modo_zonas_fc != MANUAL`), incluindo FC máxima medida com limiar ausente
       (aviso), limiar medido com FC máxima ausente (sem aviso) e modo MANUAL com limiar ausente (sem
       aviso); o sinal usa a mesma âncora de `identificarZonaFC` na classificação das etapas
       (A1, A8, R2, R4). O teste de A8 usa o `ZonaTreinoService` real, sem mock de
       `identificarZonaFC`, e inclui limiar e FC máxima ausentes ao mesmo tempo (R5).
       verify: `./mvnw test -Dtest=AtletaProgressServiceImplTest` vermelho antes da 2.2, verde depois.
-- [ ] 1.2 IT do controller: `GET /api/v1/atletas/me/metricas/zonas` com token `ATLETA` devolve o sinal
+- [x] 1.2 IT do controller: `GET /api/v1/atletas/me/metricas/zonas` com token `ATLETA` devolve o sinal
       junto de z1..z5, sem alterar os valores (A2, A6); autorização atual preservada (N5).
       verify: IT vermelha antes da 2.1, verde depois; `./mvnw clean verify` no fim da seção 2.
 
 ## 2. GREEN — backend
 
-- [ ] 2.1 Campo aditivo em `ZonaDistribuicaoDto` (D1 opção A).
+- [x] 2.1 Campo aditivo em `ZonaDistribuicaoDto` (D1 opção A).
       verify: 1.2 verde; nenhum teste existente de `ZonaDistribuicaoDto` alterado.
-- [ ] 2.2 Cálculo do sinal em `getDistribuicaoZonas` reusando `AncorasZonas`: `fcLimiarEstimada()` e
+- [x] 2.2 Cálculo do sinal em `getDistribuicaoZonas` reusando `AncorasZonas`: `fcLimiarEstimada()` e
       modo FC != MANUAL (`fcLimiarEstimada()` sozinho não olha o modo).
       verify: 1.1 verde nos quatro casos.
 
 ## 3. RED — front
 
-- [ ] 3.1 Teste do adaptador: sinal propagado sem alterar os percentuais (A6).
-- [ ] 3.2 Teste do bloco de zonas: aviso com zona estimada e sem aviso com medida (A1).
-- [ ] 3.3 Teste de resposta sem o campo (N1, A7).
+- [x] 3.1 Teste do adaptador: sinal propagado sem alterar os percentuais (A6).
+- [x] 3.2 Teste do bloco de zonas: aviso com zona estimada e sem aviso com medida (A1).
+- [x] 3.3 Teste de resposta sem o campo (N1, A7).
       verify (3.1-3.5): `npm run test:run` vermelho antes da seção 4, verde depois.
-- [ ] 3.4 Teste da página: com `duracaoTotalSegundos = 0`, estado vazio sem aviso (A3, N2).
-- [ ] 3.5 Teste do texto do aviso: voz do treinador, texto base "seu treinador ainda não mediu seu
+      Feito 2026-12-21: 4 vermelhos antes da seção 4, 3420/3420 verdes depois. A 3.5 fixa o texto base da
+      Q3 ("Seu treinador ainda não mediu seu limiar: estas zonas são uma estimativa."); se a 0.8 trocar
+      "mediu" por "registrou", muda a string em `ZonesBlock.tsx` e nos testes que a citam.
+- [x] 3.4 Teste da página: com `duracaoTotalSegundos = 0`, estado vazio sem aviso (A3, N2).
+- [x] 3.5 Teste do texto do aviso: voz do treinador, texto base "seu treinador ainda não mediu seu
       limiar" (Q3, A4).
 
 ## 4. GREEN — front
 
-- [ ] 4.1 Estender `AthleteZones` com o sinal.
-- [ ] 4.2 Propagar em `buildZonesReading`.
-- [ ] 4.3 Renderizar o aviso no `ZonesBlock`, um por bloco, sem quebrar o layout móvel (N3, N4).
+- [x] 4.1 Estender `AthleteZones` com o sinal.
+- [x] 4.2 Propagar em `buildZonesReading`.
+- [x] 4.3 Renderizar o aviso no `ZonesBlock`, um por bloco, sem quebrar o layout móvel (N3, N4).
       verify (4.1-4.3): 3.1-3.5 verdes; `npm run lint && npm run build`.
 
 ## 5. Verificação
 
-- [ ] 5.0 `clean verify` verde no backend (se tocado); `npm run lint && npm run build && npm run
-      test:run` no front. Nenhuma alteração de valor de zona em snapshot de teste existente. E2E
-      `tests/e2e/athlete/progress.spec.ts` com variante que traz o sinal; antes do PR `develop → main`,
-      conferir no ambiente de testes endpoint real → tela com um atleta estimado e um medido, com o
-      backend publicado antes do front (R6, R7).
-      verify: saídas verdes dos comandos acima e captura do ambiente de testes anexada ao PR.
+- [x] 5.0 `clean verify` verde no backend; `npm run lint && npm run build && npm run test:run` no
+      front. Nenhuma alteração de valor de zona em snapshot de teste existente. E2E
+      `tests/e2e/athlete/progress.spec.ts` com variante que traz o sinal (R6). A conferência no ambiente
+      de testes foi para a 5.2 (só roda depois do merge em `develop`).
+      verify: saídas verdes dos comandos acima.
+      Feito 2026-12-21: backend `clean verify` 15860 testes (490 pulados, preexistentes) + 431 IT, 0
+      falhas; front lint limpo, build ok, 3420/3420 unitários, E2E `progress.spec.ts` 4/4.
+      QA (`/menthoros-workflow:qa`): code-reviewer, security-reviewer, frontend-reviewer e
+      clean-code-reviewer sem Critical; único Major é a decisão de texto da 0.8. Minor acolhido: asserção
+      de `$.zonesEstimated` no teste do controller (`6e88fa1`). Minor descartado: MANUAL com faixas nulas
+      (proibido por `ck_atleta_zonas_manuais_fc`, V108).
 
 ## Validação pós-deploy
 
@@ -115,3 +126,8 @@ GAP-150 não fecha aqui.
   - sinal de efeito (revisão de produto de 2026-12-21), sem alvo: atletas com `data_ultimo_teste_fc`
     posterior à data do deploy em `main`, contra o baseline de 1 de 10 com `data_ultimo_teste_fc`
     (2026-12-20); registrar a contagem e a data da leitura
+
+- [ ] 5.2 Antes do PR `develop → main`: no ambiente de testes, endpoint real → tela de progresso com um
+      atleta estimado e um medido; backend publicado antes do front (R6, R7).
+  - responsável: fundador ou engenharia · evidência: resposta do endpoint e captura da tela de cada
+    atleta, com a data e o SHA observado no ambiente · prazo: antes da promoção para `main`
