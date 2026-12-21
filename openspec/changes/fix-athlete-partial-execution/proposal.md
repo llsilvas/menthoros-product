@@ -144,8 +144,10 @@ renumerados aqui para não colidir):
 - **A10** (HND A4). A spec declara a leitura de verificação pós-deploy do GAP-148 (taxa de realizados
   com vínculo ao planejado; taxa semanal de `PARCIAL`) e o limiar que fecha o gap. O limiar é decisão
   do fundador (Q6); a leitura e as consultas ficam na `## Validação pós-deploy` do `tasks.md`. O
-  denominador conta só realizados com `data_treino` a partir do deploy em `main`: sem backfill, o
-  histórico (2/48) não muda e diluiria a taxa.
+  denominador conta só realizados com `data_treino` a partir do deploy em `main` **e em dia com
+  treino planejado visível ao atleta**: sem backfill, o histórico não muda e diluiria a taxa; e
+  atividade em dia sem plano não tem com o que vincular (59 de 63 sem vínculo em 90 dias, medido pelo
+  CPO em 2026-12-20, HND-vinculo-atividade-20261220).
 
 ## Cenários negativos
 
@@ -163,7 +165,10 @@ renumerados aqui para não colidir):
 
 Do handoff (seção 3), medida depois do deploy:
 
-- taxa de realizados com vínculo ao planejado (baseline 2/48 em 2026-12-05);
+- taxa de realizados com vínculo ao planejado, **só em dia com treino planejado**. Baseline recortado:
+  8 de 12 nos 90 dias até 2026-12-20 (8 vinculados + 4 em dia planejado sem vínculo; as outras 59
+  atividades sem vínculo caíram em dia sem plano). A razão bruta antiga (2/48 em 2026-12-05; 8/71 em
+  2026-12-20) mede sobretudo dias sem plano e não serve de baseline;
 - taxa semanal de `PARCIAL` entre os planejados da semana;
 - divergência entre aderência e fila em dia com treino parcial = 0.
 
@@ -176,7 +181,10 @@ acima, não os substitui. Todas são do fundador.
 
 - **Q1. Representação do parcial:** estado + fração (etapas concluídas ou duração feita ÷ planejada),
   ou só o estado? Recomendação do CPO: estado + fração; a aderência lê a fração e a fila separa parcial
-  de perdido. Substitui a antiga decisão 0.2.
+  de perdido. Substitui a antiga decisão 0.2. Pelo HND-pulo-declarado-20261220, esta resposta fixa
+  também o vocabulário de estado da onda Atleta (`fix-weekly-close-jump-reason` e
+  `fix-analysis-block-reason` mexem no mesmo terreno); a recomendação ali é não criar valor novo no
+  enum quando o estado puder ser derivado.
 - **Q2. Qual leitor manda:** o mesmo treino parcial conta em aderência, na fila, ou em ambos? Ligada à
   exceção do "Fora de escopo". Vale para os três leitores: `MetricasAdesaoService`, a fila e o
   `AdherenceCalculator` (quatro semanas, semanal e progressão).

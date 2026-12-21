@@ -79,11 +79,13 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 Leitura do GAP-148 (A10, handoff HND-parcial-execucao-20261220 A4). O gap não fecha no merge.
 
 - [ ] 5.1 Leitura em produção, por semana, a partir do deploy em `main` (D0): taxa de realizados com
-      `treino_planejado_id` (baseline 2/48 em 2026-12-05) e taxa semanal de `PARCIAL` entre os
+      `treino_planejado_id` em dia com planejado (baseline recortado 8/12, 90 dias até 2026-12-20) e
+      taxa semanal de `PARCIAL` entre os
       planejados da semana; mais a divergência entre aderência e fila em dia com parcial (alvo 0).
       Consultas de leitura, por tenant:
-      - vínculo: em `tb_treino_realizado` com `data_treino >= D0`, `count(treino_planejado_id)` ÷
-        `count(*)` (o histórico fica fora do denominador: sem backfill, ele só diluiria a taxa);
+      - vínculo: em `tb_treino_realizado` com `data_treino >= D0` **e** com treino planejado visível
+        do mesmo atleta na mesma data, `count(treino_planejado_id)` ÷ `count(*)`; fora do denominador
+        o histórico (sem backfill) e as atividades em dia sem plano (nada a vincular);
       - parcial: em `tb_treino_planejado` com `data_treino` na semana, linhas com
         `status_treino = 'PARCIAL'` ÷ total da semana;
       - divergência: para cada planejado `PARCIAL`, comparar o valor da aderência diária do dia com a
