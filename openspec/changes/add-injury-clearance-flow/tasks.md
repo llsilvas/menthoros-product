@@ -322,9 +322,11 @@ Só começam com a spec em READY. Cada task é teste vermelho primeiro, depois o
 
 Engenharia concluída em 2026-12-20: backend #293 (`45961000`) e front #253 (`e1033e24`) mergeados em
 `develop` (ambiente de testes). Promovida a `main` em 2026-12-20: backend #294 (merge 19:01 UTC) e
-front #256 (18:59 UTC); `45961000` e `e1033e24` são ancestrais de `origin/main`. **D0 provisório =
-2026-12-20** (data do merge em `main`); o deploy em `production` não foi observado (SHA no ambiente
-não lido), então o estado não sobe para `DEPLOYED`. Prazo derivado da 5.2: 2026-12-27. Não há
+front #256 (18:59 UTC); `45961000` e `e1033e24` são ancestrais de `origin/main`. **Deploy em
+`production` observado — D0 = 2026-12-20:** deployment Railway (GitHub Deployments, ambiente
+`robust-expression / production`) do backend `0220c6f7` com status `success` às 19:02 UTC e do front
+`844a3041` com `success` às 22:37 UTC; os dois SHAs contêm os da change. O estado segue
+`VALIDATION_PENDING` porque a validação abaixo não começou. Prazo da 5.2: 2026-12-27. Não há
 registro de que `PLANNER_ENGINE_ENABLED` em produção foi confirmado antes da promoção: o texto do
 `AtletaDialog` supõe o planner desligado — conferir junto da 5.2. Nenhuma validação abaixo começou.
 
