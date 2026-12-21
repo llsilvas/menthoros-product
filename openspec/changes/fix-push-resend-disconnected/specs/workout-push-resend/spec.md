@@ -1,19 +1,29 @@
 # Spec delta: workout-push-resend
 
 > Capability: o plano aprovado sem canal conectado não se perde — o envio fica pendente e é reenviado
-> quando o canal for conectado.
+> quando o canal (Garmin ou intervals.icu) for conectado.
 >
-> **Gap:** GAP-147. **Change:** `fix-push-resend-disconnected`.
+> **Gap:** GAP-147. **Change:** `fix-push-resend-disconnected`. Critérios A6 a A9 vêm do handoff
+> HND-push-sem-canal-20261220 (lá A1 a A4). O A10 (lá A5) é leitura pós-deploy e vive na
+> `## Validação pós-deploy` do `tasks.md`, não aqui. Os trechos marcados "conforme Q<n>" dependem das
+> perguntas abertas do `proposal.md` e são reescritos quando o fundador responder.
 
 ## Requirement: Descarte por ausência de canal é persistido
 
-Quando o push é descartado porque não há canal conectado, o sistema DEVE gravar estado persistido de
-não sincronizado no treino, em vez de apenas registrar log.
+Quando o push é descartado porque não há canal conectado, o treino DEVE ficar em estado persistido
+de não sincronizado (`NAO_SINCRONIZADO` ou estado novo, conforme Q1), distinguível de
+`ERRO_TEMPORARIO`, `AGUARDANDO_RETRY` e `ERRO_LIMITE_RATE`.
 
-#### Scenario: A1 — aprovação sem canal
-- **Given** um plano aprovado e nenhuma conexão ativa do atleta
+#### Scenario: A1/A6 — aprovação sem canal
+- **Given** um plano aprovado e nenhuma conexão ativa do atleta, nem Garmin nem intervals.icu
 - **When** o evento de aprovação é processado
-- **Then** o treino fica em estado persistido de não sincronizado
+- **Then** o treino fica, em banco, no estado de não sincronizado decidido na Q1, e não em nenhum dos
+  três estados de retry
+
+#### Scenario: N1 — sem canal e sem conexão posterior
+- **Given** um treino descartado por ausência de canal
+- **When** nenhuma conexão acontece
+- **Then** o treino nunca é marcado como sincronizado
 
 #### Scenario: N4 — plano não aprovado
 - **Given** um plano não aprovado
@@ -22,30 +32,65 @@ não sincronizado no treino, em vez de apenas registrar log.
 
 ## Requirement: Reenvio ao conectar o canal
 
-Conectado o canal, o sistema DEVE reenviar os treinos em estado de não sincronizado, de forma
-idempotente.
+Conectado o canal, o sistema DEVE reenviar uma única vez os treinos de plano aprovado em estado de
+não sincronizado, pelo caminho de push existente, nos dois canais. O disparador é o da Q2
+(recomendação: evento de conexão); a varredura do scheduler sobre `PENDENTE`/`NAO_SINCRONIZADO`
+continua proibida.
 
-#### Scenario: A2 — reconexão reenvia
-- **Given** treinos em estado de não sincronizado
-- **When** o canal do atleta é conectado
-- **Then** cada treino é reenviado uma única vez e atualiza de estado
+#### Scenario: A2/A7 — conexão Garmin reenvia
+- **Given** treinos de plano aprovado em estado de não sincronizado e o atleta sem canal
+- **When** o atleta conecta o Garmin
+- **Then** cada treino é enviado uma única vez pelo canal Garmin e passa a `SINCRONIZADO`
+
+#### Scenario: A2/A7 — conexão intervals.icu reenvia
+- **Given** treinos de plano aprovado em estado de não sincronizado e o atleta sem canal
+- **When** o atleta conecta o intervals.icu
+- **Then** cada treino é enviado uma única vez pelo canal intervals.icu e passa a `SINCRONIZADO`
+
+#### Scenario: A4/N3 — vários treinos, sem duplicata no provedor
+- **Given** vários treinos em estado de não sincronizado
+- **When** o canal é conectado
+- **Then** cada treino gera um único envio, com o `externalId` determinístico de hoje
+
+#### Scenario: N7 — segunda conexão
+- **Given** treinos já `SINCRONIZADO` depois de uma conexão
+- **When** o canal é conectado de novo
+- **Then** nenhum deles é reenviado
 
 #### Scenario: N2 — falha no reenvio
 - **Given** um treino em estado de não sincronizado e canal conectado
-- **When** o push falha
-- **Then** o treino vai para o retry existente, não permanece no estado novo
+- **When** o push falha com erro temporário
+- **Then** o treino vai para o retry existente, não permanece no estado de não sincronizado
 
 #### Scenario: N5 — lote interrompido
 - **Given** vários treinos a reenviar
 - **When** a conexão cai no meio do lote
 - **Then** nenhum treino é marcado como enviado sem sucesso
 
-## Requirement: Retry existente preservado
+## Requirement: Retry existente e invariante do listener preservados
 
 Os estados `AGUARDANDO_RETRY`, `ERRO_TEMPORARIO` e `ERRO_LIMITE_RATE` DEVEM continuar com o
-comportamento atual.
+comportamento atual, e treino em `SINCRONIZANDO` NÃO DEVE ser reenviado por nenhum caminho novo.
 
-#### Scenario: A3 — retry atual
+#### Scenario: A3/A8 — retry atual
 - **Given** um treino em `ERRO_TEMPORARIO`
 - **When** o scheduler roda
-- **Then** o retry ocorre como hoje
+- **Then** o retry ocorre como hoje, e a consulta do scheduler continua sem `PENDENTE`,
+  `NAO_SINCRONIZADO` e `SINCRONIZANDO`
+
+#### Scenario: A8/N6 — conexão concorrente com o listener
+- **Given** um plano recém-aprovado cujo treino o listener já reclamou (`SINCRONIZANDO`)
+- **When** o canal é conectado ao mesmo tempo
+- **Then** o treino é empurrado uma única vez e não fica preso em `SINCRONIZANDO`
+
+## Requirement: Quem vê o estado
+
+O treinador DEVE continuar vendo o estado pelo chip de envio existente ("Não conectado" sem canal;
+"Envio pendente" com canal e treino não sincronizado), sem mudança de tela. O atleta NÃO DEVE ver o
+estado nesta change, salvo texto definido na Q3.
+
+#### Scenario: A9 — leitura do estado
+- **Given** um treino em estado de não sincronizado
+- **When** o treinador abre o perfil do atleta
+- **Then** o chip mostra "Não conectado" (atleta sem canal) ou "Envio pendente" (com canal), e nenhum
+  DTO do atleta expõe `statusSincronizacao`
