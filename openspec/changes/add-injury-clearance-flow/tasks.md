@@ -326,9 +326,12 @@ front #256 (18:59 UTC); `45961000` e `e1033e24` são ancestrais de `origin/main`
 `production` observado — D0 = 2026-12-20:** deployment Railway (GitHub Deployments, ambiente
 `robust-expression / production`) do backend `0220c6f7` com status `success` às 19:02 UTC e do front
 `844a3041` com `success` às 22:37 UTC; os dois SHAs contêm os da change. O estado segue
-`VALIDATION_PENDING` porque a validação abaixo não começou. Prazo da 5.2: 2026-12-27. Não há
-registro de que `PLANNER_ENGINE_ENABLED` em produção foi confirmado antes da promoção: o texto do
-`AtletaDialog` supõe o planner desligado — conferir junto da 5.2. Nenhuma validação abaixo começou.
+`VALIDATION_PENDING` porque a validação abaixo não começou. Prazo da 5.2: 2026-12-27.
+**Planner em produção, lido em 2026-12-20** (`railway variables`, serviço `menthoros-backend`, ambiente
+`production`): `PLANNER_ENGINE_ENABLED=true`, `PLANNER_ENGINE_SHADOW=true`, `PLANNER_ENGINE_FAIL_OPEN=true`.
+Com o planner ligado, o "retomam de forma gradual" do `AtletaDialog` é cumprido pela fase
+`RETURN_TO_TRAINING`, e o `SHADOW` ligado grava `planner_phase`, que a 5.2 pode usar como evidência.
+Nada a mudar no texto. Nenhuma validação abaixo começou.
 
 - [ ] 5.2 Deploy em `develop` e depois em `main` (sem flag: entra ligada). Esperado em produção
       (leitura no banco): um reporte real do piloto cria `REPORTED` em `tb_injury_event`, o dado
