@@ -1,9 +1,12 @@
 # Design: fix-push-resend-disconnected
 
 > Rascunho de 2026-12-20, escrito no refine com o handoff HND-push-sem-canal-20261220. Mostra as
-> opções de cada pergunta aberta e onde cada uma toca o código. **Nenhuma decisão está tomada aqui:**
-> Q1, Q3 e Q5 são do fundador; Q2 é do DoR (engenharia), com ciência do fundador (ver `proposal.md`). Linhas conferidas em backend `develop` `4596100` e
-> front `develop` `afeb5d7`.
+> opções de cada pergunta aberta e onde cada uma toca o código. Linhas conferidas em backend
+> `develop` `4596100` e front `develop` `afeb5d7`.
+>
+> **Decisões de 2026-12-21** (fundador, HND-decisoes-onda-atleta-20261221): Q1 = opção A (reusar
+> `NAO_SINCRONIZADO`); Q2 = evento de conexão; Q3 = atleta não vê; Q5 = só plano vigente/futuro.
+> Ficam para o DoR: o predicado exato de "vigente", a forma da seleção (S1) e a chave do Garmin (S2).
 
 ## D1. Estado do descarte (Q1)
 
@@ -25,7 +28,8 @@
   e aprovação anterior a X minutos). Maior risco de duplicar o trabalho do listener; latência de até
   15 min (`:75`).
 
-Em qualquer opção, a janela é a Q5 (fundador): só planos vigentes/futuros, ou todos os aprovados.
+Janela (Q5, decidida): só planos vigentes/futuros. Predicado ("semanaFim >= hoje" do
+`PlanoSemanal` ou `data_treino >= hoje`) fixado no DoR.
 
 *Revisão de 2026-12-21 (S1, SUPOSIÇÃO a verificar no DoR):* `reprocessarPlano` carrega **todos** os
 treinos do plano (`findAllByPlanoSemanalIdAndTenantId`) e o claim só impede envio simultâneo; chamá-lo
@@ -39,6 +43,13 @@ os ids dos treinos. Escolha do DoR.
 (`IntervalsIcuPushListener.java:58-60`); o Garmin não usaria o `externalId` como chave. O DoR confere
 em `GarminTrainingAdapter` qual chave evita o segundo workout (ex.: id de workout armazenado no
 treino) e, se não houver, o reenvio pelo Garmin só envia treino sem id armazenado (R4).
+
+*Pre-mortem completo (Codex, 2026-12-21), conferido em `4596100`:* a chave existe — o `externalId`
+do treino, lido como id numérico (`IntervalsIcuPushProcessor.java:245-246`), é usado pelo Garmin para
+atualizar (`GarminTrainingAdapter.java:121-130`); a duplicata resta na resposta perdida (R8). No
+intervals.icu a deduplicação é do adapter (busca ±7 dias, `IntervalsIcuAdapter.java:160-166`), não do
+provedor (R9). Filtrar a lista do `reprocessarPlano` quebra a reconciliação de órfãos (R6, ver D2).
+O evento do Garmin precisa ser publicado dentro de `GarminConnectionServiceImpl.ativar` (R7).
 
 ## D3. Quem vê (Q3)
 

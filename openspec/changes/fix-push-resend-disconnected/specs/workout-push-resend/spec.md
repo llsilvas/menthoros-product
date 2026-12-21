@@ -5,24 +5,23 @@
 >
 > **Gap:** GAP-147. **Change:** `fix-push-resend-disconnected`. Critérios A6 a A9 vêm do handoff
 > HND-push-sem-canal-20261220 (lá A1 a A4). O A10 (lá A5) é leitura pós-deploy e vive na
-> `## Validação pós-deploy` do `tasks.md`, não aqui. Os trechos marcados "conforme Q<n>" dependem das
-> perguntas abertas do `proposal.md` e são reescritos quando o fundador responder.
+> `## Validação pós-deploy` do `tasks.md`, não aqui. Q1, Q2, Q3 e Q5 decididas em 2026-12-21
+> (fundador, HND-decisoes-onda-atleta-20261221) e levadas ao texto abaixo.
 
 ## Requirement: Descarte por ausência de canal é persistido
 
 Quando o push é descartado porque não há canal conectado, o treino DEVE ficar em estado persistido
-de não sincronizado (`NAO_SINCRONIZADO` ou estado novo, conforme Q1), distinguível de
+`NAO_SINCRONIZADO` (reusado, Q1; sem valor novo no enum), distinguível de
 `ERRO_TEMPORARIO`, `AGUARDANDO_RETRY` e `ERRO_LIMITE_RATE`.
 
-Se a Q1 reusar `NAO_SINCRONIZADO`, este requisito já vale hoje pelo default do treino
+Com o reuso, este requisito já vale hoje pelo default do treino
 (`TreinoPlanejado.java:162` e `:204`): o cenário A1/A6 é proteção contra regressão, não entrega. A
 entrega da change é o requisito "Reenvio ao conectar o canal".
 
 #### Scenario: A1/A6 — aprovação sem canal
 - **Given** um plano aprovado e nenhuma conexão ativa do atleta, nem Garmin nem intervals.icu
 - **When** o evento de aprovação é processado
-- **Then** o treino fica, em banco, no estado de não sincronizado decidido na Q1, e não em nenhum dos
-  três estados de retry
+- **Then** o treino fica, em banco, em `NAO_SINCRONIZADO`, e não em nenhum dos três estados de retry
 
 #### Scenario: N1 — sem canal e sem conexão posterior
 - **Given** um treino descartado por ausência de canal
@@ -36,11 +35,12 @@ entrega da change é o requisito "Reenvio ao conectar o canal".
 
 ## Requirement: Reenvio ao conectar o canal
 
-Conectado o canal, o sistema DEVE reenviar uma única vez os treinos de plano aprovado em estado de
-não sincronizado, dentro da janela decidida na Q5, pelo caminho de push existente, nos dois canais.
-O reenvio DEVE selecionar só esses treinos: treino do mesmo plano em qualquer outro estado não é
-reenviado (A11). O disparador é o da Q2 (recomendação: evento de conexão); a varredura do scheduler
-sobre `PENDENTE`/`NAO_SINCRONIZADO` continua proibida.
+Conectado o canal, o sistema DEVE reenviar uma única vez os treinos `NAO_SINCRONIZADO` de plano
+aprovado vigente ou futuro (Q5), pelo caminho de push existente, nos dois canais. Treino de plano
+passado não é reenviado. O reenvio DEVE selecionar só esses treinos: treino do mesmo plano em
+qualquer outro estado não é reenviado (A11). O disparador é o evento de conexão do canal (Q2); a
+varredura do scheduler sobre `PENDENTE`/`NAO_SINCRONIZADO` continua proibida. O predicado exato de
+"vigente" (semana do plano ou dia do treino) é fixado no DoR.
 
 #### Scenario: A2/A7 — conexão Garmin reenvia
 - **Given** treinos de plano aprovado em estado de não sincronizado e o atleta sem canal
@@ -58,14 +58,14 @@ sobre `PENDENTE`/`NAO_SINCRONIZADO` continua proibida.
 - **Then** cada treino gera um único envio, com o `externalId` determinístico de hoje
 
 #### Scenario: A11/N8 — plano com treinos mistos
-- **Given** um plano aprovado com um treino `SINCRONIZADO` e outro em estado de não sincronizado,
-  ambos dentro da janela da Q5
+- **Given** um plano aprovado vigente com um treino `SINCRONIZADO` e outro `NAO_SINCRONIZADO`
 - **When** o atleta conecta o canal
 - **Then** só o treino em estado de não sincronizado gera chamada ao provedor; o `SINCRONIZADO` não é
   reenviado
 
-#### Scenario: N9 — treino fora da janela
-- **Given** um treino em estado de não sincronizado fora da janela decidida na Q5
+#### Scenario: N9 — treino de plano passado
+- **Given** um treino `NAO_SINCRONIZADO` de plano aprovado de semana passada (fora da janela
+  vigente/futuro da Q5)
 - **When** o atleta conecta o canal
 - **Then** o treino não é reenviado
 
@@ -115,7 +115,7 @@ comportamento atual, e treino em `SINCRONIZANDO` NÃO DEVE ser reenviado por nen
 
 O treinador DEVE continuar vendo o estado pelo chip de envio existente ("Não conectado" sem canal;
 "Envio pendente" com canal e treino não sincronizado), sem mudança de tela. O atleta NÃO DEVE ver o
-estado nesta change, salvo texto definido na Q3.
+estado nesta change (Q3).
 
 #### Scenario: A9 — leitura do estado
 - **Given** um treino em estado de não sincronizado

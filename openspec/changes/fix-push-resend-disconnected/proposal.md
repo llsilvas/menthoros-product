@@ -1,12 +1,13 @@
 # Proposal: fix-push-resend-disconnected
 
 **Tamanho:** S · **Trilha:** Full (backend; listener de push, pontos de conexão dos dois canais e
-invariante do scheduler de retry; sem migration se a Q1 reusar `NAO_SINCRONIZADO`)
+invariante do scheduler de retry; sem migration: a Q1 reusa `NAO_SINCRONIZADO`)
 **Iniciativa:** INI-17
 **Gaps:** GAP-147
 **Evidências:** EV-20261205-273, EV-20261205-287, EV-20261205-340,
 HND-push-sem-canal-20261220 (adendo do CPO de 2026-12-20,
-`menthoros-brain/10-Product/Engineering Handoffs/INI-17/HND-push-sem-canal-20261220.md`)
+`menthoros-brain/10-Product/Engineering Handoffs/INI-17/HND-push-sem-canal-20261220.md`),
+HND-decisoes-onda-atleta-20261221
 INI-17 = higiene de UX. GAP-147 = P1 · CONFIRMED · BROKEN · HIGH · SINGLE_ROUTE_JUSTIFIED.
 **Fonte canônica do gap:** `menthoros-brain` ›
 `10-Product/Audits/menthoros-as-is/atleta/05-Gap Register.csv`
@@ -22,9 +23,24 @@ INI-17 = higiene de UX. GAP-147 = P1 · CONFIRMED · BROKEN · HIGH · SINGLE_RO
   incorporados: A1/A6 declarado proteção contra regressão sob reuso; janela do reenvio promovida a
   Q5; seleção só de treinos pendentes (A11) e idempotência por canal (A12) viram critérios; achados
   do pre-mortem entram como SUPOSIÇÃO a verificar no DoR (S1, S2). Tamanho e trilha não mudam.
-- **Alcance baixo, declarado:** o reenvio resolve 5 dos 17 treinos perdidos (1 atleta com canal);
-  os 12 de 3 atletas sem canal dependem da proposta derivada (convite a conectar, handoff seção 8,
-  fora desta change). Ver Q6.
+- **2026-12-21: Open Questions de fundador decididas** (fundador, HND-decisoes-onda-atleta-20261221,
+  seção 9): Q1 reusar `NAO_SINCRONIZADO`; Q2 evento de conexão do canal; Q3 o atleta não vê o
+  estado; Q4 derivada D6 candidata a Gate 3; Q5 reenvio só de plano vigente/futuro; Q6 ordem e
+  prioridade desta change decididas junto com a D6. S1 e S2 seguem SUPOSIÇÃO a verificar no DoR. A
+  change aguarda o DoR (`/menthoros-workflow:implement init`); `IMPLEMENTATION_AUTHORIZATION`
+  continua `NOT_GRANTED`.
+- 2026-12-21: **pre-mortem completo** (Codex, trilha Full), achados conferidos em backend
+  `4596100` e incorporados em Riscos e mitigações (R6 a R12). S1 tem evidência a favor no código; S2,
+  na forma original, tem evidência contra (o Garmin atualiza pelo id armazenado) e fica restrita à
+  resposta perdida. As duas seguem SUPOSIÇÃO a fechar no DoR, como decidido.
+- **Ordem e prioridade atreladas à D6 (Q6):** a posição desta change na onda (7º) e a prioridade
+  ficam para ser decididas junto com a derivada D6 (convite para conectar o canal na aprovação),
+  que é só candidata a Gate 3, sem change aberta. Essa decisão conjunta ainda não foi tomada.
+- **Alcance baixo, declarado:** com a Q5 = só vigente/futuro, o reenvio **não** alcança nenhum dos
+  17 treinos `NAO_SINCRONIZADO` da baseline (todos `PERDIDO`, de semanas passadas): nem os 5 do
+  atleta com canal nem os 12 de 3 atletas sem canal. O efeito só aparece em treinos aprovados depois
+  do deploy. A leitura anterior ("resolve 5 dos 17") valia só para a janela "todos". Os atletas sem
+  canal dependem da D6 (fora desta change). Ver Q5 e Q6.
 - Gap **não** fecha no merge.
 
 ## Problema
@@ -74,21 +90,27 @@ atletas sem integração ativa e 5 de 1 atleta com integração ativa. 6 atletas
 
 **Achado a conferir na leitura:** o handoff traz dois números para `NAO_SINCRONIZADO`. A seção 2 diz
 **17** (recorte: `tb_treino_planejado`, 90 dias até 2026-12-20). A pergunta 1 da seção 7 diz **24
-treinos hoje** (recorte não declarado; pode ser a tabela inteira, sem janela). Esta proposal não
-escolhe entre os dois: a baseline da leitura pós-deploy é **17 de 40 (90 dias)**, a que o A5 do
-handoff cita, e a primeira leitura registra o recorte do 24.
+treinos hoje** (recorte não declarado; pode ser a tabela inteira, sem janela). *Alinhado com a
+medição de 2026-12-21* (HND-decisoes-onda-atleta-20261221, seções 9 e 13): no banco, **47
+planejados, 24 `NAO_SINCRONIZADO` e 17 nos últimos 90 dias** — os dois números não se contradizem:
+24 é o total, 17 é o recorte de 90 dias. A baseline da leitura pós-deploy segue **17 de 40 (90
+dias)**; a primeira leitura do DoR confere o recorte 17/40 contra 47/24/17 (se o 40 de 90 dias e o
+47 total batem no mesmo critério de recorte) — task 0.4.
 
 Consequência (E5): o plano aparece aprovado no app e não chega ao relógio, sem recuperação posterior
-nem quando o atleta conecta o dispositivo. O reenvio ao conectar resolve os 5 treinos do atleta que já
-tem canal (e os futuros); os 12 de atletas sem integração só se resolvem quando alguém conectar.
+nem quando o atleta conecta o dispositivo. Com a Q5 (só vigente/futuro), o reenvio ao conectar
+resolve treinos aprovados a partir do deploy; os 17 da baseline (5 do atleta com canal, 12 de atletas
+sem integração) são de semanas passadas e ficam fora.
 
 ## Escopo
 
 - Treino descartado por ausência de canal fica em estado persistido de não sincronizado,
-  distinguível de erro de envio (reuso de `NAO_SINCRONIZADO` ou estado novo: Q1).
-- Ao conectar o canal (Garmin ou intervals.icu), os treinos nesse estado, de plano aprovado, são
-  reenviados uma única vez pelo caminho de push existente. O disparador é a Q2; a recomendação é o
-  evento de conexão, sem reabrir a invariante do scheduler.
+  distinguível de erro de envio: **`NAO_SINCRONIZADO`, reusado** (Q1, decidida). Sem valor novo no
+  enum e sem migration.
+- Ao conectar o canal (Garmin ou intervals.icu), os treinos `NAO_SINCRONIZADO` de plano aprovado
+  **vigente ou futuro** (Q5) são reenviados uma única vez pelo caminho de push existente. O
+  disparador é o **evento de conexão do canal** (Q2, decidida); a varredura do scheduler segue
+  proibida pela invariante do repositório.
 
 ## Fora de escopo
 
@@ -96,19 +118,19 @@ tem canal (e os futuros); os 12 de atletas sem integração só se resolvem quan
 - Não cria canal novo nem muda a integração com os provedores Garmin/intervals.icu (o ponto de
   ativação da conexão pode só publicar o disparador da Q2).
 - Não mexe no app do treinador: o chip existente já distingue "Não conectado" e "Envio pendente".
-- Não expõe o estado ao atleta (Q3).
-- Sem backfill dos treinos nunca enviados.
-- Convite para conectar o canal na aprovação do plano (handoff, seção 8): **candidata a Gate 3**,
-  fora desta change em qualquer caso (Q4).
+- Não expõe o estado ao atleta (Q3, decidida: o atleta não vê nesta change).
+- Sem backfill dos treinos nunca enviados; treino de plano passado não é reenviado (Q5).
+- Convite para conectar o canal na aprovação do plano (handoff, seção 8): derivada **D6, candidata a
+  Gate 3 (T2), sem change aberta** (Q4, decidida).
 
 ## Critérios de aceite
 
-- **A1.** Aprovação sem canal conectado deixa estado persistido de não sincronizado, em vez de só log.
-  *Revisão de 2026-12-21:* se a Q1 reusar `NAO_SINCRONIZADO`, A1 (e A6) já vale hoje pelo default
-  (`TreinoPlanejado.java:162` e `:204`): com reuso, A1/A6 é **proteção contra regressão** (o descarte
-  não pode passar a mudar o estado), **não entrega**. A entrega desta change é o reenvio (A2/A7,
-  A11, A12).
-- **A2.** Ao conectar o canal, os treinos nesse estado são reenviados.
+- **A1.** Aprovação sem canal conectado deixa o treino em `NAO_SINCRONIZADO` persistido, em vez de só
+  log. Com a Q1 decidida (reuso), A1 (e A6) já vale hoje pelo default (`TreinoPlanejado.java:162` e
+  `:204`): A1/A6 é **proteção contra regressão** (o descarte não pode passar a mudar o estado),
+  **não entrega**. A entrega desta change é o reenvio (A2/A7, A11, A12).
+- **A2.** Ao conectar o canal, os treinos `NAO_SINCRONIZADO` de plano aprovado vigente ou futuro são
+  reenviados, disparados pelo evento de conexão.
 - **A3.** Os três estados de retry atuais seguem funcionando como hoje.
 - **A4.** O reenvio é idempotente: não duplica treino no provedor. Verificável por canal em A12.
 - **A5.** Estado distinguível de erro temporário na leitura do treino.
@@ -127,24 +149,27 @@ renumerados aqui para não colidir):
   é preservada. Verifica-se com o cenário de retry e um de concorrência (conexão chegando enquanto o
   listener processa o mesmo plano).
 - **A9** (HND A4). A spec declara quem vê o estado: o treinador, pelo chip existente (sem mudança de
-  tela); o atleta não vê nesta change, salvo texto definido na Q3. Verifica-se conferindo que nenhum
+  tela); o atleta não vê nesta change (Q3, decidida). Verifica-se conferindo que nenhum
   DTO do atleta passa a expor `statusSincronizacao` e que o teste do chip continua cobrindo
   `NAO_SINCRONIZADO`.
 - **A10** (HND A5). A leitura pós-deploy fica registrada: treinos `NAO_SINCRONIZADO` que viraram
   `SINCRONIZADO` ao conectar, e treinos aprovados sem canal no momento da aprovação, comparados com 17
-  de 40 e 12 de 17 (2026-12-20). A leitura e as consultas ficam na `## Validação pós-deploy` do
-  `tasks.md`.
+  de 40 e 12 de 17 (2026-12-20). Com a Q5 = só vigente/futuro, a comparação do reenvio com 17/40 é
+  só de contexto: a baseline dentro da janela é zero e o reenvio conta só treino aprovado depois do
+  deploy. A leitura e as consultas ficam na `## Validação pós-deploy` do `tasks.md`.
 
 Critérios acrescentados na revisão de 2026-12-21 (achados 5 e 6 do pre-mortem, ver S1 e S2):
 
-- **A11.** O reenvio ao conectar seleciona **só** treinos de plano aprovado no estado pendente
-  (decidido na Q1) e dentro da janela decidida na Q5; treino `SINCRONIZADO`, `SINCRONIZADO_PARCIAL`,
+- **A11.** O reenvio ao conectar seleciona **só** treinos `NAO_SINCRONIZADO` (Q1) de plano aprovado
+  vigente ou futuro (Q5); treino `SINCRONIZADO`, `SINCRONIZADO_PARCIAL`,
   `SINCRONIZANDO` ou em estado de retry do mesmo plano não é reenviado. Verifica-se com o cenário de
   plano misto (N8): um treino `SINCRONIZADO` e um `NAO_SINCRONIZADO` no mesmo plano, conexão do canal,
   só o segundo gera chamada ao provedor.
 - **A12.** Idempotência verificada **por canal**: no intervals.icu, reenviar o mesmo treino usa o
-  mesmo `externalId` determinístico (upsert, `IntervalsIcuPushListener.java:58-60`) e não cria
-  segundo evento; no Garmin, reenviar o mesmo treino não cria segundo workout no dispositivo, pela
+  mesmo `externalId` determinístico (`IntervalsIcuPushListener.java:58-60`) e não cria segundo
+  evento — com `eventId` gravado, atualiza por ele; sem `eventId` (resposta perdida), o adapter busca
+  o `external_id` em ±7 dias antes de criar (`IntervalsIcuAdapter.java:71-79`, `:160-168`), não é
+  upsert do provedor (R9); no Garmin, reenviar o mesmo treino não cria segundo workout no dispositivo, pela
   chave que o DoR identificar para o Garmin (S2). Verifica-se com um cenário por canal: dois
   reenvios do mesmo treino, uma única criação no provedor (mock do adapter).
 
@@ -160,30 +185,35 @@ Critérios acrescentados na revisão de 2026-12-21 (achados 5 e 6 do pre-mortem,
 - **N7.** Reconectar de novo (segundo evento de conexão) não reenvia treino já `SINCRONIZADO`.
 - **N8.** Plano com treinos mistos (um `SINCRONIZADO`, um `NAO_SINCRONIZADO`): ao conectar, só o
   pendente é reenviado (A11).
-- **N9.** Treino pendente fora da janela da Q5: não é reenviado ao conectar.
+- **N9.** Treino `NAO_SINCRONIZADO` de plano passado (fora da janela vigente/futuro da Q5): não é
+  reenviado ao conectar.
 
 ## Métrica de sucesso
 
-Do handoff (seção 3), medida depois do deploy, **dentro da janela decidida na Q5**:
+Do handoff (seção 3), medida depois do deploy, **dentro da janela da Q5 (só plano vigente/futuro)**:
 
-- treinos `NAO_SINCRONIZADO` de plano aprovado, dentro da janela, que viram `SINCRONIZADO` depois da
-  conexão do canal (baseline: 17 `NAO_SINCRONIZADO` de 40 planejados, 90 dias até 2026-12-20). Se a
-  Q5 escolher "só vigente/futuro", a baseline dentro da janela é **zero** (os 17 atuais são
-  `PERDIDO`, de semanas passadas) e a métrica conta só treinos aprovados depois do deploy; se escolher
-  "todos", os 17 entram na contagem;
+- treinos `NAO_SINCRONIZADO` de plano aprovado vigente ou futuro que viram `SINCRONIZADO` depois da
+  conexão do canal. **Baseline dentro da janela: zero** (os 17 `NAO_SINCRONIZADO` de 40 planejados,
+  90 dias até 2026-12-20, são todos `PERDIDO`, de semanas passadas, e ficam fora da janela); a
+  métrica conta só treinos aprovados depois do deploy. Não há limiar numérico declarado: o efeito é
+  "> 0 reenvios bem-sucedidos" se algum atleta conectar o canal com plano vigente/futuro pendente, e
+  pode ficar sem ocorrência na janela de 30 dias se nenhum atleta conectar (o evento depende da D6
+  para ganhar volume);
 - treinos aprovados sem canal no momento da aprovação (baseline: 12 dos 17 são de atletas sem
   integração ativa). Este número não cai com esta change — só com a proposta derivada (seção 8); é
   acompanhado para separar o que o reenvio alcança do que não alcança.
 
-Alcance esperado: o reenvio só alcança treinos de atleta que conecta o canal. Na baseline isso é 5
-dos 17 (1 atleta); os 12 restantes dependem da proposta derivada (Q6).
+Alcance esperado: o reenvio só alcança treinos de plano vigente/futuro de atleta que conecta o canal.
+Na baseline isso é zero (Q5); os 5 do atleta com canal e os 12 dos atletas sem canal são de semanas
+passadas. O volume futuro depende de atletas conectarem, o que é o objeto da D6 (Q6).
 
 O gap não fecha no merge: fecha com a leitura pós-deploy (5.1).
 
 ## Open Questions & Assumptions
 
 Do handoff, seção 7. Nenhuma vira critério de aceite: cada resposta muda o texto dos critérios
-acima, não os substitui.
+acima, não os substitui. Todas decididas em 2026-12-21 (HND-decisoes-onda-atleta-20261221, seção 9),
+iguais à recomendação do CPO.
 
 - **Q1. Reusar `NAO_SINCRONIZADO` ou criar estado novo?** (fundador) Recomendação do CPO: reusar;
   estado novo só se a leitura precisar separar "nunca tentado" de "tentado sem canal", o que hoje
@@ -191,42 +221,75 @@ acima, não os substitui.
   default (`TreinoPlanejado.java:162`), restando garantir que o descarte não mude o estado (A1/A6
   vira proteção contra regressão, não entrega); se criar: migration aditiva e o chip precisa do
   valor novo.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** reusar
+  `NAO_SINCRONIZADO`. Sem migration; A1/A6 é proteção contra regressão.
 - **Q2. Quem dispara o reenvio:** evento de conexão do canal ou varredura do scheduler? (DoR
   (engenharia), com ciência do fundador; re-rotulada na revisão de 2026-12-21: é pergunta de desenho)
   Recomendação do CPO: **evento de conexão**; a varredura de `NAO_SINCRONIZADO` é proibida pela
   invariante do repositório e teria de ser reaberta com critério.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** disparo pelo evento de
+  conexão do canal; a varredura do scheduler é proibida pela invariante do repositório (conferida em
+  backend `4596100`: `TreinoPlanejadoRepository.java:223-230`, `IntervalsIcuRetrySchedulerImpl.java:32-37`).
 - **Q3. O atleta passa a ver o estado** ("ainda não enviado ao relógio")? (fundador) Recomendação do
   CPO: não nesta change; o treinador já vê. Aviso ao atleta é a proposta derivada.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** o atleta não vê o estado
+  nesta change.
 - **Q4. Fora do DoR.** A proposta derivada (handoff, seção 8: convite para conectar o canal na
   aprovação) vira candidata a Gate 3? Decisão de roadmap; não entra nesta change em nenhum caso e o
   DoR não espera por ela.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** derivada **D6** (convite
+  para conectar o canal na aprovação), candidata a Gate 3 (T2), sem change aberta.
 - **Q5. Janela do reenvio: só treinos de plano vigente/futuro, ou todos os pendentes?** (fundador;
   acrescentada na revisão de 2026-12-21, promovida do R3/task 0.2) Consequência de cada resposta:
   "só vigente/futuro" deixa a métrica de reenvio com baseline zero (os 17 atuais são `PERDIDO`) e o
   efeito só aparece em treinos aprovados depois do deploy; "todos" manda ao relógio treinos de
   semanas passadas. A Métrica de sucesso e a 5.1 medem dentro da janela escolhida.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221, F3):** reenvio só de plano
+  vigente/futuro. Consequência aceita: baseline de reenvio zero (os 17 atuais são `PERDIDO`).
+  *Pendente para o DoR (não decidido pelo fundador):* o predicado exato de "vigente" — pela semana do
+  plano (`PlanoSemanal.semanaFim >= hoje`) ou pelo dia do treino (`data_treino >= hoje`), isto é, se
+  treino de dia já passado da semana vigente é reenviado ao relógio.
 - **Q6. Olhar esta change junto com a proposta derivada?** (fundador; acrescentada na revisão de
-  2026-12-21) Esta change resolve 5 dos 17 treinos perdidos; os 12 de atletas sem canal só se
+  2026-12-21) Esta change resolveria 5 dos 17 treinos perdidos na janela "todos" (zero com a Q5
+  decidida); os 12 de atletas sem canal só se
   resolvem com o convite a conectar (handoff seção 8, Q4). Sugestão: o fundador decide prioridade e
   ordem das duas juntas, para não ler o alcance baixo desta como falha dela.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221, F4):** decidir a ordem e a
+  prioridade desta change junto com a derivada D6. Não é critério de aceite: é decisão de
+  priorização. A decisão conjunta em si ainda não foi tomada (ver Status).
 
 Premissas:
 
 - **P1.** O reenvio reusa `reprocessarPlano` e o claim do processor (transição condicional +
   `@Version`, `IntervalsIcuPushProcessor.java:27`, `:164-174`) com o `externalId` determinístico
-  (`IntervalsIcuPushListener.java:58-60`); a idempotência no provedor (A4) vem daí no intervals.icu.
-  No Garmin, ver S2. A confirmar no DoR (A12).
-- **S1. SUPOSIÇÃO a verificar no DoR** (pre-mortem Codex parcial, 2026-12-21): o claim do processor
+  (`IntervalsIcuPushListener.java:58-60`); a idempotência (A4) vem daí no intervals.icu. No Garmin,
+  ver S2. A confirmar no DoR (A12). *Correção do pre-mortem de 2026-12-21:* a idempotência é do
+  adapter, não do provedor: a API do intervals.icu não deduplica por `external_id`
+  (`IntervalsIcuAdapter.java:163-166`); sem `eventId` gravado, o adapter consulta ±7 dias e depois
+  cria (`:74-78`), não é operação atômica (R9).
+- **S1. SUPOSIÇÃO a verificar no DoR** (pre-mortem Codex parcial, 2026-12-21; mantida como suposição
+  pelo fundador, HND-decisoes-onda-atleta-20261221): o claim do processor
   impede envios simultâneos do mesmo treino, mas não impede reenviar um treino já sincronizado se o
   reenvio reutilizar o envio do plano inteiro (`reprocessarPlano` itera todos os treinos do plano).
   O reenvio ao conectar poderia alcançar treinos além dos pendentes. Coberto por A11/N8.
-- **S2. SUPOSIÇÃO a verificar no DoR** (pre-mortem Codex parcial, 2026-12-21): o Garmin não usaria
+  *Pre-mortem completo (Codex, 2026-12-21), conferido em `4596100`:* evidência **a favor** —
+  `reprocessarPlano` carrega todos os treinos do plano (`IntervalsIcuPushListener.java:102`) e o claim
+  só recusa `SINCRONIZANDO` em andamento, não `SINCRONIZADO` (`IntervalsIcuPushProcessor.java:217-222`).
+  Filtrar a lista antes do envio, por sua vez, quebra a reconciliação de órfãos (R6). Fecha no DoR.
+- **S2. SUPOSIÇÃO a verificar no DoR** (pre-mortem Codex parcial, 2026-12-21; mantida como suposição
+  pelo fundador, HND-decisoes-onda-atleta-20261221): o Garmin não usaria
   o `externalId` como chave de deduplicação (só o intervals.icu, `IntervalsIcuPushListener.java:58-60`);
   reenviar pelo Garmin poderia criar workout duplicado no dispositivo. Coberto por A12 e R4.
-- **P2.** O recorte dos 24 `NAO_SINCRONIZADO` da Q1 do handoff é conferido na primeira leitura; não
-  muda a baseline 17/40.
+  *Pre-mortem completo (Codex, 2026-12-21), conferido em `4596100`:* evidência **contra** na forma
+  original — o processor lê o `externalId` do treino como id numérico (`IntervalsIcuPushProcessor.java:245-246`)
+  e o Garmin atualiza o workout por esse id (`GarminTrainingAdapter.java:121-130`); só cria quando não
+  há id armazenado (`:122-123`, `:155`). A duplicata resta no caso de resposta perdida ou falha
+  parcial (R8). Fecha no DoR.
+- **P2.** Medição de 2026-12-21: 47 planejados, 24 `NAO_SINCRONIZADO` (total) e 17 nos últimos 90
+  dias. A primeira leitura do DoR confere o recorte 17/40 contra 47/24/17 (task 0.4); não muda a
+  baseline 17/40.
 
-## Riscos
+## Riscos e mitigações
 
 - **R1.** O reenvio pode duplicar o push. Mitigação: A4, N3, N6 e N7, com o claim e o `externalId`
   determinístico já existentes no processor (P1); o disparador não varre estado que o listener
@@ -234,14 +297,58 @@ Premissas:
 - **R2.** O evento de conexão roda junto com a aprovação do plano (atleta conecta logo depois de
   aprovar). Mitigação: N6 e o teste de concorrência da 1.8.
 - **R3.** Reenviar plano antigo: treinos de semanas passadas em `NAO_SINCRONIZADO` (todos `PERDIDO`
-  hoje) chegariam ao relógio. A janela do reenvio é a Q5 (fundador); N9 cobre o corte.
+  hoje) chegariam ao relógio. Mitigado pela Q5 (decidida: só vigente/futuro); N9 cobre o corte.
 - **R4.** Duplicata no Garmin se ele não deduplicar por `externalId` (S2). Mitigação: A12 com cenário
   próprio do Garmin; se o DoR confirmar S2, o reenvio só chama o Garmin para treino sem id de workout
   armazenado (ou atualiza pelo id armazenado), decidido no DoR.
 - **R5.** O reenvio alcançar treinos já sincronizados do mesmo plano (S1). Mitigação: A11/N8 — a
-  seleção filtra pelo estado pendente e pela janela antes de chamar o envio.
+  seleção filtra pelo estado pendente e pela janela antes de chamar o envio. Ver R6: filtrar a lista
+  de entrada sozinho não basta; e a condição `NAO_SINCRONIZADO` precisa ser revalidada no claim, pois
+  outro worker pode concluir entre a seleção e o claim (`IntervalsIcuPushProcessor.java:217-222`).
+
+Achados do pre-mortem completo (fonte: pre-mortem Codex 2026-12-21; cada um conferido em backend
+`origin/develop` `4596100`):
+
+- **R6. Envio parcial apaga workouts válidos na reconciliação.** Os conjuntos de ids preservados são
+  montados só com os treinos processados no lote (`IntervalsIcuPushListener.java:108-121`) e, sem
+  falha nem claim perdido, o listener remove do canal o que estiver fora deles na semana inteira
+  (`:140-146`); Garmin (`GarminTrainingAdapter.java:104-109`) e intervals.icu
+  (`IntervalsIcuAdapter.java:105-114`) apagam os ausentes. Se o reenvio passar só os pendentes, os
+  `SINCRONIZADO` do plano viram órfãos e somem do relógio. Mitigação (DoR): separar candidatos a envio
+  do conjunto de preservação, ou não reconciliar no reenvio parcial; cenário no 1.9.
+- **R7. Evento publicado fora de transação no Garmin.** `GarminOAuthServiceImpl` não abre transação
+  (`:42-46`); quem abre é `GarminConnectionServiceImpl.ativar` (`:42-43`). Um listener
+  `AFTER_COMMIT` (`IntervalsIcuPushListener.java:70-71`) não dispara para evento publicado depois que
+  `ativar` retornou. Mitigação: publicar dentro de `ativar`; no intervals.icu,
+  `exchangeCodeForToken` já é `@Transactional` (`IntervalsIcuOAuthServiceImpl.java:118-120`).
+- **R8. Duplicata no Garmin por resposta perdida.** Com id armazenado o Garmin atualiza; sem id
+  (workout criado no provedor e id não persistido), cria de novo (`GarminTrainingAdapter.java:122-123`,
+  `:155-160`), e a compensação de falha do schedule pode falhar (`:210-215`). Mitigação: A12 cobre
+  também resposta perdida e falha parcial, não só dois envios com id gravado.
+- **R9. Idempotência do intervals.icu é do adapter, não do provedor.** Sem `eventId` gravado,
+  consulta seguida de criação, busca de `external_id` limitada a ±7 dias e API que não deduplica
+  (`IntervalsIcuAdapter.java:71-79`, `:160-166`). Mitigação: corrigida a P1; A12 verifica a
+  recuperação de resposta perdida, não só a igualdade de `externalId`.
+- **R10. Seleção pelo caminho reaproveitado não garante aprovação, atleta e janela.** O listener só
+  confere a existência do plano (`IntervalsIcuPushListener.java:97-101`); o processor confere
+  `revisaoPendente` (`IntervalsIcuPushProcessor.java:225-228`), que não é "plano aprovado"; a query
+  existente de plano vigente (`semanaFim >= dataReferencia`) é por tenant, sem atleta
+  (`PlanoSemanalRepository.java:267-275`). Mitigação: seleção explícita por tenant + atleta +
+  aprovação + `NAO_SINCRONIZADO` + janela da Q5 (predicado na task 0.5).
+- **R11. "Depois do commit" não é entrega durável.** O executor do push tem fila em memória
+  (`IntervalsIcuPushAsyncConfig.java:17-27`); queda entre a ativação e o processamento deixa o treino
+  em `NAO_SINCRONIZADO` sem novo gatilho, e dois conflitos seguidos deixam `SINCRONIZANDO`
+  (`IntervalsIcuPushProcessor.java:195-198`); nenhum dos dois entra no retry
+  (`TreinoPlanejadoRepository.java:236-238`). Mitigação (DoR): aceitar e declarar o limite (nova
+  conexão ou nova aprovação reenvia) ou definir recuperação sem ampliar a varredura proibida.
+- **R12. Desconexão durante o lote desfeita pelo save final da conexão.** O listener guarda a
+  conexão lida no início e a salva inteira ao fim (`IntervalsIcuPushListener.java:123-134`);
+  `IntegracaoExterna` não tem `@Version` nem `@DynamicUpdate` (`IntegracaoExterna.java:76-80`), e a
+  revogação zera credenciais e `ativo` (`:118-124`). Um save da instância velha pode reativar a
+  conexão revogada. Risco já presente no caminho da aprovação; o reenvio aumenta a exposição.
+  Mitigação: N5 também verifica que a desconexão permanece efetiva; atualização pontual dos
+  metadados decidida no DoR.
 
 ## Rollback
 
-Reverter o PR. Backend; sem migration se a Q1 reusar `NAO_SINCRONIZADO`, migration aditiva se criar
-estado novo.
+Reverter o PR. Backend; sem migration (Q1 reusa `NAO_SINCRONIZADO`).
