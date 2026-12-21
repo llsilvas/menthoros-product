@@ -1845,7 +1845,7 @@ como backlog frio no CPO weekly 2026-07-24, ver changelog acima. `validate-inter
 e `refactor-iaservice-decomposition` seguem aqui sem confirmação formal de poda.)*
 
 **Aceleradores de qualidade (logo após o MVP):**
-`add-zone-confidence-management` (12) — confiança nas zonas. (~~`progressao-treinos`~~ ✅ antecipada e entregue na Sprint 14.)
+~~`add-zone-confidence-management`~~ (12) — arquivada sem implementação em 2026-12-21 (fatia mínima absorvida por `fix-zone-estimated-disclosure`). (~~`progressao-treinos`~~ ✅ antecipada e entregue na Sprint 14.)
 
 **Dívida técnica estrutural:**
 `refactor-iaservice-decomposition` (~26) — **entregue como F2 em 2026-09-14** (PR #121), ver linha do Sprint 26. O `review.md` foi refeito em 2 rodadas de DoR e os 6 bugs reais corrigidos dentro da extração; a porta `PlanoLlmClient` **não** foi criada (um adapter só = seam hipotético) — fica como candidato #5 da revisão de arquitetura, atrás de F2.5.

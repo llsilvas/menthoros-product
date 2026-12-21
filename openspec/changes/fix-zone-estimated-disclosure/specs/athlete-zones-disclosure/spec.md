@@ -102,4 +102,5 @@ fecha a segunda metade do GAP-150, "condicionar recomendação a limiar medido" 
 - **Given** a zona estimada
 - **When** o aviso é exibido
 - **Then** o texto é na voz do treinador, a partir de "seu treinador ainda não mediu seu limiar", um
-  aviso por bloco de zona (N3)
+  aviso por bloco de zona (N3). Redação final (fundador, 2026-12-21, R8): "Seu treinador ainda não
+  registrou seu limiar: estas zonas são uma estimativa." — o sinal prova registro, não medição

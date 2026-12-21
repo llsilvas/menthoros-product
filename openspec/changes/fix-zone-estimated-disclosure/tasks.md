@@ -34,10 +34,12 @@ Front: `src/features/athlete`, `src/types`.
       absorver e arquivar a zumbi; Q2 Full · S, sinal `fcLimiarEstimada`, MANUAL = medido; Q3 voz do
       treinador; Q4 derivada D2 candidata a Gate 3, sem change; Q5 aviso sem sinal ao treinador
       aceitável.
-- [ ] 0.5 Arquivar a zumbi `add-zone-confidence-management` (Q1) em
+- [x] 0.5 Arquivar a zumbi `add-zone-confidence-management` (Q1) em
       `changes/archive/YYYY-MM/YYYY-MM-DD-add-zone-confidence-management/`, registrando no `tasks.md`
       dela que só a task 2.1 (zonas estimadas por fallback, limiar de FC) foi absorvida aqui e o resto
       não foi feito. Fora da pasta desta change: executar pelo fluxo de arquivamento, não no refine.
+      Feito 2026-12-21: arquivada em `changes/archive/2026-12/2026-12-21-add-zone-confidence-management/`,
+      sem aplicar a spec delta dela; registro do que foi e não foi absorvido no `tasks.md` dela.
 - [x] 0.6 Pre-mortem da trilha Full — 2026-12-21, Codex (`codex exec`, read-only). Cinco achados,
       todos conferidos no código e registrados como R5-R9 no `proposal.md`, com mitigação nas tasks
       1.1, 5.0 e 5.1. Nenhum achado ficou como suposição a verificar.
@@ -51,9 +53,11 @@ Front: `src/features/athlete`, `src/types`.
       (`V6__Add_atleta_physiological_fields.sql:69`);
       (5) estado do DoR depois de arquivar a zumbi → coberto pela 0.5;
       (6) 5.1 sem data → prazo acrescentado na 5.1.
-- [ ] 0.8 Fixar a redação do aviso: "mediu" ou "registrou" (R8; o sinal só prova que o limiar não está
+- [x] 0.8 Fixar a redação do aviso: "mediu" ou "registrou" (R8; o sinal só prova que o limiar não está
       gravado). Decisão de texto do fundador/CPO, mantida a voz do treinador (Q3). Antes do GREEN da 3.5.
       verify: texto fixado aqui e igual à string do teste 3.5.
+      Decidido 2026-12-21 pelo fundador: "registrou". Texto final: "Seu treinador ainda não registrou seu
+      limiar: estas zonas são uma estimativa." (front `b7ad512`).
 
 ## 1. RED — backend
 
@@ -86,8 +90,7 @@ Front: `src/features/athlete`, `src/types`.
       Q3 ("Seu treinador ainda não mediu seu limiar: estas zonas são uma estimativa."); se a 0.8 trocar
       "mediu" por "registrou", muda a string em `ZonesBlock.tsx` e nos testes que a citam.
 - [x] 3.4 Teste da página: com `duracaoTotalSegundos = 0`, estado vazio sem aviso (A3, N2).
-- [x] 3.5 Teste do texto do aviso: voz do treinador, texto base "seu treinador ainda não mediu seu
-      limiar" (Q3, A4).
+- [x] 3.5 Teste do texto do aviso: voz do treinador; texto final com "registrou" (0.8) (Q3, A4).
 
 ## 4. GREEN — front
 
