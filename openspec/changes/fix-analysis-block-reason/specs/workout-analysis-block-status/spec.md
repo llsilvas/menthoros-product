@@ -46,6 +46,12 @@ definido na Q3.
 - **Then** cada resposta traz um estado diferente; o treino sem RPE aparece como "sem relato" (se a Q1
   responder sim) e o relato posterior pelo "Como foi?" dispara a análise
 
+#### Scenario: Caminho para o relato (conforme Q1 e Q7)
+- **Given** um treino realizado sem RPE, dentro da janela de idade
+- **When** o atleta vê o estado "aguardando relato"
+- **Then** o estado leva ao "Como foi?" existente, sem pedido ativo do relato (só se a Q1 e a Q7
+  responderem sim; acrescentado na revisão de 2026-12-21)
+
 #### Scenario: A7 — guardrail não é "bloqueado" para o atleta
 - **Given** uma análise com `atleta_bloqueado_motivo = 'PRESCRICAO_CLASSIFICADOR'`
 - **When** o atleta lê o estado
@@ -82,6 +88,12 @@ definido na Q3.
 A leitura que o treinador já tem DEVE distinguir falha, bloqueio e vazio, sem fila nova. Este
 requisito conflita com o "não muda o fluxo do coach" do `proposal.md` e sai da change se a Q2
 responder não.
+
+#### Scenario: Sinal de pedido de mudança de plano (conforme Q6)
+- **Given** uma análise com `atleta_bloqueado_motivo = 'PRESCRICAO_CLASSIFICADOR'`
+- **When** o treinador consulta a leitura que já tem
+- **Then** a resposta indica que o atleta pediu mudança de plano, sem fila nova (só se a Q6 responder
+  "sinal"; acrescentado na revisão de 2026-12-21)
 
 #### Scenario: A8 — treinador distingue o desfecho
 - **Given** três análises do mesmo atleta: uma `FAILED`, uma bloqueada e uma com bloco vazio

@@ -21,6 +21,10 @@ HIGH · TWO_ROUTES.
   reconferidas em backend `develop` `4596100` e front `develop` `afeb5d7` (o handoff conferiu em
   `20fa9c7f`). Tamanho continua S; pode subir para M se as Q1 e Q2 entrarem (estado "sem relato" e
   leitura do treinador).
+- 2026-12-21: revisão de produto (veredito Refine) acrescentou as Q6 a Q9, os riscos R3 e R4, a seção
+  "Dependências" e o recorte da leitura pós-deploy (A10, Métrica). O Tamanho continua S e **sobe para
+  M se a Q1 e a Q2 responderem sim** (o que já estava admitido); a Q6 e a Q7, se sim, pesam no mesmo
+  sentido.
 - Gap **não** fecha no merge.
 
 ## Problema
@@ -131,7 +135,13 @@ renumerados aqui para não colidir):
 - **A9** (HND A4). O texto público não carrega motivo interno do validador nem do classificador (N4
   preservado). Verifica-se por revisão.
 - **A10** (HND A5). A spec registra a leitura pós-deploy com a contagem por estado e o total de
-  treinos com análise, comparada com 9 de 71 e 9 de 71 com RPE. A leitura e as consultas ficam na
+  treinos com análise. *Ajustado na revisão de 2026-12-21:* a leitura recorta só treinos realizados
+  **a partir do deploy em `main`**, porque as 4 análises bloqueadas existentes não terão o campo novo
+  de desfecho (sem backfill) e a contagem "por desfecho gravado" não compara com o baseline de 90 dias.
+  O baseline (9 de 71 com análise; 9 de 71 com RPE) fica como referência de ordem de grandeza. Direção
+  esperada declarada: **sobe** a fração de treinos com análise (e de treinos com RPE), e **cai** a de
+  treinos sem estado distinguível para o atleta. O limiar que conta como sucesso é a Q9; sem resposta,
+  a leitura registra a direção, não aprovação. A leitura e as consultas ficam na
   `## Validação pós-deploy` do `tasks.md`.
 
 ## Cenários negativos
@@ -149,13 +159,17 @@ renumerados aqui para não colidir):
 
 ## Métrica de sucesso
 
-Do handoff (seção 3), medida depois do deploy:
+Do handoff (seção 3), medida depois do deploy, sobre treinos realizados **a partir do deploy em
+`main`** (recorte da revisão de 2026-12-21; ver A10):
 
-- treinos com análise sobre treinos realizados (baseline 9 de 71 nos 90 dias até 2026-12-20; 9 com
-  RPE);
+- treinos com análise sobre treinos realizados — direção esperada: **sobe** (baseline de referência 9
+  de 71 nos 90 dias até 2026-12-20; 9 com RPE);
 - contagem por estado (baseline: bloqueado 4, vazio 0, falha 0, sem relato 62);
 - cobertura: treinos com estado distinguível para o atleta sobre realizados (4 de 71 com os três
-  estados originais; 66 de 71 com "sem relato", se a Q1 responder sim).
+  estados originais; 66 de 71 com "sem relato", se a Q1 responder sim) — direção esperada: **sobe**.
+
+O limiar de sucesso não está definido (Q9). As 4 bloqueadas anteriores ao deploy não entram no
+recorte: não têm o campo novo.
 
 O gap não fecha no merge: fecha com a leitura pós-deploy registrada (5.1 do `tasks.md`).
 
@@ -183,6 +197,30 @@ e o recorte da change, não os substitui. Todas são do fundador.
   qual estado público? "Aguardando relato" seria falso. Pergunta acrescentada no refine, não está no
   handoff; só existe se a Q1 responder sim.
 
+Acrescentadas na revisão de produto de 2026-12-21 (também do fundador; nenhuma vira critério de
+aceite):
+
+- **Q6. O treinador deve ver que o atleta pediu mudança de plano?** Acrescentada na revisão de
+  2026-12-21. `PRESCRICAO_CLASSIFICADOR` bloqueou 4 de 9 análises e corresponde ao atleta pedindo
+  troca de plano. A7 manda o texto público "encaminhar ao treinador", mas a A8/Q2 só expõe o desfecho
+  na tela da análise, que o treinador precisa abrir. Opções: (a) sinal ao treinador de que há pedido
+  de mudança de plano, na leitura existente, sem fila nova; (b) só texto ao atleta. Com (b) o
+  encaminhamento não chega a ninguém (R3). Se (a), entra como critério e cenário próprios e conversa
+  com o "sem fila nova" do "Fora de escopo".
+- **Q7. O estado "aguardando relato" mostra o caminho para relatar, ou só texto?** Acrescentada na
+  revisão de 2026-12-21. Para 62 de 71 treinos o estado convida ao relato, e o caminho já existe (o
+  "Como foi?", `POST /api/v1/atletas/me/realizados/{id}/feedback`, `AtletaTreinoController.java:124`).
+  Só existe se a Q1 responder sim. Mostrar o caminho existente a partir do estado é diferente de
+  **pedir** o relato ativamente na atividade importada (handoff, seção 8; Q4), que continua fora.
+- **Q8. Custo marginal de LLM por atleta/mês cabe no envelope?** Acrescentada na revisão de
+  2026-12-21. Se o estado funcionar, o RPE sobe de 9/71 e as análises crescem na mesma proporção (cada
+  relato dispara uma análise, P2). Referência citada na revisão: envelope de custo de R$1,10 por atleta
+  — **a confirmar** a fonte e a unidade. A pergunta é se o custo de uma análise vezes os treinos com
+  relato por atleta/mês cabe nele, e o que fazer se não couber.
+- **Q9. Qual limiar conta como sucesso na leitura pós-deploy?** Acrescentada na revisão de 2026-12-21.
+  A Métrica declara a direção (sobe a fração de treinos com análise), não o alvo. Sem limiar, a 5.1
+  registra a direção observada e não aprova nem reprova.
+
 Premissas:
 
 - **P1:** o desfecho do bloco cabe em coluna aditiva em `tb_analise_workout`; "sem relato" é derivado
@@ -196,6 +234,20 @@ Premissas:
   técnico fica no lado do treinador e do suporte (Q3).
 - **R2.** Chamar o guardrail de "bloqueado" ou "falha" para o atleta transforma uma regra de segurança
   em defeito percebido. Mitigação: A7 e revisão de texto.
+- **R3.** *Acrescentado na revisão de 2026-12-21.* O guardrail vira beco sem saída: o atleta pediu
+  mudança de plano (4 de 9 análises), o texto o "encaminha ao treinador", e o treinador não recebe
+  sinal nenhum fora da tela da análise. Mitigação: decisão da Q6; enquanto não houver resposta, A7 não
+  pode prometer que o treinador foi avisado.
+- **R4.** *Acrescentado na revisão de 2026-12-21.* Custo de LLM cresce com o sucesso: mais relatos,
+  mais análises. Mitigação: Q8 antes do DoR; a 5.1 registra também o número de análises no recorte.
+
+## Dependências
+
+- **`fix-weekly-close-jump-reason`** (acrescentada na revisão de 2026-12-21): as duas changes mexem na
+  mesma tela do atleta, o `WorkoutDetailDrawer` (esta change no card da análise,
+  `WorkoutDetailDrawer.tsx:80`; aquela usa o drawer como entrada da declaração do pulo). Ordenar o
+  merge: a segunda a entrar faz rebase sobre a primeira e reconfere o drawer. Sem dependência de
+  backend entre elas.
 
 ## Rollback
 

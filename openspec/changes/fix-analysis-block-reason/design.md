@@ -45,6 +45,11 @@ Opções:
 
 Nenhuma das duas cria fila.
 
+Se a Q6 responder "sinal" (revisão de 2026-12-21), o mesmo DTO carrega a indicação de que a análise
+foi retida por pedido de mudança de plano (`PRESCRICAO_CLASSIFICADOR`), mostrada na tela que o
+treinador já tem; continua sem fila. Se a Q7 responder sim, o estado "aguardando relato" no front
+aponta para o "Como foi?" existente (D2), sem endpoint novo.
+
 ## D4. Falha de tradução
 
 `translation_failed` (`WorkoutAnalysisListener.java:140-148`) é do texto do treinador e não entra no

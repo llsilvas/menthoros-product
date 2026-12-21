@@ -23,6 +23,12 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       leitura do treinador, vocabulário público em coerência com a Q1 de
       `fix-athlete-partial-execution`, treino fora da janela) e reescrita dos trechos "conforme Q<n>"
       da spec. A Q4 está fora do DoR. Sem as respostas, o DoR não passa.
+- [ ] 0.5 Respostas do fundador às Q6 a Q9 acrescentadas na revisão de 2026-12-21 (sinal ao treinador
+      do pedido de mudança de plano, caminho do relato a partir de "aguardando relato", custo de LLM
+      frente ao envelope a confirmar, limiar de sucesso da 5.1). Q6 e Q7 decidem se 1.11, 1.12, 2.4,
+      3.4 e 3.5 ficam; Q8 é condição do DoR; Q9 só muda a leitura da 5.1.
+- [ ] 0.6 Ordem de merge com `fix-weekly-close-jump-reason` (mesmo `WorkoutDetailDrawer`; ver
+      "Dependências" do `proposal.md`).
 - [ ] 0.3 Pre-mortem (trilha Full).
 - [ ] 0.4 Confirmar a forma de gravar o desfecho (design D1) e a necessidade de migration aditiva.
 
@@ -40,12 +46,16 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 1.9 Teste: recurso desligado mantém o comportamento atual (N5).
 - [ ] 1.10 Teste: a leitura do treinador distingue `FAILED`, bloqueado e vazio, com o motivo na
       bloqueada (A8, só se a Q2 responder sim).
+- [ ] 1.11 Teste: a leitura do treinador sinaliza que a análise foi retida por pedido de mudança de
+      plano (`PRESCRICAO_CLASSIFICADOR`), sem fila nova (só se a Q6 responder "sinal").
 
 ## 2. GREEN — backend
 
 - [ ] 2.1 Persistência do desfecho do bloco (design D1; migration aditiva se necessária).
 - [ ] 2.2 Exposição do estado na leitura do atleta, incluindo "sem relato" conforme Q1 (design D2).
 - [ ] 2.3 Desfecho e motivo no DTO da leitura do treinador (A8, só se a Q2 responder sim; design D3).
+- [ ] 2.4 Sinal de pedido de mudança de plano na leitura do treinador (1.11; só se a Q6 responder
+      "sinal"; design D3).
 
 ## 3. GREEN — front
 
@@ -53,6 +63,11 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 3.2 Texto público conforme Q3, sem motivo interno e sem chamar o guardrail de "bloqueado" (A7,
       A9, N4), com teste de componente por estado.
 - [ ] 3.3 Mostrar o desfecho na tela de análise do treinador (A8, só se a Q2 responder sim).
+- [ ] 3.4 Teste de componente (RED) e implementação: o estado "aguardando relato" leva ao "Como foi?"
+      existente (`POST /api/v1/atletas/me/realizados/{id}/feedback`), sem pedido ativo do relato (só
+      se a Q1 e a Q7 responderem sim; seção 8 do handoff fora).
+- [ ] 3.5 Teste de componente (RED) e implementação: o treinador vê o sinal de pedido de mudança de
+      plano na tela que já tem (só se a Q6 responder "sinal").
 
 ## 4. Verificação
 
@@ -63,12 +78,15 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 Leitura do GAP-153 (A10, handoff HND-bloco-analise-20261220 A5). O gap não fecha no merge.
 
-- [ ] 5.1 Leitura em produção, por tenant, nos 90 dias até a data da leitura, a partir do deploy em
-      `main`: contagem por estado e total de treinos com análise, comparados com o baseline de
-      2026-12-20 (9 de 71 com análise; 9 de 71 com RPE; bloqueado 4, vazio 0, falha 0, sem relato 62).
-      Consultas de leitura:
-      - com análise: em `tb_treino_realizado` com `data_treino` nos 90 dias, quantos têm linha em
+- [ ] 5.1 Leitura em produção, por tenant, só de treinos realizados **a partir do deploy em `main`**
+      (recorte da revisão de 2026-12-21: as 4 bloqueadas anteriores não têm o campo novo, sem
+      backfill). Direção esperada: sobe a fração com análise e com RPE; sobe a cobertura de estado
+      distinguível. O baseline de 2026-12-20 (9 de 71 com análise; 9 de 71 com RPE; bloqueado 4,
+      vazio 0, falha 0, sem relato 62) é referência de ordem de grandeza, não comparação direta.
+      Sucesso conforme o limiar da Q9; sem ele, registrar a direção observada. Consultas de leitura:
+      - com análise: em `tb_treino_realizado` com `data_treino` desde o deploy, quantos têm linha em
         `tb_analise_workout` ÷ total; com RPE: `count(percepcao_esforco)` ÷ total;
       - por estado: em `tb_analise_workout` dessas linhas, contagem por desfecho gravado (bloqueado,
-        vazio, falha), mais os realizados sem RPE (sem relato).
+        vazio, falha), mais os realizados sem RPE (sem relato);
+      - número de análises no recorte, para a Q8 (custo).
   - responsável: fundador · evidência: as duas leituras, com a data e o SHA em produção
