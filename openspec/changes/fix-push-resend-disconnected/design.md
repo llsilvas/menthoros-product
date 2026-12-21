@@ -2,7 +2,7 @@
 
 > Rascunho de 2026-12-20, escrito no refine com o handoff HND-push-sem-canal-20261220. Mostra as
 > opções de cada pergunta aberta e onde cada uma toca o código. **Nenhuma decisão está tomada aqui:**
-> Q1 a Q3 são do fundador (ver `proposal.md`). Linhas conferidas em backend `develop` `4596100` e
+> Q1, Q3 e Q5 são do fundador; Q2 é do DoR (engenharia), com ciência do fundador (ver `proposal.md`). Linhas conferidas em backend `develop` `4596100` e
 > front `develop` `afeb5d7`.
 
 ## D1. Estado do descarte (Q1)
@@ -25,7 +25,20 @@
   e aprovação anterior a X minutos). Maior risco de duplicar o trabalho do listener; latência de até
   15 min (`:75`).
 
-Em qualquer opção, decidir a janela (R3): só planos vigentes/futuros, ou todos os aprovados.
+Em qualquer opção, a janela é a Q5 (fundador): só planos vigentes/futuros, ou todos os aprovados.
+
+*Revisão de 2026-12-21 (S1, SUPOSIÇÃO a verificar no DoR):* `reprocessarPlano` carrega **todos** os
+treinos do plano (`findAllByPlanoSemanalIdAndTenantId`) e o claim só impede envio simultâneo; chamá-lo
+como está, no evento de conexão, pode reenviar treino já sincronizado. A seleção (estado pendente +
+janela, A11) precisa acontecer antes do envio — filtro no caminho do reenvio ou variante que receba
+os ids dos treinos. Escolha do DoR.
+
+## D2b. Idempotência por canal (A12)
+
+*SUPOSIÇÃO a verificar no DoR (S2):* o intervals.icu faz upsert pelo `externalId` determinístico
+(`IntervalsIcuPushListener.java:58-60`); o Garmin não usaria o `externalId` como chave. O DoR confere
+em `GarminTrainingAdapter` qual chave evita o segundo workout (ex.: id de workout armazenado no
+treino) e, se não houver, o reenvio pelo Garmin só envia treino sem id armazenado (R4).
 
 ## D3. Quem vê (Q3)
 

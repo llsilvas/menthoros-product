@@ -19,11 +19,14 @@ código esperada (o chip já cobre o estado).
       `SyncStatusChip.tsx:29-35`, `AtletaPerfilCoachOutputDto.java:235`. Achados novos:
       `NAO_SINCRONIZADO` é o default do treino (`TreinoPlanejado.java:162`, `:204`); não há evento de
       conexão (ativação em `GarminConnectionServiceImpl.java:61` e `IntervalsIcuOAuthServiceImpl.java:174`).
-- [ ] 0.2 Respostas do fundador às perguntas Q1 a Q3 do `proposal.md` (reusar `NAO_SINCRONIZADO` ou
-      estado novo; disparador do reenvio; atleta vê o estado) e a janela do reenvio (R3), com reescrita
-      dos trechos "conforme Q<n>" da spec. Se a Q1 reusar, ajustar o escopo de migration (nenhuma).
-      A Q4 (Gate 3) está fora do DoR. Sem as respostas, o DoR não passa.
-- [ ] 0.3 Pre-mortem (trilha Full), incluindo P1 (claim + `externalId` determinístico cobrem o reenvio).
+- [ ] 0.2 Respostas do fundador às perguntas Q1, Q3 e Q5 do `proposal.md` (reusar `NAO_SINCRONIZADO`
+      ou estado novo; atleta vê o estado; janela do reenvio) e decisão do DoR (engenharia) na Q2
+      (disparador), com reescrita dos trechos "conforme Q<n>" da spec. Se a Q1 reusar, ajustar o
+      escopo de migration (nenhuma) e tratar A1/A6 como regressão. A Q4 (Gate 3) está fora do DoR; a
+      Q6 é sugestão de leitura conjunta, não bloqueia. Sem as respostas, o DoR não passa.
+- [ ] 0.3 Pre-mortem (trilha Full) completo — o de 2026-12-21 parou na cota — incluindo P1 e as
+      suposições S1 (reenvio pelo plano inteiro alcança treino já sincronizado) e S2 (Garmin não
+      deduplica por `externalId`; identificar a chave em `GarminTrainingAdapter`).
 
 ## 1. RED — backend
 
@@ -43,13 +46,21 @@ código esperada (o chip já cobre o estado).
 - [ ] 1.8 Teste de concorrência: conexão chegando enquanto o listener processa o mesmo plano empurra
       cada treino uma vez e nenhum fica preso em `SINCRONIZANDO` (A8, N6, R2).
 
+- [ ] 1.9 Teste: plano misto (um `SINCRONIZADO`, um `NAO_SINCRONIZADO`) — ao conectar, só o pendente
+      chama o provedor; treino pendente fora da janela da Q5 não é reenviado (A11, N8, N9, S1, R5).
+- [ ] 1.10 Teste por canal: dois reenvios do mesmo treino geram uma única criação no provedor —
+      intervals.icu pelo mesmo `externalId`, Garmin pela chave identificada na 0.3 (A12, A4, S2, R4).
+
 ## 2. GREEN — backend
 
 - [ ] 2.1 Descarte por ausência de canal deixa o estado decidido na Q1 (reuso: garantir que não muda;
       novo: gravar o valor e migration aditiva).
 - [ ] 2.2 Disparador do reenvio conforme Q2 nos dois pontos de ativação (Garmin e intervals.icu),
       reusando `reprocessarPlano` e o claim do processor, sem varrer no scheduler.
-- [ ] 2.3 Janela do reenvio conforme decisão da 0.2 (R3).
+- [ ] 2.3 Janela do reenvio conforme Q5 (R3, N9).
+- [ ] 2.4 Seleção do reenvio só de treinos no estado pendente e dentro da janela, antes de chamar o
+      envio (A11, N8, S1).
+- [ ] 2.5 Idempotência no Garmin pela chave decidida na 0.3 (A12, S2, R4).
 
 ## 3. Leitura do estado (A9)
 
@@ -68,10 +79,11 @@ código esperada (o chip já cobre o estado).
 Leitura do GAP-147 (A10, handoff HND-push-sem-canal-20261220 A5). O gap não fecha no merge.
 
 - [ ] 5.1 Leitura em produção, por tenant, a partir do deploy em `main` (D0), 30 dias depois:
-      treinos `NAO_SINCRONIZADO` de plano aprovado que viraram `SINCRONIZADO` depois de uma conexão de
-      canal, e treinos aprovados sem canal no momento da aprovação; comparar com a baseline de
-      2026-12-20 (17 `NAO_SINCRONIZADO` de 40 planejados em 90 dias; 12 dos 17 de atletas sem
-      integração ativa). Registrar também o recorte dos "24 `NAO_SINCRONIZADO` hoje" da Q1 do handoff.
+      treinos `NAO_SINCRONIZADO` de plano aprovado, **dentro da janela da Q5**, que viraram
+      `SINCRONIZADO` depois de uma conexão de canal, e treinos aprovados sem canal no momento da
+      aprovação; comparar com a baseline de 2026-12-20 (17 `NAO_SINCRONIZADO` de 40 planejados em 90
+      dias; 12 dos 17 de atletas sem integração ativa). Se a Q5 for "só vigente/futuro", a baseline
+      do reenvio dentro da janela é zero e conta só o aprovado depois do deploy. Registrar também o recorte dos "24 `NAO_SINCRONIZADO` hoje" da Q1 do handoff.
       Consultas de leitura:
       - em `tb_treino_planejado`, `data_treino` nos últimos 90 dias: contagem por
         `status_sincronizacao`;

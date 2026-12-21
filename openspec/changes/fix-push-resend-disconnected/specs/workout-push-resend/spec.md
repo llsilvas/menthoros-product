@@ -14,6 +14,10 @@ Quando o push é descartado porque não há canal conectado, o treino DEVE ficar
 de não sincronizado (`NAO_SINCRONIZADO` ou estado novo, conforme Q1), distinguível de
 `ERRO_TEMPORARIO`, `AGUARDANDO_RETRY` e `ERRO_LIMITE_RATE`.
 
+Se a Q1 reusar `NAO_SINCRONIZADO`, este requisito já vale hoje pelo default do treino
+(`TreinoPlanejado.java:162` e `:204`): o cenário A1/A6 é proteção contra regressão, não entrega. A
+entrega da change é o requisito "Reenvio ao conectar o canal".
+
 #### Scenario: A1/A6 — aprovação sem canal
 - **Given** um plano aprovado e nenhuma conexão ativa do atleta, nem Garmin nem intervals.icu
 - **When** o evento de aprovação é processado
@@ -33,9 +37,10 @@ de não sincronizado (`NAO_SINCRONIZADO` ou estado novo, conforme Q1), distingu�
 ## Requirement: Reenvio ao conectar o canal
 
 Conectado o canal, o sistema DEVE reenviar uma única vez os treinos de plano aprovado em estado de
-não sincronizado, pelo caminho de push existente, nos dois canais. O disparador é o da Q2
-(recomendação: evento de conexão); a varredura do scheduler sobre `PENDENTE`/`NAO_SINCRONIZADO`
-continua proibida.
+não sincronizado, dentro da janela decidida na Q5, pelo caminho de push existente, nos dois canais.
+O reenvio DEVE selecionar só esses treinos: treino do mesmo plano em qualquer outro estado não é
+reenviado (A11). O disparador é o da Q2 (recomendação: evento de conexão); a varredura do scheduler
+sobre `PENDENTE`/`NAO_SINCRONIZADO` continua proibida.
 
 #### Scenario: A2/A7 — conexão Garmin reenvia
 - **Given** treinos de plano aprovado em estado de não sincronizado e o atleta sem canal
@@ -51,6 +56,29 @@ continua proibida.
 - **Given** vários treinos em estado de não sincronizado
 - **When** o canal é conectado
 - **Then** cada treino gera um único envio, com o `externalId` determinístico de hoje
+
+#### Scenario: A11/N8 — plano com treinos mistos
+- **Given** um plano aprovado com um treino `SINCRONIZADO` e outro em estado de não sincronizado,
+  ambos dentro da janela da Q5
+- **When** o atleta conecta o canal
+- **Then** só o treino em estado de não sincronizado gera chamada ao provedor; o `SINCRONIZADO` não é
+  reenviado
+
+#### Scenario: N9 — treino fora da janela
+- **Given** um treino em estado de não sincronizado fora da janela decidida na Q5
+- **When** o atleta conecta o canal
+- **Then** o treino não é reenviado
+
+#### Scenario: A12 — idempotência no intervals.icu
+- **Given** um treino já enviado ao intervals.icu
+- **When** o mesmo treino é reenviado
+- **Then** o envio usa o mesmo `externalId` determinístico e o provedor não ganha segundo evento
+
+#### Scenario: A12 — idempotência no Garmin
+- **Given** um treino já enviado ao Garmin
+- **When** o mesmo treino é reenviado
+- **Then** o dispositivo não ganha segundo workout para o treino (chave de deduplicação do Garmin
+  identificada no DoR, S2)
 
 #### Scenario: N7 — segunda conexão
 - **Given** treinos já `SINCRONIZADO` depois de uma conexão
