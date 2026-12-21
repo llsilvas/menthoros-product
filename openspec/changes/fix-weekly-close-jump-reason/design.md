@@ -3,13 +3,16 @@
 > Rascunho de 2026-12-20, escrito no refine com o handoff HND-pulo-declarado-20261220. Mostra as
 > opções de cada pergunta aberta e onde cada uma toca o código. **Nenhuma decisão está tomada aqui:**
 > Q1 a Q4, Q6 e Q7 são do fundador (ver `proposal.md`). Linhas conferidas em backend `develop`
-> `4596100` e front `develop` `afeb5d7`.
+> `4596100` e front `develop` `afeb5d7`. Revisado em 2026-12-21 (revisão de produto e pre-mortem):
+> marcador da declaração = `pulado_em`; Q8 a Q10 acrescentadas no `proposal.md`.
 
 ## D1. Escrita da declaração retroativa (Q1)
 
 Hoje só existe `pularHoje` (`AtletaTreinoHojeServiceImpl.java:61-83`), que busca o planejado de hoje
 visível ao atleta (`planejadoDeHoje`, `:85`, via `findVisiveisParaAtletaNoPeriodo`) e recusa só
-`REALIZADO`/`CONCLUIDO` (`:67-68`). Opções de contrato:
+`REALIZADO`/`CONCLUIDO` (`:67-68`), grava `PERDIDO` na hora, `motivo_pulo` como veio (o motivo é
+opcional, `PularTreinoInputDto.java:7`, então pode ser nulo) e sempre `pulado_em` (`:72-74`). Opções
+de contrato:
 
 - **Endpoint por treino:** `POST /me/treinos/{treinoPlanejadoId}/pular` com motivo; valida dono,
   visibilidade e janela no serviço. O de hoje vira caso particular.
@@ -25,18 +28,35 @@ Estados de origem aceitos dependem da Q1:
 
 Recusas em qualquer opção: `REALIZADO`, `CONCLUIDO`, `PARCIAL` (N2; a mesma transição que
 `fix-athlete-partial-execution` proíbe no pulo de hoje), plano fora de `VISIVEL_AO_ATLETA` (N4).
-Idempotência (N3): segunda declaração sobrescreve o motivo, sem novo estado. O vínculo posterior de
-um realizado já limpa o pulo (`TreinoPlanejado.limparPulo`, `:107-110`).
+**A recusa de `PARCIAL` é guarda nova** (R5): reaproveitar `pularHoje` como está aceitaria `PARCIAL`.
+Duplicada (N3): um único `pulado_em` e um motivo por treino, sem estado novo; se a segunda declaração
+sobrescreve o motivo ou é ignorada depende da Q10 (a versão anterior deste texto dava "sobrescreve"
+como fato). O vínculo posterior de um realizado já limpa o pulo (`TreinoPlanejado.limparPulo`,
+`:107-110`).
+
+Disputa com o fechamento (R7): declaração retroativa e `finalizarPendentes` podem tocar o mesmo
+planejado na mesma janela. `TreinoPlanejado` tem `@Version` (`:33`), então uma das transações falha com
+conflito otimista; qual vence (declaração recusada com 409 e repetida pelo atleta, ou retentada no
+serviço) não está definido e precisa estar na spec antes do GREEN, com teste de duas transações.
 
 ## D2. Representação do estado (Q2)
 
 | Opção | O que muda | Custo |
 |---|---|---|
-| A. Derivar de `PERDIDO` + `motivo_pulo` (rec. CPO) | nada no enum; leitores passam a olhar `motivo_pulo` | sem migration; segue o vocabulário fixado pela Q1 de `fix-athlete-partial-execution` |
+| A. Derivar de `PERDIDO` + `pulado_em` (rec. CPO; motivo como detalhe) | nada no enum; leitores passam a olhar `pulado_em` | sem migration; segue o vocabulário fixado pela Q1 de `fix-athlete-partial-execution` |
 | B. Valor `PULADO` no enum | `TreinoExecucaoStatus` e todo leitor de `status_treino` | migration de dado/constraint; colide com as outras changes da onda |
 
+Marcador: `pulado_em is not null`, não `motivo_pulo` — o motivo é opcional e uma declaração sem
+motivo sumiria (R6).
+
+Declarado e ainda `PENDENTE` no fechamento (N7): na opção A, `finalizarPendentes` o marca `PERDIDO`
+e `marcarTreinosPerdidos` (`TreinoServiceImpl.java:500`) só troca o estado, então `pulado_em` e
+`motivo_pulo` sobrevivem — o teste prende isso; na opção B, o fechamento não pode rebaixar o valor
+próprio a `PERDIDO`. Com o fluxo atual de `pularHoje` (grava `PERDIDO` na hora) o caso não ocorre; ele
+aparece se a declaração retroativa não mudar o estado.
+
 Leitores a ajustar em qualquer opção: `dayStatus.ts:25` (e o tipo `TreinoPlanejado` do front, que
-ainda não tem `motivoPulo`; o DTO já tem, `TreinoPlanejadoOutputDto.java:117`), `selectTodayState.ts:23`,
+ainda não tem `motivoPulo` nem `puladoEm`; o DTO já tem, `TreinoPlanejadoOutputDto.java:117` e `:120`), `selectTodayState.ts:23`,
 `WeekOverviewCard.tsx:30`, `WeekAgendaRow.tsx:50`, e a fila (D4).
 
 ## D3. Aderência (Q3, Q6)
@@ -45,16 +65,17 @@ ainda não tem `motivoPulo`; o DTO já tem, `TreinoPlanejadoOutputDto.java:117`)
 vira crédito", o número não muda. A Q6 escolhe entre:
 
 - **Expor ao lado:** a saída da aderência ganha a contagem de pulos declarados no período (campo novo
-  no DTO, leitura de `motivo_pulo`), sem entrar no denominador nem no numerador.
+  no DTO, leitura de `pulado_em`), sem entrar no denominador nem no numerador.
 - **Nada na aderência:** a distinção fica só na tela (D5) e na fila (D4); o A3 se cumpre pelo teste
   de que o número não muda.
 
 ## D4. Fila do treinador (A8)
 
 `CoachAttentionQueueServiceImpl.java:289` filtra `PERDIDO || PARCIAL`; a razão é montada em
-`CoachAttentionSignalEvaluator.java:143` e a fonte em `:147`. Para A8 a contagem separa `PERDIDO` com
-motivo dos sem motivo, e a razão nomeia os dois. Se o pulo declarado continua pesando no limiar do
-sinal (só com razão própria) ou sai do limiar é parte da decisão; a recomendação do handoff (seção 3)
+`CoachAttentionSignalEvaluator.java:143` e a fonte em `:147`. Para A8 a contagem separa `PERDIDO`
+declarado (`pulado_em`) do não declarado, e a razão nomeia os dois. Se o pulo declarado continua
+pesando no limiar do sinal (só com razão própria) ou sai do limiar, e se o motivo (ex. `DOR`) aparece
+para o treinador, é a Q9; a recomendação do handoff (seção 3)
 é que o treinador decida diferente nos dois casos (cobrar × ajustar a semana). As mesmas linhas são
 tocadas por `fix-athlete-partial-execution` (PARCIAL).
 
@@ -63,7 +84,8 @@ tocadas por `fix-athlete-partial-execution` (PARCIAL).
 A agenda do plano já abre o detalhe do dia (`AthletePlanPage.tsx:117-121`, `WorkoutDetailDrawer`). A
 entrada natural é uma ação "Pulei este treino" no detalhe (ou na linha) para dia passado dentro da
 janela, reaproveitando o `SkipWorkoutDialog` do pulo de hoje. O rótulo do não executado sem
-declaração sai de `'pulado'` para um status próprio no `DayStatus` (texto conforme Q2).
+declaração sai de `'pulado'` para um status próprio no `DayStatus` (texto conforme Q2 e Q8; a Q8
+pesa o caso do dia com atividade sem vínculo, em que o atleta treinou).
 
 ## Fora deste design
 

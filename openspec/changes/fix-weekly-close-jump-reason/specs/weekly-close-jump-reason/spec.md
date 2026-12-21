@@ -8,16 +8,28 @@
 > conferência do `tasks.md` e a métrica de sucesso é leitura pós-deploy (`## Validação pós-deploy` do
 > `tasks.md`); nenhum dos dois vive aqui. Trechos marcados "conforme Q<n>" dependem das perguntas
 > abertas do `proposal.md` e são reescritos quando o fundador responder.
+>
+> **Declarado** = `pulado_em` preenchido. O motivo é opcional no contrato atual
+> (`PularTreinoInputDto`), então `motivo_pulo` é detalhe da declaração, não o marcador (revisão de
+> 2026-12-21).
 
 ## Requirement: Declaração de pulo para dia passado
 
 O atleta DEVE poder declarar pulo para um treino de dia passado dentro da janela definida no DoR
-(conforme Q1), gravando o motivo, a partir de uma entrada na agenda da semana ou no detalhe do dia.
+(conforme Q1), gravando `pulado_em` e o motivo quando informado, a partir de uma entrada na agenda da
+semana ou no detalhe do dia. A recusa de `PARCIAL` é guarda própria desta declaração: o pulo de hoje
+recusa só `REALIZADO`/`CONCLUIDO` e não serve de garantia.
 
 #### Scenario: A1 — declaração retroativa
 - **Given** um treino planejado `PENDENTE` de dia passado dentro da janela
 - **When** o atleta declara que pulou, com motivo
-- **Then** `motivo_pulo` é gravado e o treino é distinguível como pulo declarado
+- **Then** `pulado_em` é gravado, `motivo_pulo` também, e o treino é distinguível como pulo declarado
+
+#### Scenario: A1 — declaração sem motivo
+- **Given** um treino planejado `PENDENTE` de dia passado dentro da janela
+- **When** o atleta declara que pulou sem escolher motivo
+- **Then** `pulado_em` é gravado, `motivo_pulo` fica nulo, e o treino é lido como pulo declarado (não
+  como não executado) na resposta, na tela e na fila
 
 #### Scenario: A6 — declaração pela agenda
 - **Given** a agenda da semana com um treino de ontem não executado, dentro da janela
@@ -34,40 +46,59 @@ O atleta DEVE poder declarar pulo para um treino de dia passado dentro da janela
 #### Scenario: N2 — treino já realizado
 - **Given** um treino `REALIZADO` ou `PARCIAL`
 - **When** o atleta tenta declarar pulo
-- **Then** o estado e o motivo não mudam
+- **Then** a operação é recusada com erro de negócio, e o estado, `pulado_em` e o motivo não mudam
+
+#### Scenario: Disputa com o fechamento semanal
+- **Given** uma declaração retroativa e o fechamento semanal tocando o mesmo treino ao mesmo tempo
+- **When** as duas transações gravam (`TreinoPlanejado` tem `@Version`)
+- **Then** o resultado é o definido no DoR antes do GREEN (declaração recusada com conflito e
+  repetível pelo atleta, ou declaração preservada); em nenhum caso a declaração é perdida em silêncio
+  nem o treino fica com estado e declaração incoerentes
 
 ## Requirement: Pulo declarado é distinto de não executado
 
 Depois do fechamento semanal, o produto DEVE distinguir treino com pulo declarado de treino não
 executado sem declaração, na resposta da API, na tela do atleta e na fila de atenção do treinador. A
-representação (derivada de `PERDIDO` + `motivo_pulo` ou valor próprio) é conforme Q2.
+representação (derivada de `PERDIDO` + `pulado_em` ou valor próprio) é conforme Q2; o texto do rótulo
+do não declarado é conforme Q8.
 
 #### Scenario: A2 — distinção após fechamento
-- **Given** dois treinos `PENDENTE` de dia passado, um com pulo declarado e outro sem
+- **Given** dois treinos de dia passado, um com pulo declarado e outro `PENDENTE` sem declaração
 - **When** o fechamento semanal roda
 - **Then** os dois são lidos de forma distinta na resposta e na tela do atleta
 
 #### Scenario: A7 — rótulo do dia no app do atleta
-- **Given** dois treinos `PERDIDO` na semana, um com `motivo_pulo` e um sem, e um treino `REALIZADO`
+- **Given** dois treinos `PERDIDO` na semana, um declarado (`pulado_em` preenchido) e um sem
+  declaração, e um treino `REALIZADO`
 - **When** o atleta abre a agenda, a "Sua semana" da Home ou o hero do dia
 - **Then** o feito, o pulado declarado e o não executado têm rótulos distintos, e o treino sem
   declaração não é chamado de "pulado"
 
 #### Scenario: A8 — fila do treinador separa pulo de falta
-- **Given** na janela da fila de atenção um treino `PERDIDO` com `motivo_pulo` e um sem
+- **Given** na janela da fila de atenção um treino `PERDIDO` declarado e um sem declaração
 - **When** a fila do treinador é calculada para o atleta
 - **Then** o pulo declarado não entra na mesma razão de "não cumprido" que o não executado; a razão
-  exibida nomeia os dois casos separadamente
+  exibida nomeia os dois casos separadamente; se o motivo aparece e se o declarado pesa no limiar do
+  sinal é conforme Q9
 
 #### Scenario: A4 — fechamento preservado
 - **Given** treinos pendentes elegíveis sem declaração
 - **When** o fechamento semanal roda
 - **Then** eles continuam marcados como `PERDIDO` como hoje
 
+#### Scenario: N7 — declarado e ainda PENDENTE no fechamento (conforme Q2)
+- **Given** um treino declarado (`pulado_em` preenchido, com ou sem motivo) ainda em `PENDENTE` e
+  elegível ao fechamento
+- **When** o fechamento semanal roda
+- **Then** com a Q2 em derivar, ele passa a `PERDIDO` e `pulado_em` e `motivo_pulo` são preservados;
+  com a Q2 em valor próprio, ele não é rebaixado a `PERDIDO`; nos dois casos é lido como pulo
+  declarado depois do fechamento
+
 #### Scenario: N3 — declaração duplicada
 - **Given** um treino que já recebeu declaração
 - **When** o atleta declara de novo
-- **Then** existe um único motivo e nenhum estado duplicado
+- **Then** existe uma única declaração (um `pulado_em`, um motivo) e nenhum estado novo; se a segunda
+  sobrescreve o motivo ou é ignorada é conforme Q10
 
 ## Requirement: Aderência não promete o que não lê
 
@@ -89,7 +120,7 @@ A declaração NÃO DEVE alterar treino já realizado nem reabrir plano encerrad
 - **Given** um plano com semana já encerrada
 - **When** o atleta tenta declarar pulo tardio
 - **Then** o plano não é reaberto e seu estado não muda; se a Q1 permitir declarar após o fechamento,
-  só `motivo_pulo` é gravado
+  só a declaração (`pulado_em`, motivo) é gravada
 
 #### Scenario: A9 — realizado preservado
 - **Given** um treino `REALIZADO` vinculado a um `TreinoRealizado`
