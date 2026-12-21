@@ -6,8 +6,9 @@
 >
 > **Gap:** GAP-153. **Change:** `fix-analysis-block-reason`. Critérios A6 a A9 vêm do handoff
 > HND-bloco-analise-20261220 (lá A1 a A4). O A10 (lá A5) é leitura pós-deploy e vive na
-> `## Validação pós-deploy` do `tasks.md`, não aqui. Os trechos marcados "conforme Q<n>" dependem das
-> perguntas abertas do `proposal.md` e são reescritos quando o fundador responder.
+> `## Validação pós-deploy` do `tasks.md`, não aqui. Respostas do fundador de 2026-12-21
+> (HND-decisoes-onda-atleta-20261221) aplicadas: Q1, Q2, Q3, Q5, Q7 e Q8. A Q6 está em conflito com o
+> código (ver `proposal.md`) e o cenário dela fica suspenso. Nada novo no enum de execução.
 
 ## Requirement: O desfecho do bloco é persistido e legível
 
@@ -31,31 +32,42 @@ expô-lo na leitura.
 
 ## Requirement: O atleta vê o estado, não o vazio
 
-A tela do atleta DEVE exibir um estado distinguível em vez de não renderizar nada, com texto público
-definido na Q3.
+A tela do atleta DEVE exibir um estado distinguível em vez de não renderizar nada, no vocabulário
+público da Q3: "aguardando relato", "em análise" ou "sem análise".
 
 #### Scenario: A4 — front renderiza o estado
 - **Given** um treino realizado cuja leitura devolve um dos estados
 - **When** o atleta abre o treino
 - **Then** a tela mostra o estado correspondente com texto público, sem detalhe interno
 
-#### Scenario: A6 — quatro casos distinguíveis (conforme Q1)
-- **Given** quatro treinos realizados: um sem RPE, um com bloco bloqueado, um com bloco vazio e um
-  com análise `FAILED`
+#### Scenario: A6 — estado público por caso (Q1, Q3)
+- **Given** cinco treinos realizados dentro da janela de idade: um sem RPE, um em processamento, um
+  com bloco bloqueado, um com bloco vazio e um com análise `FAILED`
 - **When** o atleta consulta `GET /api/v1/atletas/me/realizados/{id}/analise` de cada um
-- **Then** cada resposta traz um estado diferente; o treino sem RPE aparece como "sem relato" (se a Q1
-  responder sim) e o relato posterior pelo "Como foi?" dispara a análise
+- **Then** o sem RPE devolve "aguardando relato", o em processamento devolve "em análise" (`200
+  PENDING`, como hoje) e os três últimos devolvem "sem análise"; nenhum fica sem estado
 
-#### Scenario: Caminho para o relato (conforme Q1 e Q7)
+#### Scenario: N6 — relato fora da janela de idade (Q5)
+- **Given** um treino realizado com RPE e com `data_treino` anterior a hoje menos `maxIdadeDias`
+- **When** o atleta consulta a leitura
+- **Then** o estado é "sem análise", nunca "aguardando relato" nem "em análise"
+
+#### Scenario: A11 — caminho para o relato (Q1, Q7)
 - **Given** um treino realizado sem RPE, dentro da janela de idade
 - **When** o atleta vê o estado "aguardando relato"
-- **Then** o estado leva ao "Como foi?" existente, sem pedido ativo do relato (só se a Q1 e a Q7
-  responderem sim; acrescentado na revisão de 2026-12-21)
+- **Then** o estado abre o "Como foi?" existente (`POST /api/v1/atletas/me/realizados/{id}/feedback`),
+  sem endpoint novo e sem pedido ativo do relato; depois do envio, a leitura passa a "em análise"
+
+#### Scenario: A12 — o estado não chama LLM (Q8)
+- **Given** qualquer treino realizado
+- **When** o atleta ou o treinador consulta a leitura
+- **Then** nenhuma chamada de LLM é feita; só o relato dispara a análise, como hoje
 
 #### Scenario: A7 — guardrail não é "bloqueado" para o atleta
 - **Given** uma análise com `atleta_bloqueado_motivo = 'PRESCRICAO_CLASSIFICADOR'`
 - **When** o atleta lê o estado
-- **Then** o texto público não diz "bloqueado" nem "falha" e encaminha ao treinador
+- **Then** o estado público é "sem análise"; o texto não diz "bloqueado" nem "falha" e não promete
+  que o treinador foi avisado
 
 #### Scenario: A9 / N4 — motivo interno não vaza
 - **Given** uma análise bloqueada pelo validador ou pelo classificador
@@ -83,19 +95,27 @@ definido na Q3.
 - **When** o atleta consulta a leitura
 - **Then** o comportamento atual é preservado, sem estado novo
 
-## Requirement: O diagnóstico chega a quem pode agir (conforme Q2)
+## Requirement: O diagnóstico chega a quem pode agir (Q2)
 
-A leitura que o treinador já tem DEVE distinguir falha, bloqueio e vazio, sem fila nova. Este
-requisito conflita com o "não muda o fluxo do coach" do `proposal.md` e sai da change se a Q2
-responder não.
+A leitura que o treinador já tem (`GET /api/v1/analises/treino/{id}` e o `ExecucaoAnaliseBanner`)
+DEVE distinguir bloqueado, vazio, falha e sem relato (vocabulário de treinador e suporte da Q3), sem
+fila nova. É a exceção declarada ao "não muda o fluxo do coach" do `proposal.md` (Q2 decidida em
+2026-12-21).
 
-#### Scenario: Sinal de pedido de mudança de plano (conforme Q6)
+#### Scenario: Sinal de mensagem retida por sugerir mudança de plano (SUSPENSO — Q6 em conflito)
 - **Given** uma análise com `atleta_bloqueado_motivo = 'PRESCRICAO_CLASSIFICADOR'`
 - **When** o treinador consulta a leitura que já tem
-- **Then** a resposta indica que o atleta pediu mudança de plano, sem fila nova (só se a Q6 responder
-  "sinal"; acrescentado na revisão de 2026-12-21)
+- **Then** *suspenso:* a resposta do fundador ("o treinador vê o pedido de mudança de plano") supõe um
+  pedido do atleta; o classificador marca o texto da IA que sugeria mudar o plano
+  (`AthleteMessageClassifier.java:40-50`). Aguarda nova decisão; não é critério de aceite
 
 #### Scenario: A8 — treinador distingue o desfecho
 - **Given** três análises do mesmo atleta: uma `FAILED`, uma bloqueada e uma com bloco vazio
 - **When** o treinador consulta `GET /api/v1/analises/treino/{id}` de cada uma
-- **Then** cada resposta traz um desfecho diferente, e a bloqueada traz o motivo
+- **Then** cada resposta traz um desfecho diferente (falha, bloqueado, vazio), e a bloqueada traz o
+  motivo; a tela mostra cada um em vez de esconder a falha
+
+#### Scenario: A8 — treinador vê "sem relato"
+- **Given** um treino realizado sem RPE
+- **When** o treinador abre a execução
+- **Then** a tela mostra "sem relato" (o `semRpe` de hoje, `ExecucaoAnaliseBanner.tsx:29`, mantido)

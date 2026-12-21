@@ -4,6 +4,10 @@
 > opções de cada pergunta aberta e onde cada uma toca o código. **Nenhuma decisão está tomada aqui:**
 > Q1 a Q3 e Q5 são do fundador (ver `proposal.md`). Linhas conferidas em backend `develop` `4596100`
 > e front `develop` `afeb5d7`.
+>
+> **2026-12-21:** respostas do fundador (HND-decisoes-onda-atleta-20261221) aplicadas abaixo onde
+> decidem uma opção de produto: Q1, Q2, Q3, Q5, Q7 e Q8. A Q6 está em conflito com o código (ver
+> `proposal.md`). As escolhas de engenharia (forma do D1, forma do D2) continuam para o DoR (0.4).
 
 ## D1. Gravar o desfecho do bloco
 
@@ -15,11 +19,21 @@ o vazio não deixa rastro (`WorkoutAnalysisListener.java:242-244`). Opções:
 | A. Coluna de desfecho | valor por análise: publicado, bloqueado, vazio, falha | migration aditiva (P1) | o vazio passa a ter registro; o motivo continua em `atleta_bloqueado_motivo` |
 | B. Só motivo para o vazio | reaproveita `atleta_bloqueado_motivo` com um valor de vazio | sem coluna nova | mistura guardrail e ausência no mesmo campo, que hoje significa "bloqueado" (V86) |
 
+**Vocabulário da onda (bloco 1, T1):** nada novo no enum de execução (`TreinoExecucaoStatus`). O
+desfecho é da análise, não da execução: um tipo próprio na opção A não é enum de execução. Bloqueado
+(`atleta_bloqueado_motivo`) e falha (`status = FAILED`) já derivam de colunas existentes; o que não
+deriva é o vazio, porque hoje ele é indistinguível de análise anterior à change. Isso pesa a favor de
+gravar só o que falta, e o DoR decide entre A e B com esse critério.
+
 Em qualquer opção, separar dentro do vazio "o gerador falhou" (`:150-153`) de "bloco incompleto"
 (`:242`) é opcional; o handoff pede só vazio distinguível de bloqueado e de falha. Análise anterior à
 change (sem o campo) cai no comportamento atual (N2).
 
-## D2. Leitura do atleta (A6, conforme Q1)
+## D2. Leitura do atleta (A6, Q1/Q3/Q5/Q7 decididas)
+
+Estados públicos (Q3): "aguardando relato" (sem RPE, dentro da janela), "em análise" (`200 PENDING`
+de hoje), "sem análise" (bloqueado, vazio, falha, e relato fora da janela pela Q5). O treino sem RPE
+fora da janela está pendente (Q5 do `proposal.md`). Calcular o estado não chama LLM (Q8, A12).
 
 O ponto único é `AtletaWorkoutAnalysisServiceImpl.buscarAnalise`: os retornos vazios em `:79-81`
 (desligado ou não elegível) e `:91-93` (`FAILED`, bloqueado, anterior à change) viram estado. Formas:
@@ -32,9 +46,12 @@ O ponto único é `AtletaWorkoutAnalysisServiceImpl.buscarAnalise`: os retornos 
 dizer **por que** não é elegível (sem RPE vs. fora da janela, Q5), não só `false`. O `200 PENDING`
 (`:86-88`) não muda (A5). O front troca o balde `empty` (`useAthleteWorkoutAnalysis.ts:10`, `:49-52`)
 pelos estados e o `WorkoutDetailDrawer.tsx:80` deixa de esconder o card; o texto público segue a Q3 e
-nunca mostra o motivo interno (A7, A9, N4).
+nunca mostra o motivo interno (A7, A9, N4). "Aguardando relato" abre o "Como foi?" existente (Q7,
+A11): o componente `TodayFeedbackCard` e o hook `useAthleteFeedback` já chamam
+`POST /me/realizados/{id}/feedback`; hoje só montam para o realizado de hoje (`AthleteHomePage.tsx:291`)
+e o tipo da prop é `AthleteRealizadoHoje`. Reusar a partir do drawer é suposição a conferir no DoR.
 
-## D3. Leitura do treinador (A8, conforme Q2)
+## D3. Leitura do treinador (A8, Q2 decidida: expor no DTO existente)
 
 `AnaliseWorkoutServiceImpl.toDto` (`:49-66`) não expõe `atletaBloqueadoMotivo` nem o desfecho.
 Opções:
@@ -45,10 +62,16 @@ Opções:
 
 Nenhuma das duas cria fila.
 
-Se a Q6 responder "sinal" (revisão de 2026-12-21), o mesmo DTO carrega a indicação de que a análise
-foi retida por pedido de mudança de plano (`PRESCRICAO_CLASSIFICADOR`), mostrada na tela que o
-treinador já tem; continua sem fila. Se a Q7 responder sim, o estado "aguardando relato" no front
-aponta para o "Como foi?" existente (D2), sem endpoint novo.
+Q2 = sim: segue a primeira opção. A tela é o `ExecucaoAnaliseBanner` (via
+`useAnaliseTreinoRealizado`), que hoje já mostra "sem relato" (`semRpe`, `:29`), esconde a falha (o hook
+mapeia `FAILED` para `erro`, `useAnaliseTreinoRealizado.ts:70-71`, e o banner devolve nada, `:30`) e
+junta bloqueado e vazio em "Nenhum retorno foi enviado ao atleta" (`:83-86`). Vocabulário de
+treinador e suporte (Q3): bloqueado, vazio, falha, sem relato.
+
+Q6 (sinal próprio de mensagem retida por sugerir mudança de plano): **suspensa por conflito** — a
+resposta do fundador supõe pedido do atleta, e o `PRESCRICAO_CLASSIFICADOR` marca o texto da IA
+(`AthleteMessageClassifier.java:40-50`). Sem nova decisão, o treinador vê "bloqueado" com o motivo
+pelo A8 e nada além.
 
 ## D4. Falha de tradução
 
