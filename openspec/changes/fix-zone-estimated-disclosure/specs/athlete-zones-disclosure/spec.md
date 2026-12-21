@@ -3,7 +3,9 @@
 > Capability: o atleta sabe quando a zona de FC que está lendo foi estimada. O valor exibido não muda.
 >
 > **Gap:** GAP-150. **Change:** `fix-zone-estimated-disclosure`. Refinada com
-> HND-zone-estimada-20261220. "Zona estimada" segue a regra escolhida na Q2 (`design.md`, D2).
+> HND-zone-estimada-20261220. "Zona estimada" segue a regra decidida na Q2 em 2026-12-21
+> (HND-decisoes-onda-atleta-20261221): `fcLimiarEstimada` (`fc_limiar` nulo) **e**
+> `modo_zonas_fc != MANUAL`. Modo MANUAL conta como medido.
 > IDs de critério renumerados na revisão de produto de 2026-12-21 (mapa no `proposal.md`).
 
 ## Requirement: Zona estimada é declarada ao atleta
@@ -32,7 +34,7 @@ estimativa quando a zona do atleta for estimada, e NÃO DEVE mostrar aviso quand
 - **Then** nenhum aviso é exibido (a âncora da zona é o limiar medido, mesmo com
   `fcMaxima.estimada = true`)
 
-#### Scenario: A8 — modo MANUAL (só se a Q2 escolher D2 opção 3)
+#### Scenario: A8 — modo MANUAL conta como medido (Q2)
 - **Given** um atleta com `modo_zonas_fc = MANUAL` e `fc_limiar` ausente
 - **When** a tela é renderizada
 - **Then** nenhum aviso é exibido (as faixas são do treinador)
@@ -51,20 +53,21 @@ sinal é "estimada" (A8, R4).
 
 #### Scenario: A8 — mesma âncora
 - **Given** um atleta em cada combinação dos cenários acima (limiar ausente com FC máxima medida;
-  limiar medido com FC máxima ausente; modo MANUAL, se D2 opção 3)
+  limiar medido com FC máxima ausente; modo MANUAL com limiar ausente)
 - **When** o serviço calcula a distribuição de zonas e o sinal
 - **Then** a âncora de FC usada para classificar as etapas é a mesma que determinou o sinal
 
 ## Requirement: O sinal chega pelo endpoint do atleta
 
 A estimativa DEVE estar na resposta que a tela do atleta consome, legível com token de `ATLETA`:
-`GET /api/v1/atletas/me/metricas/zonas` (ou o endpoint do atleta escolhido na Q2). O endpoint do
+`GET /api/v1/atletas/me/metricas/zonas`, como campo aditivo da resposta (Q2, `design.md` D1 opção A). O endpoint do
 treinador (`/api/v1/coach/atletas/{atletaId}/zonas`) não serve de fonte.
 
 #### Scenario: A2 — ponta a ponta
 - **Given** um atleta autenticado com zona estimada
 - **When** chama o endpoint de zonas do atleta
-- **Then** a resposta traz o sinal de estimativa junto de z1..z5 e `duracaoTotalSegundos`
+- **Then** a resposta traz o sinal de estimativa (`zonaEstimada: boolean`, nome do `design.md` D1
+  opção A, o mesmo no DTO do backend e no tipo do front) junto de z1..z5 e `duracaoTotalSegundos`
 - **And** a tela que consome essa resposta exibe o aviso
 
 #### Scenario: N5 — autorização preservada
@@ -88,12 +91,15 @@ A propagação do sinalizador NÃO DEVE alterar os valores `z1`..`z5` nem `durac
 
 ## Requirement: Texto e limites do aviso
 
-O aviso DEVE dizer o que fazer, na voz do treinador ("seu treinador ainda não mediu seu limiar"), ou
-ser declarado só informativo; o texto final segue a Q3 e a Q5 (A4). Esta change NÃO cria superfície
+O aviso DEVE ser na voz do treinador, texto base "seu treinador ainda não mediu seu limiar" (Q3,
+HND-decisoes-onda-atleta-20261221, seção 5); a revisão de texto pode ajustar a redação sem trocar a
+voz. O aviso NÃO depende de sinal ao treinador (Q5; o sinal na fila é a derivada D2, candidata a
+Gate 3, fora desta change) (A4). Esta change NÃO cria superfície
 de tempo em zona no treino do dia (A3), NÃO cria status de confiança nem recomendação de teste, e NÃO
 fecha a segunda metade do GAP-150, "condicionar recomendação a limiar medido" (A5).
 
 #### Scenario: A4 — texto revisado
 - **Given** a zona estimada
 - **When** o aviso é exibido
-- **Then** o texto é o aprovado na Q3/Q5, um aviso por bloco de zona (N3)
+- **Then** o texto é na voz do treinador, a partir de "seu treinador ainda não mediu seu limiar", um
+  aviso por bloco de zona (N3)

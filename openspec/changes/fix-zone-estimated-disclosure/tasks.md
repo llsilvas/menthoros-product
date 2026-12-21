@@ -1,9 +1,10 @@
 # Tasks: fix-zone-estimated-disclosure
 
-`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente. Depende da Q1 (zumbi
-`add-zone-confidence-management`) e da Q2 (trilha e opção do `design.md`).
+`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente. Q1 a Q5 decididas em 2026-12-21
+(HND-decisoes-onda-atleta-20261221): trilha Full · S, D1 opção A, regra "estimada" =
+`fcLimiarEstimada` e `modo_zonas_fc != MANUAL`.
 
-TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend` (só se a Q2 confirmar Full).
+TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`.
 Front: `src/features/athlete`, `src/types`.
 
 ---
@@ -20,26 +21,39 @@ Front: `src/features/athlete`, `src/types`.
       componente que renderiza `tempoEmZonas` no treinador é `ExecucaoZonas.tsx`
       (`ExecucaoTreinoDialog.tsx:62`). Achado: as zonas de FC usam o limiar, então o sinal da âncora é
       `fcLimiarEstimada` (`AncorasZonas.java:83-85`), não `fcMaxima.estimada` (D2).
-- [ ] 0.2 Respostas do fundador às perguntas Q1 a Q3 e Q5 do `proposal.md` (zumbi, trilha + opção
-      D1/D2, texto do aviso, voz do treinador sem sinal ao treinador) e reescrita dos trechos "conforme Q<n>" da spec. A Q4 está fora do DoR. Sem as
-      respostas, o DoR não passa.
+- [x] 0.2 Respostas do fundador às perguntas Q1 a Q3 e Q5 do `proposal.md` (zumbi, trilha + opção
+      D1/D2, texto do aviso, voz do treinador sem sinal ao treinador) e reescrita dos trechos "conforme Q<n>" da spec. A Q4 está fora do DoR. — 2026-12-21, ver 0.4.
 - [x] 0.3 Mapear todas as telas do atleta que mostram zona. — 2026-12-20: só o bloco de progresso
       (`ZonesBlock`, `AthleteProgressPage.tsx:147`); nenhum componente de `src/features/athlete` lê
       `tempoEmZonas`.
+- [x] 0.4 Respostas do fundador registradas (HND-decisoes-onda-atleta-20261221), 2026-12-21. Q1
+      absorver e arquivar a zumbi; Q2 Full · S, sinal `fcLimiarEstimada`, MANUAL = medido; Q3 voz do
+      treinador; Q4 derivada D2 candidata a Gate 3, sem change; Q5 aviso sem sinal ao treinador
+      aceitável.
+- [ ] 0.5 Arquivar a zumbi `add-zone-confidence-management` (Q1) em
+      `changes/archive/YYYY-MM/YYYY-MM-DD-add-zone-confidence-management/`, registrando no `tasks.md`
+      dela que só a task 2.1 (zonas estimadas por fallback, limiar de FC) foi absorvida aqui e o resto
+      não foi feito. Fora da pasta desta change: executar pelo fluxo de arquivamento, não no refine.
+- [x] 0.6 Pre-mortem da trilha Full — 2026-12-21, Codex (`codex exec`, read-only). Cinco achados,
+      todos conferidos no código e registrados como R5-R9 no `proposal.md`, com mitigação nas tasks
+      1.1, 5.0 e 5.1. Nenhum achado ficou como suposição a verificar.
 
-## 1. RED — backend (se a Q2 confirmar Full)
+## 1. RED — backend
 
-- [ ] 1.1 Teste do serviço: zona estimada e zona medida produzem o sinal conforme a regra D2,
-      incluindo FC máxima medida com limiar ausente, limiar medido com FC máxima ausente e modo MANUAL
-      (se D2 opção 3); o sinal usa a mesma âncora de `identificarZonaFC` na classificação das etapas
-      (A1, A8, R2, R4).
+- [ ] 1.1 Teste do serviço: zona estimada e zona medida produzem o sinal pela regra decidida
+      (`fcLimiarEstimada` e `modo_zonas_fc != MANUAL`), incluindo FC máxima medida com limiar ausente
+      (aviso), limiar medido com FC máxima ausente (sem aviso) e modo MANUAL com limiar ausente (sem
+      aviso); o sinal usa a mesma âncora de `identificarZonaFC` na classificação das etapas
+      (A1, A8, R2, R4). O teste de A8 usa o `ZonaTreinoService` real, sem mock de
+      `identificarZonaFC`, e inclui limiar e FC máxima ausentes ao mesmo tempo (R5).
 - [ ] 1.2 IT do controller: `GET /api/v1/atletas/me/metricas/zonas` com token `ATLETA` devolve o sinal
       junto de z1..z5, sem alterar os valores (A2, A6); autorização atual preservada (N5).
 
-## 2. GREEN — backend (se a Q2 confirmar Full)
+## 2. GREEN — backend
 
-- [ ] 2.1 Campo aditivo no DTO do endpoint do atleta (opção D1 escolhida).
-- [ ] 2.2 Cálculo do sinal no serviço reusando `AncorasZonas` (regra D2 escolhida).
+- [ ] 2.1 Campo aditivo em `ZonaDistribuicaoDto` (D1 opção A).
+- [ ] 2.2 Cálculo do sinal em `getDistribuicaoZonas` reusando `AncorasZonas`: `fcLimiarEstimada()` e
+      modo FC != MANUAL (`fcLimiarEstimada()` sozinho não olha o modo).
 
 ## 3. RED — front
 
@@ -47,7 +61,8 @@ Front: `src/features/athlete`, `src/types`.
 - [ ] 3.2 Teste do bloco de zonas: aviso com zona estimada e sem aviso com medida (A1).
 - [ ] 3.3 Teste de resposta sem o campo (N1, A7).
 - [ ] 3.4 Teste da página: com `duracaoTotalSegundos = 0`, estado vazio sem aviso (A3, N2).
-- [ ] 3.5 Teste do texto do aviso conforme a Q3/Q5 (A4).
+- [ ] 3.5 Teste do texto do aviso: voz do treinador, texto base "seu treinador ainda não mediu seu
+      limiar" (Q3, A4).
 
 ## 4. GREEN — front
 
@@ -58,17 +73,22 @@ Front: `src/features/athlete`, `src/types`.
 ## 5. Verificação
 
 - [ ] 5.0 `clean verify` verde no backend (se tocado); `npm run lint && npm run build && npm run
-      test:run` no front. Nenhuma alteração de valor de zona em snapshot de teste existente.
+      test:run` no front. Nenhuma alteração de valor de zona em snapshot de teste existente. E2E
+      `tests/e2e/athlete/progress.spec.ts` com variante que traz o sinal; antes do PR `develop → main`,
+      conferir no ambiente de testes endpoint real → tela com um atleta estimado e um medido, com o
+      backend publicado antes do front (R6, R7).
 
 ## Validação pós-deploy
 
 Leitura da métrica de sucesso (handoff HND-zone-estimada-20261220, seção 3). A5: a segunda metade do
 GAP-150 não fecha aqui.
 
-- [ ] 5.1 Leitura em produção depois do deploy em `main`: atletas em zona estimada (regra D2) contra
+- [ ] 5.1 Leitura em produção depois do deploy em `main`: atletas em zona estimada (`fc_limiar` nulo e
+      `modo_zonas_fc <> 'MANUAL'`) com tempo em zona no período (sem tempo em zona o aviso não aparece,
+      por A3; R9) contra
       atletas cuja resposta de `/atletas/me/metricas/zonas` traz o sinal e cuja tela de progresso exibe
       o aviso (alvo 100%); 0 atleta com zona estimada sem aviso. Baseline 9/10 sem aviso (2026-12-20).
-  - responsável: fundador · evidência: contagem em `tb_atleta` pela regra D2, resposta do endpoint de
+  - responsável: fundador · evidência: contagem em `tb_atleta` pela regra da Q2, resposta do endpoint de
     um atleta estimado e um medido, e captura da tela de progresso de cada um, com a data
   - sinal de efeito (revisão de produto de 2026-12-21), sem alvo: atletas com `data_ultimo_teste_fc`
     posterior à data do deploy em `main`, contra o baseline de 1 de 10 com `data_ultimo_teste_fc`

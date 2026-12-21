@@ -3,6 +3,12 @@
 > Rascunho de 2026-12-20, escrito no refine com o handoff HND-zone-estimada-20261220. Mostra as
 > opções e onde cada uma toca o código. **Nenhuma decisão está tomada aqui:** Q1 a Q3 são do fundador
 > (ver `proposal.md`). Linhas conferidas em backend `develop` `4596100` e front `develop` `afeb5d7`.
+>
+> **Decidido em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221, seção 5):** trilha Full · S;
+> D1 = opção A (campo aditivo em `ZonaDistribuicaoDto`); D2 = opção 3: estimada = `fcLimiarEstimada`
+> **e** `modo_zonas_fc != MANUAL` (MANUAL conta como medido; `fcLimiarEstimada()` sozinho não olha o
+> modo, então o cálculo combina os dois); D3 com texto na voz do treinador, base "seu treinador ainda
+> não mediu seu limiar"; aviso sem sinal ao treinador. A zumbi é arquivada (Q1).
 
 ## D1. Onde o sinal chega ao atleta (Q2)
 
@@ -45,6 +51,12 @@ Só no `ZonesBlock` (`AthleteProgressPage.tsx:147`). O estado vazio já é trata
 `duracaoTotalSegundos = 0`, `buildZonesReading` devolve `null` e o bloco não renderiza
 (`AthleteProgressPage.tsx:145`), então o aviso dentro do bloco não substitui o vazio (A3/N2). Texto e
 voz: Q3 e Q5. Padrão visual reusável: `ProfileHeader.tsx:82`.
+
+## Riscos do pre-mortem (Codex, 2026-12-21)
+
+R5 a R9 do `proposal.md`: teste de A8 com o classificador real (R5), contrato conferido ponta a ponta
+e no E2E (R6), backend publicado antes do front (R7), redação "registrou" admissível na revisão de
+texto (R8), denominador da métrica restrito a quem tem tempo em zona (R9).
 
 ## Fora deste design
 
