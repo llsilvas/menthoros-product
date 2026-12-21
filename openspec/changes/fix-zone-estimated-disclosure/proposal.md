@@ -4,6 +4,7 @@
 declarada Fast em 2026-12-14 como front-only, premissa refutada no refine). Ver `design.md`.
 **Iniciativa:** INI-12
 **Gaps:** GAP-150
+**Decisões:** 2026-12-21, fundador: dispensada a passada cruzada do Codex no DoR desta change (conta sem cota); o DoR vale pelo `spec-reviewer` (READY).
 **Evidências:** EV-20261205-292, EV-20261205-246, EV-20261205-291, EV-20261205-327, EV-20261205-328,
 HND-zone-estimada-20261220 (adendo do CPO de 2026-12-20,
 `menthoros-brain/10-Product/Engineering Handoffs/INI-12/HND-zone-estimada-20261220.md`),
@@ -16,7 +17,7 @@ TWO_ROUTES.
 ## Status
 
 - Proposta em 2026-12-14 (onda Atleta).
-- `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente.
+- `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR READY em 2026-12-21 (spec-reviewer; Codex dispensado pelo fundador); init em 2026-12-21.
 - Zumbi `add-zone-confidence-management` (0/12, parada desde 01/07) no mesmo tema: Q1 decidida em
   2026-12-21 — esta change absorve a fatia mínima (task 2.1 da zumbi, "detectar zonas estimadas por
   fallback", restrita ao limiar ausente e levada ao atleta) e a zumbi é arquivada (task 0.5).

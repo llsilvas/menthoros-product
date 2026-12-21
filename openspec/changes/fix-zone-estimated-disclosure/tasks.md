@@ -1,6 +1,7 @@
 # Tasks: fix-zone-estimated-disclosure
 
-`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente. Q1 a Q5 decididas em 2026-12-21
+`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR READY em 2026-12-21 (spec-reviewer; passada
+cruzada do Codex dispensada pelo fundador na mesma data, ver 0.7). Init em 2026-12-21. Q1 a Q5 decididas em 2026-12-21
 (HND-decisoes-onda-atleta-20261221): trilha Full · S, D1 opção A, regra "estimada" =
 `fcLimiarEstimada` e `modo_zonas_fc != MANUAL`.
 
@@ -37,6 +38,19 @@ Front: `src/features/athlete`, `src/types`.
 - [x] 0.6 Pre-mortem da trilha Full — 2026-12-21, Codex (`codex exec`, read-only). Cinco achados,
       todos conferidos no código e registrados como R5-R9 no `proposal.md`, com mitigação nas tasks
       1.1, 5.0 e 5.1. Nenhum achado ficou como suposição a verificar.
+- [x] 0.7 DoR — 2026-12-21, `spec-reviewer` sobre o product `8d1c0d3c`: READY, sem Critical/Major,
+      6 Minor. Passada cruzada do Codex NÃO rodou (limite de uso da conta); dispensada pelo fundador em
+      2026-12-21 (registrado em **Decisões:** do proposal). Destino dos Minor:
+      (1) nível de teste e comando por critério → linhas `verify:` desta lista;
+      (2) fixture do A8 com limiar e FC máxima ausentes e `ZonaTreinoService` real → já na 1.1;
+      (3) "mediu" ou "registrou" no texto (R8) → task 0.8, bloqueia o GREEN da 3.5;
+      (4) limiar 0 daria "medida" → descartado: `ck_atleta_fc_limiar` exige 100-200 ou nulo
+      (`V6__Add_atleta_physiological_fields.sql:69`);
+      (5) estado do DoR depois de arquivar a zumbi → coberto pela 0.5;
+      (6) 5.1 sem data → prazo acrescentado na 5.1.
+- [ ] 0.8 Fixar a redação do aviso: "mediu" ou "registrou" (R8; o sinal só prova que o limiar não está
+      gravado). Decisão de texto do fundador/CPO, mantida a voz do treinador (Q3). Antes do GREEN da 3.5.
+      verify: texto fixado aqui e igual à string do teste 3.5.
 
 ## 1. RED — backend
 
@@ -46,20 +60,25 @@ Front: `src/features/athlete`, `src/types`.
       aviso); o sinal usa a mesma âncora de `identificarZonaFC` na classificação das etapas
       (A1, A8, R2, R4). O teste de A8 usa o `ZonaTreinoService` real, sem mock de
       `identificarZonaFC`, e inclui limiar e FC máxima ausentes ao mesmo tempo (R5).
+      verify: `./mvnw test -Dtest=AtletaProgressServiceImplTest` vermelho antes da 2.2, verde depois.
 - [ ] 1.2 IT do controller: `GET /api/v1/atletas/me/metricas/zonas` com token `ATLETA` devolve o sinal
       junto de z1..z5, sem alterar os valores (A2, A6); autorização atual preservada (N5).
+      verify: IT vermelha antes da 2.1, verde depois; `./mvnw clean verify` no fim da seção 2.
 
 ## 2. GREEN — backend
 
 - [ ] 2.1 Campo aditivo em `ZonaDistribuicaoDto` (D1 opção A).
+      verify: 1.2 verde; nenhum teste existente de `ZonaDistribuicaoDto` alterado.
 - [ ] 2.2 Cálculo do sinal em `getDistribuicaoZonas` reusando `AncorasZonas`: `fcLimiarEstimada()` e
       modo FC != MANUAL (`fcLimiarEstimada()` sozinho não olha o modo).
+      verify: 1.1 verde nos quatro casos.
 
 ## 3. RED — front
 
 - [ ] 3.1 Teste do adaptador: sinal propagado sem alterar os percentuais (A6).
 - [ ] 3.2 Teste do bloco de zonas: aviso com zona estimada e sem aviso com medida (A1).
 - [ ] 3.3 Teste de resposta sem o campo (N1, A7).
+      verify (3.1-3.5): `npm run test:run` vermelho antes da seção 4, verde depois.
 - [ ] 3.4 Teste da página: com `duracaoTotalSegundos = 0`, estado vazio sem aviso (A3, N2).
 - [ ] 3.5 Teste do texto do aviso: voz do treinador, texto base "seu treinador ainda não mediu seu
       limiar" (Q3, A4).
@@ -69,6 +88,7 @@ Front: `src/features/athlete`, `src/types`.
 - [ ] 4.1 Estender `AthleteZones` com o sinal.
 - [ ] 4.2 Propagar em `buildZonesReading`.
 - [ ] 4.3 Renderizar o aviso no `ZonesBlock`, um por bloco, sem quebrar o layout móvel (N3, N4).
+      verify (4.1-4.3): 3.1-3.5 verdes; `npm run lint && npm run build`.
 
 ## 5. Verificação
 
@@ -77,6 +97,7 @@ Front: `src/features/athlete`, `src/types`.
       `tests/e2e/athlete/progress.spec.ts` com variante que traz o sinal; antes do PR `develop → main`,
       conferir no ambiente de testes endpoint real → tela com um atleta estimado e um medido, com o
       backend publicado antes do front (R6, R7).
+      verify: saídas verdes dos comandos acima e captura do ambiente de testes anexada ao PR.
 
 ## Validação pós-deploy
 
@@ -88,6 +109,7 @@ GAP-150 não fecha aqui.
       por A3; R9) contra
       atletas cuja resposta de `/atletas/me/metricas/zonas` traz o sinal e cuja tela de progresso exibe
       o aviso (alvo 100%); 0 atleta com zona estimada sem aviso. Baseline 9/10 sem aviso (2026-12-20).
+  - prazo: 30 dias depois do deploy em `main`
   - responsável: fundador · evidência: contagem em `tb_atleta` pela regra da Q2, resposta do endpoint de
     um atleta estimado e um medido, e captura da tela de progresso de cada um, com a data
   - sinal de efeito (revisão de produto de 2026-12-21), sem alvo: atletas com `data_ultimo_teste_fc`
