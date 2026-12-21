@@ -32,7 +32,9 @@ Front: `apps/menthoros-front`. Parte 1 na branch `fix/athlete-home-pain-entry-ro
 - [x] 2.5 E2E em 20/12: `tests/e2e/athlete/home.spec.ts` e `tests/e2e/coach/liberacao-lesao.spec.ts`
       verdes (8 testes), com o Chrome do ambiente no lugar do Chromium do Playwright. Cobre também a
       1.5. A suíte E2E completa não foi rodada.
-- [ ] 2.6 Conferir no navegador a Home com lesão ativa contra `design/HomeLesaoAtivaInline.dc.html`.
+- [x] 2.6 Conferir no navegador a Home com lesão ativa contra `design/HomeLesaoAtivaInline.dc.html`.
+      Conferido em 20/12 pelo print da Home no ar, enviado pelo fundador: dois sinais lado a
+      lado, entrada de dor uma vez só, como última linha do card, com o texto de apoio.
 
 ## Validação pós-deploy
 
