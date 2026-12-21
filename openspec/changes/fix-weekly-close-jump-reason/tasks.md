@@ -20,33 +20,46 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       Não batia mais: A3 (aderência não lê status) e a trilha "backend". Achados novos:
       `selectTodayState.ts:23` e `WeekOverviewCard.tsx:30` também chamam todo `PERDIDO` de pulado; o
       tipo `TreinoPlanejado` do front não tem `motivoPulo`.
+- [x] 0.4 Respostas do fundador registradas (HND-decisoes-onda-atleta-20261221), 2026-12-21. Q2 a
+      Q10 levadas a proposal, spec e tasks; Q1 registrada como **em conflito com o código** (o
+      fechamento do plano não é o domingo: `CONCLUIDO` sob demanda a partir do `semanaFim` ou pelo
+      fallback em `semanaFim` + 3 dias) e pendente de nova decisão; D3 candidata a Gate 3 (T2), sem
+      change aberta.
+- [ ] 0.5 Q1: fundador escolhe a referência da janela (evento `CONCLUIDO` ou data `semanaFim`). Sem
+      ela o DoR não passa.
 - [ ] 0.2 Respostas do fundador às perguntas Q1 a Q4 e Q6 a Q10 do `proposal.md` (janela, estado
       derivado ou enum, aderência como crédito, gap não fecha no merge, forma do A3, limiar da 5.1,
       rótulo do não declarado, motivo e limiar na fila, segunda declaração) e
       reescrita dos trechos "conforme Q<n>" da spec. A Q2 espera a Q1 de
       `fix-athlete-partial-execution`. A Q5 está fora do DoR. Sem as respostas, o DoR não passa.
+      — 2026-12-21: Q2 a Q10 respondidas (ver 0.4); falta a Q1 (0.5).
 - [ ] 0.3 Pre-mortem (trilha Full). — 2026-12-21: rodada parcial do Codex (cota esgotada); achados
       incorporados como R5 a R7 do `proposal.md` (R5 e R6 verificados no código, R7 suposição). Falta
       concluir e definir na spec o resultado da disputa declaração × fechamento (R7).
+      — 2026-12-21, segunda rodada (`codex exec --sandbox read-only`): **pre-mortem NÃO FEITO** — o
+      Codex leu a change e o código e parou por limite de uso antes de emitir achados. Nenhum achado
+      incorporado; nada simulado. Repetir depois da renovação da cota.
 
 ## 1. RED — backend
 
-- [ ] 1.1 Teste: declarar pulo para dia passado dentro da janela grava `motivo_pulo` (A1, A5).
-- [ ] 1.2 Teste: fora da janela é recusado sem gravar (N1).
+- [ ] 1.1 Teste: declarar pulo para dia passado dentro da janela grava `pulado_em` e `motivo_pulo`,
+      a partir de `PENDENTE` e de `PERDIDO` sem declaração em plano não fechado (A1, A5).
+- [ ] 1.2 Teste: depois do fechamento (fronteira conforme Q1) é recusado sem gravar (N1, N5).
 - [ ] 1.3 Teste: treino `REALIZADO` ou `PARCIAL` não aceita declaração; vínculo e realizado intactos
       (N2, A9). O caso `PARCIAL` exercita a guarda nova da declaração retroativa, não herdada de
       `pularHoje`, que aceita `PARCIAL` (R5).
-- [ ] 1.4 Teste: declaração duplicada deixa uma única declaração e nenhum estado novo; a asserção
-      sobre o motivo (sobrescreve ou mantém o primeiro) segue a Q10 (N3).
+- [ ] 1.4 Teste: declaração duplicada deixa uma única declaração e nenhum estado novo; dentro da
+      janela o motivo é sobrescrito e o primeiro `pulado_em` mantido, inclusive no pulo de hoje
+      repetido; depois do fechamento é recusada (N3, Q10).
 - [ ] 1.5 Teste: fechamento semanal distingue pulo declarado de não executado (A2, A4).
 - [ ] 1.6 Teste: plano rejeitado ou em revisão não recebe declaração (N4); plano encerrado não é
       reaberto pela declaração (N5, A9).
-- [ ] 1.7 Teste: fila de atenção com 1 pulo declarado e 1 falta dá razões separadas (A8).
+- [ ] 1.7 Teste: fila de atenção com 1 pulo declarado (motivo `DOR`) e 1 falta dá razões separadas,
+      motivo visível, `DOR` marcado e severidade igual à de 2 não cumpridos (A8, Q9).
 - [ ] 1.8 Teste: aderência de semana com 1 pulo declarado e 1 falta tem o mesmo número que sem
-      declaração; contagem exposta conforme Q6 (A3).
-- [ ] 1.9 Teste: treino declarado e ainda `PENDENTE` no fechamento sai lido como declarado — com a Q2
-      em derivar, vira `PERDIDO` com `pulado_em` e `motivo_pulo` preservados; com valor próprio, não é
-      rebaixado (N7).
+      declaração e expõe contagem de pulos declarados = 1 (A3, Q3, Q6).
+- [ ] 1.9 Teste: treino declarado e ainda `PENDENTE` no fechamento vira `PERDIDO` com `pulado_em` e
+      `motivo_pulo` preservados e sai lido como declarado (N7, Q2).
 - [ ] 1.10 Teste: declaração sem motivo grava `pulado_em` com `motivo_pulo` nulo e é lida como pulo
       declarado na resposta e na fila (marcador `pulado_em`, R6).
 - [ ] 1.11 Teste de concorrência com duas transações: declaração retroativa e fechamento semanal no
@@ -55,16 +68,20 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 ## 2. GREEN — backend
 
 - [ ] 2.1 Escrita da declaração retroativa com validação de janela (Q1), estado e visibilidade;
-      duplicada conforme Q10.
-- [ ] 2.2 Leitura: estado que distingue pulo declarado de não executado, conforme Q2.
-- [ ] 2.3 Fila de atenção separa pulo declarado de não executado (A8).
-- [ ] 2.4 Aderência: número inalterado; contagem de pulos declarados exposta só se a Q6 escolher
-      (A3).
-- [ ] 2.5 Fechamento preserva a declaração do treino declarado ainda `PENDENTE`, conforme Q2 (N7).
+      duplicada sobrescreve o motivo e mantém `pulado_em` (Q10).
+- [ ] 2.2 Leitura: pulo declarado derivado de `PERDIDO` + `pulado_em`, sem valor novo no enum (Q2).
+- [ ] 2.3 Fila de atenção separa pulo declarado de não executado, mostra o motivo, marca `DOR` e mantém
+      o declarado no limiar (A8, Q9). Mesmas linhas de `fix-athlete-partial-execution`
+      (`CoachAttentionQueueServiceImpl.java:286-291`, `CoachAttentionSignalEvaluator.java:137-148`).
+- [ ] 2.4 Aderência: número inalterado; contagem de pulos declarados exposta ao lado do número (A3,
+      Q6); a saída que leva a contagem é fixada no DoR.
+- [ ] 2.5 Fechamento preserva a declaração do treino declarado ainda `PENDENTE` (N7, Q2).
 - [ ] 2.6 Leitores (resposta, fila, contagem) usam `pulado_em` como marcador da declaração, não
       `motivo_pulo` (R6).
 - [ ] 2.7 Guarda de `PARCIAL` explícita no caminho da declaração retroativa (R5).
 - [ ] 2.8 Resultado da disputa declaração × fechamento implementado como definido no DoR (R7).
+- [ ] 2.9 `pularHoje` mantém o primeiro `pulado_em` numa segunda declaração do mesmo treino (hoje
+      regrava, `AtletaTreinoHojeServiceImpl.java:74`) (Q10).
 
 ## 3. Front (RED → GREEN)
 
@@ -74,7 +91,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 3.3 Teste de componente: agenda/detalhe do dia oferece "pulei" para dia passado na janela, envia
       o motivo e atualiza a linha; fora da janela não oferece (A6, N1).
 - [ ] 3.4 `motivoPulo` e `puladoEm` no tipo `TreinoPlanejado`; `dayStatus.ts`, `selectTodayState.ts`,
-      `WeekAgendaRow.tsx` e `WeekOverviewCard.tsx` com o rótulo novo, texto conforme Q8 (A7).
+      `WeekAgendaRow.tsx` e `WeekOverviewCard.tsx` com o rótulo novo "sem registro" (A7, Q8).
 - [ ] 3.5 Entrada de declaração no detalhe do dia (ou linha da agenda), reaproveitando
       `SkipWorkoutDialog` (A6).
 
@@ -95,5 +112,6 @@ Métrica de sucesso do handoff HND-pulo-declarado-20261220 (seção 3). O gap n�
         `count(pulado_em)` ÷ `count(*)`; `count(motivo_pulo)` e a distribuição por motivo como detalhe;
       - rótulo: os mesmos `PERDIDO` com `pulado_em is null` conferidos na agenda de um atleta de
         teste; nenhum exibido como "pulado".
-  - responsável: fundador · limiar: Q7 (pendente) · evidência: as duas leituras por semana, com a
+  - responsável: fundador · limiar (Q7, decidida 2026-12-21): ≥ 25% dos `PERDIDO` com `pulado_em` em
+    30 dias a partir de D0, só treinos em dia com plano visível ao atleta · evidência: as duas leituras por semana, com a
     data

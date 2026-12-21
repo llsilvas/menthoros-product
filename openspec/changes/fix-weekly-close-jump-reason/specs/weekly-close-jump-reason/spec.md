@@ -6,8 +6,9 @@
 > **Gap:** GAP-149. **Change:** `fix-weekly-close-jump-reason`. Critérios A6 a A9 vêm do handoff
 > HND-pulo-declarado-20261220 (lá A1, A2, A4 e A5); o A3 foi reescrito com o HND A3. O A10 (HND A6) é
 > conferência do `tasks.md` e a métrica de sucesso é leitura pós-deploy (`## Validação pós-deploy` do
-> `tasks.md`); nenhum dos dois vive aqui. Trechos marcados "conforme Q<n>" dependem das perguntas
-> abertas do `proposal.md` e são reescritos quando o fundador responder.
+> `tasks.md`); nenhum dos dois vive aqui. Respostas do fundador de 2026-12-21
+> (HND-decisoes-onda-atleta-20261221) aplicadas: Q2, Q3, Q6, Q8, Q9 e Q10. A Q1 (referência exata do
+> "fechamento") está em conflito com o código e segue pendente; os trechos "conforme Q1" esperam por ela.
 >
 > **Declarado** = `pulado_em` preenchido. O motivo é opcional no contrato atual
 > (`PularTreinoInputDto`), então `motivo_pulo` é detalhe da declaração, não o marcador (revisão de
@@ -15,13 +16,14 @@
 
 ## Requirement: Declaração de pulo para dia passado
 
-O atleta DEVE poder declarar pulo para um treino de dia passado dentro da janela definida no DoR
-(conforme Q1), gravando `pulado_em` e o motivo quando informado, a partir de uma entrada na agenda da
+O atleta DEVE poder declarar pulo para um treino de dia passado dentro da janela — até o fechamento
+do plano; depois do fechamento NÃO aceita (conforme Q1: evento `CONCLUIDO` ou data `semanaFim`,
+pendente) —, gravando `pulado_em` e o motivo quando informado, a partir de uma entrada na agenda da
 semana ou no detalhe do dia. A recusa de `PARCIAL` é guarda própria desta declaração: o pulo de hoje
 recusa só `REALIZADO`/`CONCLUIDO` e não serve de garantia.
 
 #### Scenario: A1 — declaração retroativa
-- **Given** um treino planejado `PENDENTE` de dia passado dentro da janela
+- **Given** um treino planejado `PENDENTE`, ou `PERDIDO` sem declaração, de dia passado dentro da janela
 - **When** o atleta declara que pulou, com motivo
 - **Then** `pulado_em` é gravado, `motivo_pulo` também, e o treino é distinguível como pulo declarado
 
@@ -35,11 +37,11 @@ recusa só `REALIZADO`/`CONCLUIDO` e não serve de garantia.
 - **Given** a agenda da semana com um treino de ontem não executado, dentro da janela
 - **When** o atleta abre a linha ou o detalhe do dia e declara o pulo com um dos motivos
   (`SEM_TEMPO`, `CANSADO`, `DOR`, `OUTRO`)
-- **Then** a declaração é gravada e a linha passa a mostrar "pulado" com o motivo, sem navegar para
-  `workout/today`
+- **Then** a declaração é gravada e a linha passa de "sem registro" para "pulado" com o motivo, sem
+  navegar para `workout/today`
 
 #### Scenario: N1 — fora da janela
-- **Given** um treino fora da janela de declaração
+- **Given** um treino fora da janela de declaração (plano já fechado)
 - **When** o atleta tenta declarar pulo
 - **Then** a operação é recusada com erro de negócio, sem gravar, e a entrada não é oferecida na tela
 
@@ -58,9 +60,9 @@ recusa só `REALIZADO`/`CONCLUIDO` e não serve de garantia.
 ## Requirement: Pulo declarado é distinto de não executado
 
 Depois do fechamento semanal, o produto DEVE distinguir treino com pulo declarado de treino não
-executado sem declaração, na resposta da API, na tela do atleta e na fila de atenção do treinador. A
-representação (derivada de `PERDIDO` + `pulado_em` ou valor próprio) é conforme Q2; o texto do rótulo
-do não declarado é conforme Q8.
+executado sem declaração, na resposta da API, na tela do atleta e na fila de atenção do treinador. O texto do rótulo
+do não declarado é **"sem registro"** (Q8). A representação é derivada de `PERDIDO` + `pulado_em`, sem
+valor novo em `TreinoExecucaoStatus` (Q2).
 
 #### Scenario: A2 — distinção após fechamento
 - **Given** dois treinos de dia passado, um com pulo declarado e outro `PENDENTE` sem declaração
@@ -71,46 +73,46 @@ do não declarado é conforme Q8.
 - **Given** dois treinos `PERDIDO` na semana, um declarado (`pulado_em` preenchido) e um sem
   declaração, e um treino `REALIZADO`
 - **When** o atleta abre a agenda, a "Sua semana" da Home ou o hero do dia
-- **Then** o feito, o pulado declarado e o não executado têm rótulos distintos, e o treino sem
-  declaração não é chamado de "pulado"
+- **Then** o feito, o pulado declarado e o não executado têm rótulos distintos; o treino sem
+  declaração aparece como "sem registro" e não é chamado de "pulado"
 
 #### Scenario: A8 — fila do treinador separa pulo de falta
 - **Given** na janela da fila de atenção um treino `PERDIDO` declarado e um sem declaração
 - **When** a fila do treinador é calculada para o atleta
-- **Then** o pulo declarado não entra na mesma razão de "não cumprido" que o não executado; a razão
-  exibida nomeia os dois casos separadamente; se o motivo aparece e se o declarado pesa no limiar do
-  sinal é conforme Q9
+- **Then** o pulo declarado sai da razão de "não cumprido" e tem razão própria com o motivo declarado;
+  motivo `DOR` aparece marcado; o pulo declarado continua contando no limiar de severidade do sinal
+  (1 declarado + 1 falta = mesma severidade de 2 não cumpridos) (Q9)
 
 #### Scenario: A4 — fechamento preservado
 - **Given** treinos pendentes elegíveis sem declaração
 - **When** o fechamento semanal roda
 - **Then** eles continuam marcados como `PERDIDO` como hoje
 
-#### Scenario: N7 — declarado e ainda PENDENTE no fechamento (conforme Q2)
+#### Scenario: N7 — declarado e ainda PENDENTE no fechamento (Q2: derivar)
 - **Given** um treino declarado (`pulado_em` preenchido, com ou sem motivo) ainda em `PENDENTE` e
   elegível ao fechamento
 - **When** o fechamento semanal roda
-- **Then** com a Q2 em derivar, ele passa a `PERDIDO` e `pulado_em` e `motivo_pulo` são preservados;
-  com a Q2 em valor próprio, ele não é rebaixado a `PERDIDO`; nos dois casos é lido como pulo
+- **Then** ele passa a `PERDIDO`, `pulado_em` e `motivo_pulo` são preservados, e é lido como pulo
   declarado depois do fechamento
 
 #### Scenario: N3 — declaração duplicada
 - **Given** um treino que já recebeu declaração
 - **When** o atleta declara de novo
-- **Then** existe uma única declaração (um `pulado_em`, um motivo) e nenhum estado novo; se a segunda
-  sobrescreve o motivo ou é ignorada é conforme Q10
+- **Then** existe uma única declaração e nenhum estado novo; dentro da janela o motivo é sobrescrito
+  pelo novo e o primeiro `pulado_em` é mantido; depois do fechamento a segunda declaração é recusada
+  (Q10). Vale também para o pulo de hoje repetido
 
 ## Requirement: Aderência não promete o que não lê
 
 O número da aderência NÃO DEVE mudar por causa de uma declaração de pulo; a declaração é contexto,
-não crédito (conforme Q3). A distinção DEVE aparecer ao lado do número ou ficar fora da aderência
-(conforme Q6).
+não crédito (Q3). A leitura de aderência DEVE expor a contagem de pulos declarados no período ao lado
+do número, fora do numerador e do denominador (Q6).
 
 #### Scenario: A3 — aderência com pulo declarado e falta
 - **Given** uma semana com um treino cumprido, um pulo declarado e uma falta
 - **When** a aderência é calculada (`AdherenceCalculator`)
-- **Then** o número é o mesmo que seria sem a declaração; e, conforme Q6, a leitura expõe a contagem
-  de pulos declarados ao lado do número, ou não expõe nada e a distinção vive só em A7 e A8
+- **Then** o número é o mesmo que seria sem a declaração, e a leitura expõe a contagem de pulos
+  declarados = 1 ao lado do número
 
 ## Requirement: Declaração não altera o passado executado
 
@@ -119,8 +121,8 @@ A declaração NÃO DEVE alterar treino já realizado nem reabrir plano encerrad
 #### Scenario: A9 / N5 — semana encerrada
 - **Given** um plano com semana já encerrada
 - **When** o atleta tenta declarar pulo tardio
-- **Then** o plano não é reaberto e seu estado não muda; se a Q1 permitir declarar após o fechamento,
-  só a declaração (`pulado_em`, motivo) é gravada
+- **Then** a declaração é recusada (Q1: depois do fechamento não aceita), o plano não é reaberto e
+  nada muda no treino nem no plano
 
 #### Scenario: A9 — realizado preservado
 - **Given** um treino `REALIZADO` vinculado a um `TreinoRealizado`

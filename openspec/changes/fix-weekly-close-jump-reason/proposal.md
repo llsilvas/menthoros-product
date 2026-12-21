@@ -5,7 +5,7 @@ do estado pela fila do treinador, entrada de declaração e rótulo do dia no ap
 **Iniciativa:** INI-04
 **Gaps:** GAP-149
 **Evidências:** EV-20261205-286, EV-20261205-305, EV-20261205-332, EV-20261205-326,
-HND-pulo-declarado-20261220 (adendo do CPO de 2026-12-20,
+HND-decisoes-onda-atleta-20261221, HND-pulo-declarado-20261220 (adendo do CPO de 2026-12-20,
 `menthoros-brain/10-Product/Engineering Handoffs/INI-04/HND-pulo-declarado-20261220.md`)
 INI-04 = predicado único de visibilidade e publicação ao atleta. GAP-149 = P1 · CONFIRMED ·
 FRAGMENTED · HIGH · TWO_ROUTES.
@@ -23,7 +23,16 @@ FRAGMENTED · HIGH · TWO_ROUTES.
 - 2026-12-21: revisão de produto e pre-mortem (Codex, parcial) incorporados — marcador da declaração
   passa a ser `pulado_em`, N3/N5 alinhados ao design e à spec, N7 (declarado ainda `PENDENTE` no
   fechamento), R5 a R7, Q8 a Q10. Achados conferidos em backend `develop` `4596100`.
-- Gap **não** fecha no merge (ver Q4).
+- 2026-12-21: respostas do fundador registradas (HND-decisoes-onda-atleta-20261221, seção 6). Q2 a
+  Q10 decididas e levadas aos critérios; **Q1 registrada em conflito com o código** (o fechamento do
+  plano não é o domingo; ver Q1) e segue pendente de nova decisão. Vocabulário herdado do bloco 1
+  (`fix-athlete-partial-execution`): nada novo em `TreinoExecucaoStatus`; o pulo declarado deriva de
+  `PERDIDO` + `pulado_em`. A change aguarda o DoR (`/menthoros-workflow:implement init`), que não fecha
+  enquanto a Q1 estiver em conflito, o resultado da disputa R7 não estiver definido e o pre-mortem
+  não estiver completo: a segunda rodada do Codex (2026-12-21) parou por limite de uso antes de
+  emitir achados — **pre-mortem NÃO FEITO** (tasks 0.3).
+  `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.
+- Gap **não** fecha no merge (Q4, confirmado pelo fundador em 2026-12-21).
 
 ## Problema
 
@@ -98,14 +107,17 @@ sobrescrita.
 
 ## Escopo
 
-- Backend: permitir a declaração de pulo para treino de dia passado dentro da janela do plano (Q1),
-  gravando o motivo, com as mesmas recusas de estado do pulo de hoje.
-- Backend: a fila de atenção do treinador separa pulo declarado de não executado (A8).
+- Backend: permitir a declaração de pulo para treino de dia passado dentro da janela do plano (Q1,
+  referência pendente), gravando o motivo, com as recusas de estado do pulo de hoje mais a de `PARCIAL`
+  (R5).
+- Backend: a fila de atenção do treinador separa pulo declarado de não executado, mostra o motivo e
+  marca `DOR` (A8, Q9).
+- Backend: a aderência expõe a contagem de pulos declarados ao lado do número, sem mudá-lo (A3, Q6).
 - Front: entrada de declaração para dia passado a partir da agenda ou do detalhe do dia (A6).
 - Front: agenda, "Sua semana" e hero deixam de chamar de "pulado" o não executado sem declaração
   (`dayStatus.ts`, `WeekAgendaRow.tsx`, `selectTodayState.ts`) (A7).
-- Representação do estado: derivada de `PERDIDO` + `pulado_em` (motivo como detalhe) ou valor novo
-  no enum (Q2).
+- Representação do estado: derivada de `PERDIDO` + `pulado_em` (motivo como detalhe), sem valor novo
+  no enum (Q2 decidida).
 - O fechamento semanal continua marcando os não executados como hoje.
 
 ## Fora de escopo
@@ -115,27 +127,37 @@ sobrescrita.
 - Não mexe em GAP-141 (plano reaberto) nem no congelamento.
 - Não muda o fechamento para exigir aprovação (segunda metade da recomendação do GAP-149; Q4).
 - Sem backfill dos `PERDIDO` históricos (30 nos 90 dias até 2026-12-20).
-- Pergunta de fechamento da semana ao atleta (proposta derivada, seção 8 do handoff): candidata a
-  Gate 3, fora desta change (Q5).
+- Pergunta de fechamento da semana ao atleta (proposta derivada, seção 8 do handoff): **D3, candidata
+  a Gate 3 (T2), sem change aberta** (Q5; HND-decisoes-onda-atleta-20261221, seção 10).
 
 ## Dependências
 
 - `fix-athlete-partial-execution`: a Q1 de lá fixa o vocabulário de estado da onda Atleta, e a Q2
   daqui segue essa resposta. As duas changes tocam a mesma contagem da fila
-  (`CoachAttentionQueueServiceImpl.java:289`, `CoachAttentionSignalEvaluator.java:143`); quem mergear
-  depois rebaseia sobre a outra.
+  (`CoachAttentionQueueServiceImpl.java:286-291`, `CoachAttentionSignalEvaluator.java:137-148`); quem
+  mergear depois rebaseia sobre a outra. Com as respostas de 2026-12-21 as duas tiram um caso da razão
+  "não cumprido" nas mesmas linhas: lá o `PARCIAL` (contado separado na mesma razão), aqui o `PERDIDO`
+  declarado (razão própria, mas no limiar, Q9). `avaliarAderencia(long)` hoje recebe um único total
+  (`:138`); as duas changes mudam essa assinatura para contagens separadas e precisam chegar ao mesmo
+  contrato. O peso do `PARCIAL` no limiar é decisão de lá, não daqui.
 
 ## Critérios de aceite
 
-- **A1.** É possível declarar pulo para treino de dia passado dentro da janela, e `pulado_em` é
-  gravado, com `motivo_pulo` quando informado.
+- **A1.** É possível declarar pulo para treino de dia passado dentro da janela (Q1: até o fechamento do
+  plano; referência exata pendente), e `pulado_em` é gravado, com `motivo_pulo` quando informado.
+  Dentro da janela a declaração aceita `PENDENTE` e `PERDIDO` sem declaração (o encerramento sob
+  demanda no meio da semana já marca `PERDIDO` os pendentes passados sem fechar o plano,
+  `EncerramentoSemanaServiceImpl.java:59-62` e `:188-197`).
 - **A2.** Depois do fechamento semanal, um treino com pulo declarado é distinguível de um treino não
   executado sem declaração, na resposta e na tela do atleta.
-- **A3** (reescrito com o HND A3). A spec não promete na aderência o que ela não lê. O número da
-  aderência é o mesmo com ou sem declaração (Q3, recomendação: não vira crédito). A forma é a Q6:
-  **ou** a leitura de aderência expõe a contagem de pulos declarados ao lado do número, sem mudá-lo,
-  **ou** a distinção sai da aderência e vive só na tela do atleta (A7) e na fila do treinador (A8).
-  Verifica-se com o cálculo de aderência de uma semana com um pulo declarado e uma falta.
+- **A3** (reescrito com o HND A3; Q3 e Q6 decididas). A spec não promete na aderência o que ela não
+  lê. O número da aderência é o mesmo com ou sem declaração: o pulo declarado não vira crédito (Q3). A
+  leitura de aderência expõe a contagem de pulos declarados (`pulado_em` preenchido) no período ao
+  lado do número, fora do numerador e do denominador (Q6). Verifica-se com o cálculo de aderência de
+  uma semana com um pulo declarado e uma falta: mesmo número, contagem 1. Qual saída leva a contagem
+  (`Aderencia4SemanasDto`, `AderenciasSemanalDto` ou `AderenciaJanela`, `AdherenceCalculator.java:58`,
+  `:82`, `:126`) é detalhe do DoR. Exceção declarada: a fração do `PARCIAL` que
+  `fix-athlete-partial-execution` leva ao calculador muda o número; o pulo declarado não.
 - **A4.** O fechamento semanal continua marcando `PERDIDO` os pendentes elegíveis não declarados.
 - **A5.** Teste exercita o dia corrente e um dia passado da mesma semana.
 
@@ -147,10 +169,15 @@ o A3 acima; os demais foram renumerados para não colidir:
   declaração de um dia anterior pela agenda.
 - **A7** (HND A2). A agenda, a "Sua semana" e o hero deixam de chamar de "pulado" o dia não executado
   sem declaração; feito, pulado declarado e não executado são distinguíveis. Verifica-se com dois
-  `PERDIDO`, um declarado (`pulado_em` preenchido, com ou sem motivo) e um sem declaração. O texto do
-  rótulo do não declarado é a Q8.
-- **A8** (HND A4). O treinador vê a diferença: pulo declarado não entra na mesma razão de "não
-  cumprido" que o não executado. Verifica-se com 1 pulo declarado e 1 falta na janela da fila.
+  `PERDIDO`, um declarado (`pulado_em` preenchido, com ou sem motivo) e um sem declaração. O rótulo do
+  não declarado é neutro: **"sem registro"** (Q8).
+- **A8** (HND A4; Q9 decidida). O treinador vê a diferença: pulo declarado sai da razão de "não
+  cumprido" e tem razão própria, com o motivo declarado visível; motivo `DOR` chega marcado. O pulo
+  declarado **continua contando no limiar** de severidade do sinal de aderência (hoje ≥3 ALTA, 1-2
+  MEDIA, `CoachAttentionSignalEvaluator.java:137-142`). Sem valor novo no enum: a separação lê
+  `pulado_em` e `motivo_pulo` no mesmo filtro de `CoachAttentionQueueServiceImpl.java:286-291`.
+  Verifica-se com 1 pulo declarado (motivo `DOR`) e 1 falta na janela da fila: razões separadas,
+  `DOR` marcado, severidade igual à de 2 não cumpridos.
 - **A9** (HND A5). A declaração não altera treino já realizado nem reabre plano encerrado (N2 e N5
   preservados). Verifica-se por cenário.
 - **A10** (HND A6). `tasks.md` cobre o front (entrada e rótulo) e a trilha declarada deixa de dizer só
@@ -158,20 +185,22 @@ o A3 acima; os demais foram renumerados para não colidir:
 
 ## Cenários negativos
 
-- **N1.** Declaração fora da janela do plano: recusada com erro de negócio, sem gravar.
+- **N1.** Declaração fora da janela do plano (depois do fechamento, Q1; referência exata pendente):
+  recusada com erro de negócio, sem gravar.
 - **N2.** Declaração para treino já `REALIZADO` (ou `PARCIAL`): não altera estado nem motivo.
-- **N3.** Declaração duplicada: um único registro de declaração por treino (um `pulado_em`, um
-  motivo), sem estado novo. Se a segunda declaração sobrescreve o motivo ou é ignorada é a Q10.
+- **N3** (Q10 decidida). Declaração duplicada: um único registro de declaração por treino (um
+  `pulado_em`, um motivo), sem estado novo. Dentro da janela a segunda declaração **sobrescreve o
+  motivo e mantém o primeiro `pulado_em`**; depois do fechamento é recusada (N1). Hoje `pularHoje`
+  regrava `pulado_em` numa segunda chamada (`AtletaTreinoHojeServiceImpl.java:74`); como a resposta
+  vale para o mesmo treino, o pulo de hoje também passa a manter o primeiro `pulado_em` (task 2.9).
 - **N4.** Treino de dia passado de plano rejeitado ou em revisão: não recebe declaração.
-- **N5.** Semana já encerrada: declaração tardia não reabre o plano nem muda o estado dele; se a Q1
-  permitir declarar depois do fechamento, só a declaração (`pulado_em`, motivo) é gravada (mesmo texto
-  do cenário A9/N5 da spec).
+- **N5.** Semana já encerrada: declaração tardia é recusada (Q1: depois do fechamento não aceita) e
+  não reabre o plano nem muda o estado dele (mesmo texto do cenário A9/N5 da spec).
 - **N6.** Atleta sem plano na data: nada muda.
-- **N7** (revisão de 2026-12-21; depende da Q2). Treino declarado e ainda `PENDENTE` quando o
-  fechamento roda: com a Q2 em derivar, o fechamento o marca `PERDIDO` e preserva `pulado_em` e
-  `motivo_pulo` (hoje `marcarTreinosPerdidos` só troca o estado e não os apaga); com a Q2 em valor
-  próprio, o fechamento não o rebaixa a `PERDIDO`. Em qualquer opção ele sai do fechamento lido como
-  declarado.
+- **N7** (revisão de 2026-12-21; Q2 decidida: derivar). Treino declarado e ainda `PENDENTE` quando o
+  fechamento roda: o fechamento o marca `PERDIDO` e preserva `pulado_em` e `motivo_pulo`
+  (`marcarTreinosPerdidos` só troca o estado, `TreinoServiceImpl.java:494-500`), e ele sai do
+  fechamento lido como declarado.
 
 ## Métrica de sucesso
 
@@ -183,45 +212,73 @@ Do handoff (seção 3), lida depois do deploy (`## Validação pós-deploy` do `
 - dias exibidos como "pulado" sem declaração — baseline 30 de 30 no rótulo do front; alvo 0 por
   construção depois do deploy.
 
-O limiar de sucesso da primeira taxa é a Q7. O gap não fecha no merge (Q4).
+Limiar de sucesso da primeira taxa (Q7, decidida): **≥ 25% dos `PERDIDO` com `pulado_em` em 30 dias
+a partir do deploy**, só treinos em dia com plano visível ao atleta (baseline 0 de 30). O gap não
+fecha no merge (Q4, confirmado).
 
 ## Open Questions & Assumptions
 
 Do handoff, seção 7 (Q1 a Q5), mais duas do refine (Q6, Q7) e três da revisão de 2026-12-21 (Q8 a
 Q10). Nenhuma vira critério de aceite: cada resposta
-muda o texto dos critérios acima, não os substitui. Todas são do fundador.
+muda o texto dos critérios acima, não os substitui. Todas são do fundador. Respostas de 2026-12-21 em
+HND-decisoes-onda-atleta-20261221 (seção 6).
 
 - **Q1. Janela da declaração retroativa:** resto da semana, até o fechamento do plano (domingo) ou N
   dias? Recomendação do CPO: até o fechamento do plano, a "janela do plano" que o Escopo já cita.
   Define também se um `PERDIDO` sem motivo já fechado aceita declaração (ver design D1).
+  **Resposta do fundador em 2026-12-21 (HND-decisoes-onda-atleta-20261221) — resposta do fundador em
+  conflito com o código; não vira critério:** "janela até o fechamento do plano (domingo), depois não
+  aceita". Conflito: no código o fechamento do plano não é o domingo. O plano só passa a `CONCLUIDO`
+  quando o encerramento roda com `hoje >= semanaFim` (`EncerramentoSemanaServiceImpl.java:140-142`,
+  `:259-261`): sob demanda pelo treinador a partir do `semanaFim`, ou pelo fallback automático às 03:30
+  de `semanaFim` + carência (`EncerramentoSemanaScheduler.java:38` e `:44`, carência padrão 3 dias;
+  `PlanoSemanalRepository.java:191-196`). "Até o fechamento" (evento `CONCLUIDO`) e "até domingo" (data
+  `semanaFim`) dão janelas diferentes em até 3 dias, ou mais se o scheduler estiver desligado
+  (`menthoros.encerramento-semana.enabled`, `:41`). **Pendente:** o fundador escolhe a referência —
+  evento `CONCLUIDO` ou data `semanaFim`. A parte que não conflita (depois do fechamento, não aceita;
+  `PERDIDO` já fechado não aceita) está nos critérios A1, N1, N5.
 - **Q2. Estado:** valor novo no enum `status_treino` (`PULADO`) ou derivar de `PERDIDO` +
   `pulado_em` (motivo como detalhe; ver "Outros fatos")? Recomendação do CPO: derivar, sem valor novo (restrição da seção 6 do handoff). O
   vocabulário de estado da onda é fixado pela Q1 de `fix-athlete-partial-execution`; esta resposta
   segue aquela. O texto do rótulo do não executado é decidido junto.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** derivar de `PERDIDO` + `pulado_em`, sem valor novo no enum. Conferido:
+  `pularHoje` grava `PERDIDO` e sempre `pulado_em` (`AtletaTreinoHojeServiceImpl.java:72-74`,
+  `develop` `4596100`).
 - **Q3. Pulo declarado deixa de contar como falta na aderência?** Recomendação do CPO: não; a
   aderência continua sendo cumprimento, o pulo declarado é contexto, não crédito.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** o pulo declarado não vira crédito na aderência.
 - **Q4. GAP-149 não fecha no merge?** A segunda metade da recomendação do gap ("não fechar plano sem
   aprovação") fica fora. Recomendação do CPO: confirmar; é outra change (rotina do treinador e
   fechamento silencioso).
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** confirmado que o GAP-149 não fecha no merge.
 - **Q5. Fora do DoR.** A proposta derivada (handoff, seção 8: pergunta de fechamento da semana ao
   atleta) vira candidata a Gate 3? Decisão de roadmap; não entra nesta change em nenhum caso, e o DoR
   não espera por ela.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** a derivada é **D3, candidata a Gate 3 (T2), sem change aberta**.
 - **Q6. Forma do A3:** a aderência expõe a contagem de pulos declarados ao lado do número, ou a
   distinção fica só na tela e na fila? Pergunta acrescentada no refine (o HND A3 aceita as duas).
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** a aderência expõe a contagem de pulos ao lado do número, sem mudar o número.
 - **Q7. Limiar de sucesso** da taxa de `PERDIDO` declarados na leitura 5.1. Pergunta acrescentada no
   refine; o handoff dá a métrica sem limiar.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** ≥ 25% dos `PERDIDO` em 30 dias com `pulado_em` (baseline 0 de 30), só
+  treinos em dia com plano visível.
 - **Q8. Texto do rótulo do não declarado** (acrescentada na revisão de 2026-12-21). Com a janela
   recomendada na Q1 ("até o fechamento"), todo `PERDIDO` sem declaração fica definitivo e o rótulo
   aparece sem ação possível — inclusive nos 3 de 30 `PERDIDO` com atividade sem vínculo no mesmo dia
   (o atleta treinou). O rótulo pode dizer "não fez"/"não executado" nesses casos ou precisa de texto
   neutro (ex. "sem registro")?
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** rótulo neutro "sem registro".
 - **Q9. O treinador vê o motivo declarado, e o pulo declarado continua pesando no limiar do sinal de
   atenção?** (acrescentada na revisão de 2026-12-21). A8 só pede razões separadas na fila; um motivo
   como `DOR` (sinal de lesão) hoje não chega ao treinador. O peso no limiar está em aberto no design
   D4.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** o treinador vê o motivo; o pulo declarado sai da razão "não cumprido" e
+  segue no limiar; motivo `DOR` chega marcado.
 - **Q10. Segunda declaração do mesmo treino** (acrescentada na revisão de 2026-12-21): sobrescreve o
   motivo (como o design D1 descrevia) ou é ignorada/recusada, mantendo a primeira (leitura
   idempotente da N3)? Muda N3 e o teste 1.4.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** dentro da janela sobrescreve o motivo mantendo `pulado_em`; depois do
+  fechamento, recusa. (A fronteira "fechamento" segue a Q1, pendente.)
 
 Premissas:
 
@@ -234,8 +291,8 @@ Premissas:
 
 - **R1.** Esconder `PERDIDO` pode parecer relaxar a cobrança de execução. Mitigação: `PERDIDO` segue
   para não declarado; o que muda é o pulo declarado ser nomeado, e o número da aderência não muda (A3).
-- **R2.** A distinção no estado pode afetar consumidores que leem `status_treino`. Mitigação: com a
-  Q2 por derivar, o enum não muda e só os leitores nomeados (fila, `dayStatus.ts`,
+- **R2.** A distinção no estado pode afetar consumidores que leem `status_treino`. Mitigação: a Q2
+  decidiu derivar, o enum não muda e só os leitores nomeados (fila, `dayStatus.ts`,
   `selectTodayState.ts`) passam a ler `pulado_em` (e `motivo_pulo` como detalhe); nenhum
   consumidor novo.
 - **R3.** Mudar o rótulo do não declarado sem entrada usável faz o atleta ver "não feito" sem saída.
@@ -255,4 +312,4 @@ Premissas:
 
 ## Rollback
 
-Reverter os PRs (backend e front). Sem migration destrutiva; com a Q2 por derivar, sem migration.
+Reverter os PRs (backend e front). Sem migration (Q2 decidida: derivar).

@@ -5,6 +5,13 @@
 > Q1 a Q4, Q6 e Q7 são do fundador (ver `proposal.md`). Linhas conferidas em backend `develop`
 > `4596100` e front `develop` `afeb5d7`. Revisado em 2026-12-21 (revisão de produto e pre-mortem):
 > marcador da declaração = `pulado_em`; Q8 a Q10 acrescentadas no `proposal.md`.
+> **2026-12-21, respostas do fundador (HND-decisoes-onda-atleta-20261221):** D2 = opção A (derivar);
+> D3 = expor a contagem ao lado do número (Q6), sem crédito (Q3); D4 = motivo visível, `DOR` marcado,
+> declarado fora da razão "não cumprido" e dentro do limiar (Q9); D5 = rótulo "sem registro" (Q8);
+> D1 = segunda declaração sobrescreve o motivo e mantém `pulado_em` (Q10). A janela de D1 (Q1) está
+> em conflito com o código: o fechamento do plano (`CONCLUIDO`) não é o domingo — ocorre sob demanda
+> a partir do `semanaFim` ou no fallback em `semanaFim` + 3 dias
+> (`EncerramentoSemanaServiceImpl.java:140-142`, `EncerramentoSemanaScheduler.java:38`); pendente.
 
 ## D1. Escrita da declaração retroativa (Q1)
 
