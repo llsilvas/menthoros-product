@@ -1,12 +1,13 @@
 # Proposal: fix-athlete-partial-execution
 
-**Tamanho:** M · **Trilha:** Full (backend + front; escrita de estado de execução e vínculo; sem
-migration de schema se o modelo existente comportar `PARCIAL`, a confirmar no DoR)
+**Tamanho:** M · **Trilha:** Full (backend + front; escrita de estado de execução e vínculo;
+migration aditiva para a fração, desenho na 0.3 do DoR)
 **Iniciativa:** INI-04
 **Gaps:** GAP-148
 **Evidências:** EV-20261205-226, EV-20261205-251, EV-20261205-325, EV-20261205-326,
 HND-parcial-execucao-20261220 (adendo do CPO de 2026-12-20,
-`menthoros-brain/10-Product/Engineering Handoffs/INI-04/HND-parcial-execucao-20261220.md`)
+`menthoros-brain/10-Product/Engineering Handoffs/INI-04/HND-parcial-execucao-20261220.md`),
+HND-decisoes-onda-atleta-20261221
 INI-04 = predicado único de visibilidade e publicação ao atleta (fatia nova). GAP-148 = P1 · CONFIRMED
 · FRAGMENTED · HIGH · TWO_ROUTES.
 **Fonte canônica do gap:** `menthoros-brain` ›
@@ -21,6 +22,13 @@ INI-04 = predicado único de visibilidade e publicação ao atleta (fatia nova).
 - 2026-12-20: refinada com o handoff HND-parcial-execucao-20261220 (seções 2, 4 e 7). Linhas
   reconferidas em backend `develop` `4596100` e front `develop` `afeb5d7`; ver "Leitores do estado de
   execução". Tamanho e trilha não mudam.
+- 2026-12-21: Open Questions de fundador decididas (Q1 a Q8, HND-decisoes-onda-atleta-20261221,
+  seção 4), com os dois acréscimos do CPO (exceção de aderência declarada; regra de re-match de
+  `PARCIAL`). Respostas conferidas em backend `develop` `4596100`: nenhuma conflita com o código.
+  Ficam para o DoR a regra concreta do re-match (R11), o comportamento do sinal de aderência quando só
+  há `PARCIAL` na janela (A7), o valor de um `PARCIAL` sem fração nos leitores (N10) e o desenho da
+  coluna da fração (0.3). A change aguarda o DoR
+  (`/menthoros-workflow:implement init`); `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.
 - Gap **não** fecha no merge.
 
 ## Problema
@@ -85,14 +93,20 @@ no `develop` atual — o botão existe; o defeito é o destino dele.
 
 - "Concluí o treino" fecha o treino planejado da data: grava `REALIZADO` e o vínculo ao
   `TreinoRealizado` da conclusão, em vez de navegar ao log manual.
-- Execução parcial passa a ser gravável a partir da tela, com `PARCIAL`. A representação do parcial
-  (só o estado, ou estado + fração) é a pergunta aberta Q1.
-- Importação: ou ganha critério de parcial declarado, ou a spec declara que ela não grava `PARCIAL`
-  e só vincula (pergunta aberta Q3; A8 aceita qualquer das duas, desde que declarada). No caminho "só
-  vínculo", a importação passa a gravar o vínculo ao planejado aprovado da data: isso é escrita nova e
-  está nas tasks.
-- A spec declara qual leitor do estado de execução manda para o parcial e quanto ele vale (pergunta
-  aberta Q2; A7).
+- Execução parcial passa a ser gravável a partir da tela, com `PARCIAL` + fração (Q1): o atleta
+  declara na tela, o sistema não infere (Q7). Fração = etapas concluídas ÷ etapas planejadas; sem
+  etapas no planejado, duração feita ÷ duração prescrita; ausente quando o prescrito é zero
+  (`Duration.ZERO` = "não prescrita", `AtletaTreinoHojeServiceImpl.java:96`). A fração é persistida;
+  nada novo no enum `TreinoExecucaoStatus`.
+- Importação: não grava `PARCIAL`, só vincula (Q3). A importação passa a gravar o vínculo ao
+  planejado visível da data: isso é escrita nova e está nas tasks.
+- Leitor que manda (Q2): aderência diária (`MetricasAdesaoService`) e `AdherenceCalculator` (quatro
+  semanas, semanal, progressão) leem a fração; a fila de atenção conta `PERDIDO` e `PARCIAL` separados
+  na mesma razão, e o `PARCIAL` sai do "não cumprido" (A7).
+- O match manual (`findFirstForManualMatch`) ganha regra declarada para `PARCIAL` (R11).
+- O "Como foi?" (`FeedbackTreinoInputDto`) passa a aceitar os cinco sinais: RPE, dor, fadiga, sono e
+  recuperação (Q4). As colunas já existem em `TreinoRealizado` (`:93-107`); o DTO hoje leva só RPE,
+  sensações e comentário.
 - O registro manual continua existindo para o treino avulso e, quando casar com um planejado, segue
   a regra de visibilidade canônica, que tem **dois níveis** e o match já aplica os dois
   (`TreinoPlanejadoRepository.java:153-154`): plano visível (`PlanoSemanalRepository.VISIVEL_AO_ATLETA`:
@@ -102,13 +116,15 @@ no `develop` atual — o botão existe; o defeito é o destino dele.
 
 ## Fora de escopo
 
-- Não altera fórmula de aderência nem de volume. **Exceção quase certa:** hoje a aderência conta o
-  parcial como cheio e a fila como não cumprido, então A7 só passa se um leitor mudar. A única saída
-  sem exceção seria a Q2 aceitar a divergência, o que contradiz a meta "divergência = 0" da Métrica de
-  sucesso. A7 e esta linha dependem uma da outra: a resposta à Q2 vem antes do DoR e diz qual leitor é
-  a exceção; sem ela a change não entra em implementação.
-- Não separa o sinal de atenção do parcial do de `PERDIDO` (proposta derivada do handoff, seção 8,
-  candidata a Gate 3, fora desta change).
+- Não altera fórmula de aderência nem de volume, **com uma exceção declarada** (Q2, decidida em
+  2026-12-21): a aderência diária (`MetricasAdesaoService`) e o `AdherenceCalculator` (quatro semanas,
+  semanal e progressão) passam a ler a fração do `PARCIAL` em vez de contar o treino como cumprido
+  inteiro; e a razão da fila de atenção passa a contar `PARCIAL` separado de `PERDIDO`, fora do "não
+  cumprido". Fora desses leitores, nenhuma fórmula muda; volume não muda.
+- Não separa o sinal de atenção do parcial do de `PERDIDO` (derivada **D1**, candidata a Gate 3 (T2),
+  sem change aberta; Q5).
+- Não grava `PARCIAL` pela importação (Q3).
+- Não mostra a fração na leitura do atleta pelo treinador (Q8: adiado, vai com a derivada).
 - Não mexe no fechamento semanal (GAP-149) nem na visibilidade do vínculo (GAP-159).
 - Não cria estado novo no enum e não faz backfill dos 46 realizados.
 - Não mexe no app do treinador.
@@ -118,9 +134,10 @@ no `develop` atual — o botão existe; o defeito é o destino dele.
 - **A1.** Com o treino planejado de hoje aprovado, "Concluí o treino" grava `REALIZADO` no planejado
   e vínculo ao realizado; a tela não navega para o log manual.
 - **A2.** O treino concluído aparece em aderência e volume pelo vínculo novo, não por inferência.
-- **A3.** Execução parcial grava `PARCIAL` com a representação decidida no DoR, e a tela mostra o
-  estado parcial em vez de PENDENTE ou REALIZADO. Declarar parcial não custa mais passos que declarar
-  completo e não empurra para "pulei" (handoff, seção 3): se o parcial for desconfortável, o atleta
+- **A3.** Execução parcial declarada pelo atleta na tela (Q7) grava `PARCIAL` + fração (Q1: etapas
+  concluídas ÷ etapas planejadas; sem etapas, duração feita ÷ prescrita; ausente com prescrito zero),
+  e a tela mostra o estado parcial em vez de PENDENTE ou REALIZADO. O sistema não infere parcial.
+  Declarar parcial não custa mais passos que declarar completo e não empurra para "pulei" (handoff, seção 3): se o parcial for desconfortável, o atleta
   declara completo e a aderência continua inflada para o treinador.
 - **A4.** Registro manual de treino avulso (sem planejado correspondente) continua funcionando igual.
 - **A5.** Treino fora da regra de visibilidade canônica não recebe vínculo pelo match manual nem pela
@@ -135,19 +152,25 @@ Critérios de produto do handoff HND-parcial-execucao-20261220 (seção 4; lá n
 renumerados aqui para não colidir):
 
 - **A7** (HND A1). Para um mesmo treino `PARCIAL`, aderência e sinal de atenção do treinador não se
-  contradizem; a spec diz qual leitor manda e quanto o parcial vale. Verifica-se com um treino parcial
-  conferido nos dois leitores, com valor fixado: um parcial de 50% resulta em um número definido na
-  aderência do dia e em uma classificação definida na fila (os dois valores saem das respostas Q1 e Q2).
-- **A8** (HND A2). A importação do relógio tem critério de parcial declarado, **ou** a spec declara que
-  a importação não grava `PARCIAL` (só vínculo). Verifica-se com atividade importada no dia de treino
+  contradizem. Manda a fração (Q2): aderência diária e `AdherenceCalculator` (quatro semanas, semanal,
+  progressão) contam o `PARCIAL` pela fração; a fila conta `PARCIAL` separado de `PERDIDO` na mesma
+  razão, fora do "não cumprido". Verifica-se com um treino parcial de fração 0,5, único planejado do
+  dia, conferido nas três saídas: aderência do dia = 50%; `AdherenceCalculator` soma 0,5 cumprido
+  nesse treino; na fila, o treino aparece como parcial, não como não cumprido. Pendente para o DoR: se
+  um `PARCIAL` sem nenhum `PERDIDO` na janela ainda dispara o sinal `ADERENCIA` e se pesa na severidade
+  (`CoachAttentionSignalEvaluator.java:137-147`); o fundador não decidiu.
+- **A8** (HND A2). A importação do relógio não grava `PARCIAL`: continua `REALIZADO` e só ganha o
+  vínculo ao planejado visível da data (Q3). Verifica-se com atividade importada no dia de treino
   planejado.
-- **A9** (HND A3). "Concluí o treino" em um toque mantém um passo para o relato do atleta (RPE e
-  dor/fadiga/sono/recuperação); realizado criado por conclusão direta não fica sem chance de receber
-  RPE. Verifica-se com uma conclusão direta e o readiness do dia seguinte. Sem RPE, o readiness mostra
-  o fator como ausente, não como zero.
-- **A10** (HND A4). A spec declara a leitura de verificação pós-deploy do GAP-148 (taxa de realizados
-  com vínculo ao planejado; taxa semanal de `PARCIAL`) e o limiar que fecha o gap. O limiar é decisão
-  do fundador (Q6); a leitura e as consultas ficam na `## Validação pós-deploy` do `tasks.md`. O
+- **A9** (HND A3). "Concluí o treino" em um toque mantém, na mesma tela, o passo de RPE e wellness
+  (dor, fadiga, sono, recuperação), opcional e sem bloquear a conclusão (Q4); o "Como foi?" existente
+  passa a aceitar os cinco sinais, então o realizado criado por conclusão direta não fica sem chance de
+  receber RPE. Verifica-se com uma conclusão direta e o readiness do dia seguinte. Sem RPE, o readiness
+  mostra o fator como ausente, não como zero.
+- **A10** (HND A4). Leitura de verificação pós-deploy do GAP-148 e limiar que fecha o gap (Q6,
+  decidida): realizados em dia com treino planejado visível com vínculo ≥ 80% em 30 dias após o deploy
+  (baseline 8/12 = 67%); divergência entre aderência e fila em dia com parcial = 0; taxa semanal de
+  `PARCIAL` > 0. A leitura e as consultas ficam na `## Validação pós-deploy` do `tasks.md`. O
   denominador conta só realizados com `data_treino` a partir do deploy em `main` **e em dia com
   treino planejado visível ao atleta**: sem backfill, o histórico não muda e diluiria a taxa; e
   atividade em dia sem plano não tem com o que vincular (59 de 63 sem vínculo em 90 dias, medido pelo
@@ -164,6 +187,11 @@ renumerados aqui para não colidir):
 - **N6.** Atleta sem plano na data: comportamento atual do registro manual preservado.
 - **N7.** Treino de prova concluído: campos de prova seguem como estão hoje.
 - **N8.** Treino em `PARCIAL`: o pulo do dia é recusado.
+- **N9.** Registro manual na data de um planejado em `PARCIAL`: o re-match não trata o `PARCIAL` como
+  `PERDIDO` e não o sobrescreve para `REALIZADO` sem regra declarada (R11).
+- **N10.** Planejado com duração prescrita zero e sem etapas declarado parcial: grava `PARCIAL` sem
+  fração. Quanto um `PARCIAL` sem fração vale na aderência e no `AdherenceCalculator` não foi
+  decidido: pendente para o DoR.
 
 ## Métrica de sucesso
 
@@ -176,12 +204,15 @@ Do handoff (seção 3), medida depois do deploy:
 - taxa semanal de `PARCIAL` entre os planejados da semana;
 - divergência entre aderência e fila em dia com treino parcial = 0.
 
-O gap não fecha no merge: fecha quando a leitura pós-deploy passar do limiar da Q6.
+Limiar (Q6, decidido em 2026-12-21): vínculo ≥ 80% em 30 dias após o deploy, no recorte acima
+(baseline 8/12 = 67%); divergência = 0; taxa semanal de `PARCIAL` > 0. Denominador: realizados a
+partir do deploy. O gap não fecha no merge: fecha quando a leitura pós-deploy atingir o limiar.
 
 ## Open Questions & Assumptions
 
 Do handoff, seção 7. Nenhuma vira critério de aceite: cada resposta muda o texto dos critérios
-acima, não os substitui. Todas são do fundador.
+acima, não os substitui. Todas são do fundador. Todas decididas em 2026-12-21; as respostas já estão
+no texto dos critérios.
 
 - **Q1. Representação do parcial:** estado + fração (etapas concluídas ou duração feita ÷ planejada),
   ou só o estado? Recomendação do CPO: estado + fração; a aderência lê a fração e a fila separa parcial
@@ -189,31 +220,57 @@ acima, não os substitui. Todas são do fundador.
   também o vocabulário de estado da onda Atleta (`fix-weekly-close-jump-reason` e
   `fix-analysis-block-reason` mexem no mesmo terreno); a recomendação ali é não criar valor novo no
   enum quando o estado puder ser derivado.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** estado + fração. Fração = etapas
+  concluídas ÷ etapas planejadas; sem etapas no planejado, duração feita ÷ prescrita; ausente quando o
+  prescrito é zero. Fixa o vocabulário da onda: `PARCIAL` (valor existente) + fração; nada novo no enum.
+  → Escopo, A3, N10, D2 do design.
 - **Q2. Qual leitor manda:** o mesmo treino parcial conta em aderência, na fila, ou em ambos? Ligada à
   exceção do "Fora de escopo". Vale para os três leitores: `MetricasAdesaoService`, a fila e o
   `AdherenceCalculator` (quatro semanas, semanal e progressão).
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** aderência diária e
+  `AdherenceCalculator` leem a fração; a fila conta `PERDIDO` e `PARCIAL` separados na mesma razão e o
+  parcial sai do "não cumprido". → Fora de escopo (exceção declarada), A7, D3 do design.
 - **Q3. Importação:** cortar do escopo desta change (só o vínculo) ou definir critério de parcial?
   Recomendação do CPO: cortar e deixar só o vínculo.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** importação fora do escopo, só o
+  vínculo. → Escopo, A8, A8b.
 - **Q4. Conclusão direta:** o passo de RPE/wellness fica na mesma tela? Se for passo posterior, o
   "Como foi?" existente precisa passar a aceitar os quatro sinais de wellness.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** "Concluí o treino" mantém o
+  passo de RPE e wellness na mesma tela, opcional e sem bloquear; o "Como foi?" aceita os cinco sinais
+  (RPE, dor, fadiga, sono, recuperação). → Escopo, A9, D5 do design.
 - **Q5. Fora do DoR.** A proposta derivada (handoff, seção 8: separar o sinal de atenção do parcial)
   vira candidata a Gate 3? É decisão de roadmap, não entra nesta change em nenhum caso, e o DoR não
   espera por ela.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** derivada **D1** (separar o sinal
+  do parcial na fila do treinador) registrada como candidata a Gate 3 (T2), sem change aberta.
 - **Q6. Limiar de fechamento do GAP-148** para a leitura de A10. Pergunta derivada de A4 do handoff,
   que pede o limiar sem fixá-lo. Inclui confirmar o recorte do denominador (só realizados a partir do
   deploy).
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** realizados em dia com treino
+  planejado visível com vínculo ≥ 80% em 30 dias pós-deploy (baseline 8/12 = 67%); divergência
+  aderência × fila em dia com parcial = 0; taxa semanal de `PARCIAL` > 0. Recorte do denominador
+  confirmado (realizados a partir do deploy). → A10, Métrica de sucesso, tasks 5.1.
 - **Q7. Quem declara o parcial:** o atleta marca na tela, ou o sistema infere (duração feita contra a
   planejada)? Muda a tela de A3 e o atrito. Pertence à mesma decisão da Q1. Pergunta acrescentada no
   refine, não está no handoff.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** o atleta declara na tela, o
+  sistema não infere. → Escopo, A3.
 - **Q8. O treinador vê o parcial e a fração na leitura do atleta** (o app do treinador está fora de
   escopo)? Sem isso, o ganho exception-first aparece só na fila. Resposta aceitável: adiar. Pergunta
   acrescentada no refine, não está no handoff.
+  **Decidida em 2026-12-21 (fundador, HND-decisoes-onda-atleta-20261221):** adiar; nesta change o mínimo é a
+  fila distinguir (Q2). → Fora de escopo.
 
 Premissas:
 
 - **P1** (hipótese do handoff): parcial é minoria; não medido. Se não for, a escolha da Q1 pesa mais.
 - **P2:** o modelo existente comporta a fração sem migration. A confirmar na 0.3; se não comportar,
-  a migration entra nesta change (schema aditivo) e o tamanho continua M.
+  a migration entra nesta change (schema aditivo) e o tamanho continua M. *Conferido em 2026-12-21
+  (backend `4596100`):* nenhuma coluna guarda a fração nem as etapas concluídas (`EtapaTreino` não tem
+  campo de conclusão; `TreinoPlanejado` e `TreinoRealizado` não têm fração). Com a Q1 decidida (fração
+  persistida, numerador em etapas), a premissa não se sustenta: entra coluna nova aditiva (permitida;
+  valor de enum novo não). Onde ela vive e o tipo ficam para a 0.3 do DoR.
 
 ## Riscos
 
@@ -247,8 +304,18 @@ Pre-mortem (Codex, 2026-12-20, conferido no código em `4596100`):
 - **R10. Fração sem definição.** Duração zero significa "não prescrita"
   (`AtletaTreinoHojeServiceImpl.java:96`) e a importação usa tempo em movimento ou zero
   (`IntervalsIcuActivityMapper.java:92`). Mitigação: na Q1, definir unidade, numerador, denominador,
-  ausência e limites; se a fração não for derivável, migration aditiva (P2).
+  ausência e limites; se a fração não for derivável, migration aditiva (P2). *Resolvido pela Q1
+  (2026-12-21):* numerador e denominador fixados; ausente com prescrito zero (N10).
+- **R11. Re-match trata `PARCIAL` como perdido** (acréscimo do CPO, HND-decisoes-onda-atleta-20261221
+  seção 4). Hoje o registro manual chama `findFirstForManualMatch` com `statusesElegiveis = PENDENTE,
+  PERDIDO` (`TreinoServiceImpl.java:632-635`) e, ao casar, grava `REALIZADO` e limpa o pulo
+  (`:664-666`); a consulta também exige `tp.treinoRealizado IS NULL`
+  (`TreinoPlanejadoRepository.java:151`). **Requisito:** a spec declara o que o re-match faz com um
+  planejado em `PARCIAL` e não pode tratá-lo como `PERDIDO` (nem promovê-lo a `REALIZADO` em silêncio,
+  perdendo a fração). **Regra concreta: pendente para o DoR** — o fundador não decidiu se `PARCIAL`
+  entra nos elegíveis, nem o que acontece com estado e fração quando casa.
 
 ## Rollback
 
-Reverter o PR. Sem migration de schema se o modelo comportar `PARCIAL`; o vínculo novo é aditivo.
+Reverter o PR. O vínculo novo é aditivo. A coluna da fração (P2) é aditiva: reverter o código deixa a
+coluna sem leitor, sem perda de dado; dropar a coluna exige confirmação (gate de migration destrutiva).

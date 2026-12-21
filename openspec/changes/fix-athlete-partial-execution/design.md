@@ -1,9 +1,13 @@
 # Design: fix-athlete-partial-execution
 
 > Rascunho de 2026-12-20, escrito no refine com o handoff HND-parcial-execucao-20261220. Mostra as
-> opções de cada pergunta aberta e onde cada uma toca o código. **Nenhuma decisão está tomada aqui:**
-> Q1 a Q4 e Q6 são do fundador (ver `proposal.md`). Linhas conferidas em backend `develop` `4596100`
-> e front `develop` `afeb5d7`.
+> opções de cada pergunta aberta e onde cada uma toca o código. Linhas conferidas em backend `develop`
+> `4596100` e front `develop` `afeb5d7`.
+>
+> **2026-12-21:** o fundador decidiu Q1 a Q8 (HND-decisoes-onda-atleta-20261221). Cada seção abaixo
+> marca a opção escolhida; as demais ficam como registro. Pendentes para o DoR: regra concreta do
+> re-match de `PARCIAL` (D6), sinal `ADERENCIA` só com `PARCIAL` na janela (D3), valor de `PARCIAL` sem
+> fração (D2) e desenho da coluna (D2, task 0.3).
 
 ## D1. Conclusão fecha o planejado
 
@@ -27,6 +31,12 @@ Se a fração for derivável do `TreinoRealizado` vinculado (duração feita con
 exige coluna nova. Etapas concluídas exigem o atleta marcar etapas, o que pesa na tela. Conferir na
 0.3.
 
+**Decidido (Q1, 2026-12-21): B.** Fração = etapas concluídas ÷ etapas planejadas; sem etapas no
+planejado, duração feita ÷ prescrita; ausente quando o prescrito é zero. Declarada pelo atleta na tela
+(Q7), sem inferência. Como nenhum campo guarda etapas concluídas (`EtapaTreino` sem campo de
+conclusão), a fração é persistida em coluna nova aditiva; onde e com que tipo, na 0.3. Nada novo no
+enum. Pendente: quanto um `PARCIAL` sem fração vale nos leitores (N10).
+
 ## D3. Qual leitor manda (Q2)
 
 Hoje, para o mesmo treino parcial:
@@ -48,12 +58,21 @@ Formas de cumprir A7, cada uma com a exceção que a proposal exige declarar:
 3. **Os dois leitores mudam**: aderência lê a fração, fila conta só `PERDIDO`. É a recomendação do CPO
    somada à seção 8; maior, e metade dela é Gate 3.
 
+**Decidido (Q2, 2026-12-21):** opção 1 ampliada ao `AdherenceCalculator`, com ajuste na razão da
+fila. Aderência diária (`MetricasAdesaoService`) e `AdherenceCalculator` (`:72`, `:106`, `:153`) leem a
+fração: é a exceção declarada ao "não altera fórmula de aderência". A fila conta `PERDIDO` e `PARCIAL`
+separados na mesma razão, e o `PARCIAL` sai do "não cumprido" (`contarNaoCumpridos`,
+`CoachAttentionQueueServiceImpl.java:286-291`; razão em `CoachAttentionSignalEvaluator.java:143`). O
+sinal próprio do parcial é a derivada D1 (Gate 3, fora). Pendente para o DoR: se só `PARCIAL` na
+janela ainda dispara `ADERENCIA` e se pesa na severidade (`:137-141`).
+
 ## D4. Importação (Q3)
 
 `IntervalsIcuActivityMapper.java:87` carimba `REALIZADO` sem conhecer o planejado. Opções:
 
-- **Cortar (recomendação do CPO):** a importação continua `REALIZADO` e só ganha o vínculo quando casar
-  com o planejado da data. A8 cumprido pela declaração. Sem regra nova de classificação.
+- **Cortar (recomendação do CPO; decidido na Q3, 2026-12-21):** a importação continua `REALIZADO` e só
+  ganha o vínculo quando casar com o planejado da data. A8 cumprido pela declaração. Sem regra nova de
+  classificação.
 - **Critério de parcial:** precisa de um limiar declarado (ex.: duração importada abaixo de X% da
   planejada) e de testes por fonte. Abre perguntas de calibração que esta change não tem.
 
@@ -68,11 +87,25 @@ O relato completo hoje só existe no log manual (`TreinoServiceImpl.java:645-650
   `AtletaTreinoFeedbackServiceImpl`), mas só com RPE, sensações e comentário: estendê-lo com os quatro
   sinais é parte da opção.
 
+**Decidido (Q4, 2026-12-21): mesma tela**, opcional e sem bloquear a conclusão; e o "Como foi?"
+passa a aceitar os cinco sinais (RPE, dor, fadiga, sono, recuperação). As colunas já existem em
+`TreinoRealizado` (`:93-107`); muda o `FeedbackTreinoInputDto` (hoje RPE obrigatório, sensações,
+comentário) e o `AtletaTreinoFeedbackServiceImpl` (`:59-61`). Sem migration.
+
 Nas duas, um realizado sem RPE não pode ser estado final silencioso: o readiness mostra o fator como
 ausente, não como zero. E o readiness precisa de uma seleção determinística do RPE: hoje pega o último
 realizado por data, sem desempate no mesmo dia (R7).
 
+## D6. Re-match manual com `PARCIAL` (acréscimo do CPO)
+
+`registrarTreinoManualAtleta` chama `findFirstForManualMatch` com elegíveis `PENDENTE` e `PERDIDO`
+(`TreinoServiceImpl.java:632-635`); ao casar, grava `REALIZADO` e limpa o pulo (`:664-666`). A consulta
+exige `tp.treinoRealizado IS NULL` (`TreinoPlanejadoRepository.java:151`). Requisito: o re-match não
+trata `PARCIAL` como `PERDIDO` nem o promove a `REALIZADO` perdendo a fração. **A regra concreta não
+foi decidida pelo fundador: pendente para o DoR.** Este design não escolhe.
+
 ## Fora deste design
 
-Separar o sinal de atenção do parcial (handoff, seção 8) e o limiar de fechamento do gap (Q6, que só
-afeta a validação pós-deploy).
+Separar o sinal de atenção do parcial (derivada D1, candidata a Gate 3 (T2), sem change aberta). A
+fração na leitura do treinador (Q8: adiada). O limiar de fechamento do gap (Q6, decidido; só afeta a
+validação pós-deploy).

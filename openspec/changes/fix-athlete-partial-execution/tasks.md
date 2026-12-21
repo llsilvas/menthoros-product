@@ -16,11 +16,17 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `TreinoServiceImpl.java:645-650`, `AtletaProgressServiceImpl.java:176-182`; a fila mudou de linha
       (`CoachAttentionQueueServiceImpl.java:289`, `CoachAttentionSignalEvaluator.java:143/147`). O teste
       da navegação ao log está em `AthleteWorkoutPage.test.tsx:69`.
-- [ ] 0.2 Respostas do fundador às perguntas Q1 a Q4 e Q6 a Q8 do `proposal.md` (representação do
+- [x] 0.2 Respostas do fundador às perguntas Q1 a Q4 e Q6 a Q8 do `proposal.md` (representação do
       parcial, leitor que manda, importação, passo de relato, limiar do gap, quem declara o parcial,
       leitura do treinador) e reescrita dos trechos "conforme Q<n>" da spec. A Q5 está fora do DoR.
-      Sem as respostas, o DoR não passa.
-- [ ] 0.3 Confirmar se há migration necessária para o parcial.
+      — 2026-12-21, HND-decisoes-onda-atleta-20261221: todas decididas e levadas a proposal, design,
+      spec e tasks. Q5: derivada D1 candidata a Gate 3 (T2), sem change aberta.
+- [x] 0.2a Respostas do fundador registradas (HND-decisoes-onda-atleta-20261221), 2026-12-21.
+- [ ] 0.2b Pendentes que o fundador não decidiu, a fechar no DoR: (a) regra concreta do re-match de
+      `PARCIAL` em `findFirstForManualMatch` (R11, N9); (b) se só `PARCIAL` na janela dispara o sinal
+      `ADERENCIA` e se pesa na severidade (A7); (c) valor de um `PARCIAL` sem fração nos leitores (N10).
+- [ ] 0.3 Confirmar se há migration necessária para o parcial. — 2026-12-21: sim, nenhum campo guarda
+      fração nem etapas concluídas (P2); falta decidir onde vive a coluna aditiva e o tipo.
 - [x] 0.4 Pre-mortem (trilha Full). — 2026-12-20, Codex adversarial sobre backend `4596100` e front
       `afeb5d7`: 8 achados, 6 verificados no código e conferidos nesta sessão; viraram R5 a R10 no
       `proposal.md`, A5b e N8 na spec e as tasks 1.4, 1.5, 1.11, 1.12 e 2.6. Corrigiu um fato da
@@ -32,18 +38,23 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 1.1 Teste: concluir treino planejado grava `REALIZADO` e vínculo ao realizado (A1, A6).
 - [ ] 1.2 Teste: plano fora de `VISIVEL_AO_ATLETA` não recebe vínculo; treino com `revisaoPendente` em
       plano visível também não; reaberto sem revisão pendente recebe (A5, A5b, N1).
-- [ ] 1.3 Teste: parcial grava `PARCIAL` (A3).
+- [ ] 1.3 Teste: parcial declarado na tela grava `PARCIAL` + fração: por etapas, por duração sem etapas,
+      e ausente com prescrito zero (A3, A3b, N10).
 - [ ] 1.4 Teste: clique duplo não duplica, com duas transações reais e retry após resposta perdida (N2,
       R6).
 - [ ] 1.5 Teste: atividade importada no mesmo dia não duplica, nas duas ordens (concluir → importar e
       importar → concluir) e com falha da conciliação Garmin (N4, R5).
-- [ ] 1.6 Teste: um treino `PARCIAL` lido pela aderência diária e pela fila de atenção dá a mesma
-      leitura (A7, conforme Q2).
-- [ ] 1.7 Teste: atividade importada em dia de treino planejado segue a regra declarada na Q3 (A8).
-- [ ] 1.8 Teste: realizado de conclusão direta aceita o relato (RPE e wellness) e o readiness lê o RPE
-      (A9); sem RPE, o fator vem ausente, não zero (A9b).
-- [ ] 1.9 Teste: importação casando com o planejado aprovado grava o vínculo e não duplica ao
-      reprocessar (A8b, só se a Q3 for cortar).
+- [ ] 1.6 Teste: um treino `PARCIAL` de fração 0,5, único do dia, dá 50% na aderência diária, 0,5
+      cumprido no `AdherenceCalculator` (quatro semanas, semanal, progressão) e aparece como parcial,
+      fora do "não cumprido", na razão da fila (A7).
+- [ ] 1.7 Teste: atividade importada em dia de treino planejado fica `REALIZADO`, nunca `PARCIAL` (A8).
+- [ ] 1.8 Teste: o "Como foi?" aceita os cinco sinais (RPE, dor, fadiga, sono, recuperação) e o
+      realizado de conclusão direta aceita o relato; o readiness lê o RPE (A9); sem RPE, o fator vem
+      ausente, não zero (A9b).
+- [ ] 1.9 Teste: importação casando com o planejado visível grava o vínculo e não duplica ao
+      reprocessar (A8b).
+- [ ] 1.13 Teste: re-match manual com planejado em `PARCIAL` segue a regra fixada no DoR e não o trata
+      como `PERDIDO` (N9, R11).
 - [ ] 1.10 Teste: falha no meio da conclusão não deixa estado nem realizado (N5); prova concluída
       mantém os campos de prova (N7).
 - [ ] 1.11 Teste: pulo do dia recusado em `PARCIAL` (N8, R9); conclusão concorrente com o fechamento
@@ -55,9 +66,14 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 - [ ] 2.1 Escrita de conclusão no serviço de treino do atleta com vínculo.
 - [ ] 2.2 Regra de visibilidade aplicada ao vínculo por conclusão e ao match manual.
-- [ ] 2.3 Escrita de `PARCIAL` pela tela, conforme Q1; pela importação só se a Q3 definir critério.
-- [ ] 2.4 Ajuste do leitor declarado como exceção na Q2 (A7).
-- [ ] 2.5 Importação grava o vínculo ao planejado aprovado da data (A8b, só se a Q3 for cortar).
+- [ ] 2.3 Escrita de `PARCIAL` + fração pela tela, declarada pelo atleta; migration aditiva da fração
+      (0.3). A importação não grava `PARCIAL`.
+- [ ] 2.4 Aderência diária e `AdherenceCalculator` leem a fração; a razão da fila separa `PARCIAL` de
+      `PERDIDO` e tira o parcial do "não cumprido" (A7).
+- [ ] 2.5 Importação grava o vínculo ao planejado visível da data (A8b).
+- [ ] 2.7 `FeedbackTreinoInputDto` e `AtletaTreinoFeedbackServiceImpl` aceitam dor, fadiga, sono e
+      recuperação além do RPE (A9).
+- [ ] 2.8 Re-match manual com `PARCIAL` pela regra fixada no DoR (N9, R11).
 - [ ] 2.6 Pulo do dia recusa `PARCIAL` (N8).
 
 ## 3. GREEN — front
@@ -66,8 +82,10 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 3.2 Estado parcial visível na tela do treino (A3).
 - [ ] 3.3 Teste existente que assere a navegação para o registro manual é atualizado (A4 preservado
       para treino avulso).
-- [ ] 3.4 Passo de relato na conclusão direta (A9, forma conforme Q4), com teste de componente que
-      assere que o passo aparece depois do toque e que pular não bloqueia a conclusão.
+- [ ] 3.4 Passo de relato na conclusão direta, na mesma tela, opcional (A9), com teste de componente
+      que assere que o passo aparece depois do toque e que pular não bloqueia a conclusão.
+- [ ] 3.6 Declaração de parcial na tela (etapas concluídas, ou duração feita sem etapas), sem custar
+      mais passos que declarar completo (A3).
 - [ ] 3.5 Teste de componente: treino já pulado não oferece "Concluí o treino" (N3).
 
 ## 4. Verificação
@@ -91,5 +109,7 @@ Leitura do GAP-148 (A10, handoff HND-parcial-execucao-20261220 A4). O gap não f
         `status_treino = 'PARCIAL'` ÷ total da semana;
       - divergência: para cada planejado `PARCIAL`, comparar o valor da aderência diária do dia com a
         classificação da fila do atleta; listar os casos que divergem.
-  - responsável: fundador · limiar de fechamento: Q6 (pendente) · evidência: as três leituras por
-    semana, com a data
+  - responsável: fundador · limiar de fechamento (Q6, decidido em 2026-12-21): vínculo ≥ 80% em 30
+    dias após o deploy, só realizados em dia com treino planejado visível (baseline 8/12 = 67%);
+    divergência aderência × fila em dia com parcial = 0; taxa semanal de `PARCIAL` > 0 · evidência:
+    as três leituras por semana, com a data

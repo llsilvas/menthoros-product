@@ -6,8 +6,9 @@
 >
 > **Gap:** GAP-148. **Change:** `fix-athlete-partial-execution`. Critérios A7 a A9 vêm do handoff
 > HND-parcial-execucao-20261220 (lá A1 a A3). O A10 (lá A4) é leitura pós-deploy e vive na
-> `## Validação pós-deploy` do `tasks.md`, não aqui. Os trechos marcados "conforme Q<n>" dependem das
-> perguntas abertas do `proposal.md` e são reescritos quando o fundador responder.
+> `## Validação pós-deploy` do `tasks.md`, não aqui. As perguntas Q1 a Q8 foram decididas pelo
+> fundador em 2026-12-21 (HND-decisoes-onda-atleta-20261221) e os cenários abaixo já trazem os valores.
+> Itens marcados "pendente para o DoR" o fundador não decidiu.
 
 ## Requirement: Concluir o treino fecha o planejado
 
@@ -29,33 +30,50 @@ manual.
 
 ## Requirement: Execução parcial é representável
 
-O sistema DEVE gravar `PARCIAL` quando o atleta conclui parte do treino, na representação decidida
-na Q1.
+O sistema DEVE gravar `PARCIAL` + fração quando o atleta declara na tela que concluiu parte do
+treino. O sistema NÃO DEVE inferir o parcial. Fração = etapas concluídas ÷ etapas planejadas; sem
+etapas no planejado, duração feita ÷ duração prescrita; ausente quando o prescrito é zero. Nenhum
+valor novo em `TreinoExecucaoStatus`.
 
 #### Scenario: A3 — parcial gravado
 - **Given** um treino planejado aprovado
-- **When** o atleta registra conclusão parcial
-- **Then** o estado é `PARCIAL` e a tela mostra o estado parcial
+- **When** o atleta declara na tela conclusão parcial (2 de 4 etapas)
+- **Then** o estado é `PARCIAL`, a fração gravada é 0,5 e a tela mostra o estado parcial
+
+#### Scenario: A3b — parcial sem etapas usa a duração
+- **Given** um treino planejado aprovado sem etapas, com 60 min prescritos
+- **When** o atleta declara parcial com 30 min feitos
+- **Then** o estado é `PARCIAL` e a fração é 0,5
+
+#### Scenario: N10 — prescrito zero
+- **Given** um treino planejado aprovado sem etapas e com duração `Duration.ZERO` (não prescrita)
+- **When** o atleta declara parcial
+- **Then** o estado é `PARCIAL` e a fração fica ausente (não zero); o valor desse treino nos leitores
+  é pendente para o DoR
 
 #### Scenario: A7 — aderência e fila não se contradizem no parcial
 - **Given** um treino planejado aprovado registrado como `PARCIAL`
 - **When** a aderência diária e a fila de atenção do treinador são lidas para o atleta
-- **Then** as duas dão a mesma leitura do treino, e a spec diz qual leitor manda e quanto o parcial
-  vale (conforme Q2 e Q1); um parcial de 50% resulta em um valor fixado na aderência do dia e em uma
-  classificação fixada na fila
+- **Then** as duas dão a mesma leitura do treino: com fração 0,5 e um único planejado no dia, a
+  aderência do dia é 50%, o `AdherenceCalculator` (quatro semanas, semanal, progressão) conta 0,5
+  cumprido nesse treino, e a fila lista o treino como parcial, separado de `PERDIDO` na mesma razão e
+  fora do "não cumprido"
+
+> Exceção declarada ao "não altera fórmula de aderência": `MetricasAdesaoService` (aderência diária) e
+> `AdherenceCalculator` leem a fração. Pendente para o DoR: se só `PARCIAL` na janela ainda dispara o
+> sinal `ADERENCIA` e se pesa na severidade.
 
 ## Requirement: Importação declara o que faz com o parcial
 
-A importação do relógio DEVE ter critério de parcial declarado, ou a spec DEVE declarar que a
-importação não grava `PARCIAL` e só vincula (conforme Q3).
+A importação do relógio NÃO DEVE gravar `PARCIAL`: continua `REALIZADO` e só vincula ao planejado
+visível da data.
 
 #### Scenario: A8 — atividade importada em dia de treino planejado
 - **Given** um treino planejado aprovado e uma atividade importada do relógio na mesma data
 - **When** a importação processa a atividade
-- **Then** o resultado segue a regra declarada: só vínculo, com o estado de hoje (`REALIZADO`), ou
-  `PARCIAL` pelo critério declarado; nunca um estado que a spec não declare
+- **Then** o realizado importado fica `REALIZADO` e nunca `PARCIAL`
 
-#### Scenario: A8b — caminho "só vínculo" (se a Q3 for cortar)
+#### Scenario: A8b — só vínculo
 - **Given** um treino planejado aprovado e uma atividade importada na mesma data, casando com ele
 - **When** a importação processa a atividade
 - **Then** o realizado importado fica `REALIZADO` com `treino_planejado_id` apontando para o planejado,
@@ -63,15 +81,17 @@ importação não grava `PARCIAL` e só vincula (conforme Q3).
 
 ## Requirement: Conclusão direta preserva o relato do atleta
 
-A conclusão em um toque DEVE manter um passo para o atleta informar RPE e dor, fadiga, sono e
-recuperação; um realizado criado por conclusão direta NÃO DEVE ficar sem chance de receber RPE
-(se o passo fica na mesma tela ou vem em seguida é a Q4).
+A conclusão em um toque DEVE manter, na mesma tela, um passo opcional para o atleta informar RPE e
+dor, fadiga, sono e recuperação, que NÃO DEVE bloquear a conclusão. O "Como foi?" existente DEVE
+aceitar os cinco sinais (RPE, dor, fadiga, sono, recuperação), então um realizado criado por conclusão
+direta NÃO DEVE ficar sem chance de receber RPE.
 
 #### Scenario: A9 — conclusão direta com relato
 - **Given** um treino planejado aprovado de hoje
 - **When** o atleta toca "Concluí o treino"
-- **Then** o fluxo oferece o passo de relato; com o RPE informado, o readiness do dia seguinte lê esse
-  RPE; sem ele, o realizado continua aceitando o relato depois
+- **Then** a mesma tela oferece o passo de relato, pulável; com o RPE informado, o readiness do dia
+  seguinte lê esse RPE; pulando, a conclusão fica gravada e o realizado continua aceitando os cinco
+  sinais pelo "Como foi?"
 
 #### Scenario: A9b — conclusão sem RPE
 - **Given** um realizado criado por conclusão direta, sem RPE
@@ -108,6 +128,13 @@ O registro manual DEVE continuar funcionando para treino sem planejado correspon
 - **Given** um treino planejado de hoje em `PARCIAL`
 - **When** o atleta tenta marcar "Não vou conseguir hoje"
 - **Then** o pulo é recusado e o estado continua `PARCIAL`
+
+#### Scenario: N9 — re-match manual não trata `PARCIAL` como perdido
+- **Given** um treino planejado de hoje em `PARCIAL`
+- **When** o atleta registra manualmente um treino na mesma data e tipo
+- **Then** o re-match (`findFirstForManualMatch`) não trata o planejado como `PERDIDO` e não sobrescreve
+  `PARCIAL` nem a fração em silêncio; a regra concreta (se `PARCIAL` entra nos elegíveis e o que muda
+  quando casa) é pendente para o DoR
 
 #### Scenario: N3 — treino já pulado
 - **Given** um treino planejado de hoje marcado como pulado (`PERDIDO` com motivo)
