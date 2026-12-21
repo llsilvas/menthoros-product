@@ -4,31 +4,56 @@
 >
 > **Gap:** GAP-150. **Change:** `fix-zone-estimated-disclosure`. Refinada com
 > HND-zone-estimada-20261220. "Zona estimada" segue a regra escolhida na Q2 (`design.md`, D2).
+> IDs de critério renumerados na revisão de produto de 2026-12-21 (mapa no `proposal.md`).
 
 ## Requirement: Zona estimada é declarada ao atleta
 
 A tela do atleta que exibe zona de FC (`ZonesBlock`, na página de progresso) DEVE mostrar o aviso de
 estimativa quando a zona do atleta for estimada, e NÃO DEVE mostrar aviso quando for medida.
 
-#### Scenario: A1 / A7 — estimada
+#### Scenario: A1 — estimada
 - **Given** um atleta com zona estimada e tempo em zona no período
 - **When** a tela de progresso do atleta é renderizada
 - **Then** o aviso de zona estimada aparece no bloco de zona
 
-#### Scenario: A2 / A7 — medida
+#### Scenario: A1 — medida
 - **Given** um atleta com zona medida e tempo em zona no período
 - **When** a tela é renderizada
 - **Then** nenhum aviso é exibido
 
-#### Scenario: R2 — FC máxima medida, limiar ausente
+#### Scenario: R2 / A8 — FC máxima medida, limiar ausente
 - **Given** um atleta com `fc_maxima` gravada e `fc_limiar` ausente, em modo LIMIAR
 - **When** a tela é renderizada
-- **Then** o aviso aparece (a zona é calculada sobre o limiar estimado)
+- **Then** o aviso aparece (a zona é calculada sobre o limiar estimado, `0.85 × FC máxima`)
 
-#### Scenario: N1 — resposta sem o campo
+#### Scenario: A8 — limiar medido, FC máxima ausente
+- **Given** um atleta com `fc_limiar` gravado e `fc_maxima` ausente, em modo LIMIAR
+- **When** a tela é renderizada
+- **Then** nenhum aviso é exibido (a âncora da zona é o limiar medido, mesmo com
+  `fcMaxima.estimada = true`)
+
+#### Scenario: A8 — modo MANUAL (só se a Q2 escolher D2 opção 3)
+- **Given** um atleta com `modo_zonas_fc = MANUAL` e `fc_limiar` ausente
+- **When** a tela é renderizada
+- **Then** nenhum aviso é exibido (as faixas são do treinador)
+
+#### Scenario: N1 / A7 — resposta sem o campo
 - **Given** uma resposta antiga sem o campo de estimativa
 - **When** a tela é renderizada
 - **Then** a tela funciona como hoje, sem aviso e sem erro
+
+## Requirement: O sinal deriva da âncora que classificou o tempo em zona
+
+O sinal de estimativa DEVE ser calculado sobre a mesma âncora que classificou o tempo em zona por
+etapa (`identificarZonaFC(etapa.getFcMedia(), atleta)`, `AtletaProgressServiceImpl.java:124`). Com
+limiar nulo essa âncora é `0.85 × FC máxima` (`AncorasZonas.java:83-85`, `fcLimiarEstimada`) e o
+sinal é "estimada" (A8, R4).
+
+#### Scenario: A8 — mesma âncora
+- **Given** um atleta em cada combinação dos cenários acima (limiar ausente com FC máxima medida;
+  limiar medido com FC máxima ausente; modo MANUAL, se D2 opção 3)
+- **When** o serviço calcula a distribuição de zonas e o sinal
+- **Then** a âncora de FC usada para classificar as etapas é a mesma que determinou o sinal
 
 ## Requirement: O sinal chega pelo endpoint do atleta
 
@@ -36,7 +61,7 @@ A estimativa DEVE estar na resposta que a tela do atleta consome, legível com t
 `GET /api/v1/atletas/me/metricas/zonas` (ou o endpoint do atleta escolhido na Q2). O endpoint do
 treinador (`/api/v1/coach/atletas/{atletaId}/zonas`) não serve de fonte.
 
-#### Scenario: A8 — ponta a ponta
+#### Scenario: A2 — ponta a ponta
 - **Given** um atleta autenticado com zona estimada
 - **When** chama o endpoint de zonas do atleta
 - **Then** a resposta traz o sinal de estimativa junto de z1..z5 e `duracaoTotalSegundos`
@@ -51,12 +76,12 @@ treinador (`/api/v1/coach/atletas/{atletaId}/zonas`) não serve de fonte.
 
 A propagação do sinalizador NÃO DEVE alterar os valores `z1`..`z5` nem `duracaoTotalSegundos`.
 
-#### Scenario: A3 — valores preservados
+#### Scenario: A6 — valores preservados
 - **Given** uma resposta com `z1`..`z5` e zona estimada
 - **When** o adaptador converte para o modelo da tela
 - **Then** os valores são idênticos aos de antes do sinalizador
 
-#### Scenario: N2 / A9 — estado vazio
+#### Scenario: N2 / A3 — estado vazio
 - **Given** `duracaoTotalSegundos = 0`
 - **When** a tela é renderizada
 - **Then** o estado vazio é preservado e o aviso não substitui o estado vazio
@@ -64,11 +89,11 @@ A propagação do sinalizador NÃO DEVE alterar os valores `z1`..`z5` nem `durac
 ## Requirement: Texto e limites do aviso
 
 O aviso DEVE dizer o que fazer, na voz do treinador ("seu treinador ainda não mediu seu limiar"), ou
-ser declarado só informativo; o texto final segue a Q3 (A10). Esta change NÃO cria superfície de tempo
-em zona no treino do dia (A9), NÃO cria status de confiança nem recomendação de teste, e NÃO fecha a
-segunda metade do GAP-150, "condicionar recomendação a limiar medido" (A11).
+ser declarado só informativo; o texto final segue a Q3 e a Q5 (A4). Esta change NÃO cria superfície
+de tempo em zona no treino do dia (A3), NÃO cria status de confiança nem recomendação de teste, e NÃO
+fecha a segunda metade do GAP-150, "condicionar recomendação a limiar medido" (A5).
 
-#### Scenario: A10 — texto revisado
+#### Scenario: A4 — texto revisado
 - **Given** a zona estimada
 - **When** o aviso é exibido
-- **Then** o texto é o aprovado na Q3, um aviso por bloco de zona (N3)
+- **Then** o texto é o aprovado na Q3/Q5, um aviso por bloco de zona (N3)

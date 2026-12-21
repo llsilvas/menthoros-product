@@ -13,11 +13,18 @@ que devolve `ZonaDistribuicaoDto` (`ZonaDistribuicaoDto.java:12-31`). O sinal vi
 
 | Opção | O que muda | Toca | Trilha |
 |---|---|---|---|
-| A. Campo aditivo no endpoint do atleta (recomendação do CPO, implícita em A8) | `ZonaDistribuicaoDto` ganha `boolean zonaEstimada`, calculado em `AtletaProgressServiceImpl.getDistribuicaoZonas` (`:112-133`) com `AncorasZonas.de(atleta, null)` | backend: DTO, service, IT do controller; front: `AthleteZones` (`AthleteProgress.ts:11-18`), `buildZonesReading` (`buildProgressReadings.ts:95`), `ZonesBlock.tsx` | Full |
+| A. Campo aditivo no endpoint do atleta (recomendação do CPO, implícita em A2) | `ZonaDistribuicaoDto` ganha `boolean zonaEstimada`, calculado em `AtletaProgressServiceImpl.getDistribuicaoZonas` (`:112-133`) com `AncorasZonas.de(atleta, null)` | backend: DTO, service, IT do controller; front: `AthleteZones` (`AthleteProgress.ts:11-18`), `buildZonesReading` (`buildProgressReadings.ts:95`), `ZonesBlock.tsx` | Full |
 | B. Endpoint novo de leitura das âncoras para o atleta (`/atletas/me/zonas`) | novo controller `hasRole('ATLETA')` reusando `AncorasZonas` | backend maior (controller, autorização, teste de tenant); front: hook novo | Full |
-| C. Front-only | o atleta não pode chamar o endpoint do treinador (`CoachAthleteZonesController.java:31`); não há dado legível | — | **Não cumpre A8** |
+| C. Front-only | o atleta não pode chamar o endpoint do treinador (`CoachAthleteZonesController.java:31`); não há dado legível | — | **Não cumpre A2** |
 
 A não pede migration (P2): o sinal deriva de `fc_limiar`, `fc_maxima` e `modo_zonas_fc`.
+
+**Risco R4 (revisão de produto de 2026-12-21).** Na opção A, o sinal sai de
+`AncorasZonas.de(atleta, null)`, mas o tempo em zona é classificado por
+`identificarZonaFC(etapa.getFcMedia(), atleta)` (`AtletaProgressServiceImpl.java:124`), que resolve as
+zonas a partir do `Atleta` por outro caminho. A8 exige que os dois usem a mesma âncora (limiar nulo ⇒
+`0.85 × FC máxima`, `AncorasZonas.java:83-85`); o teste do serviço compara as duas para o mesmo atleta.
+Qualquer opção escolhida na Q2 herda essa exigência.
 
 ## D2. O que é "zona estimada"
 
@@ -29,14 +36,15 @@ de `0.85 × fcMaximaCalculada` (`AncorasZonas.java:92-94`). Regras candidatas:
    com FC máxima medida e limiar ausente (sem aviso com zona estimada).
 3. **(1) e modo LIMIAR**: em `modo_zonas_fc = MANUAL` as faixas são do treinador e não há aviso.
 
-A opção 3 é a mais fiel ao que a tela mostra; a escolha entra na resposta da Q2.
+A opção 3 é a mais fiel ao que a tela mostra; a escolha entra na resposta da Q2. Em todas, um atleta
+com limiar medido e FC máxima ausente tem zona medida e não vê aviso (cenário na spec).
 
 ## D3. Onde o aviso aparece
 
 Só no `ZonesBlock` (`AthleteProgressPage.tsx:147`). O estado vazio já é tratado antes: com
 `duracaoTotalSegundos = 0`, `buildZonesReading` devolve `null` e o bloco não renderiza
-(`AthleteProgressPage.tsx:145`), então o aviso dentro do bloco não substitui o vazio (A9/N2). Texto e
-voz: Q3. Padrão visual reusável: `ProfileHeader.tsx:82`.
+(`AthleteProgressPage.tsx:145`), então o aviso dentro do bloco não substitui o vazio (A3/N2). Texto e
+voz: Q3 e Q5. Padrão visual reusável: `ProfileHeader.tsx:82`.
 
 ## Fora deste design
 

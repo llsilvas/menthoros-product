@@ -20,8 +20,8 @@ Front: `src/features/athlete`, `src/types`.
       componente que renderiza `tempoEmZonas` no treinador é `ExecucaoZonas.tsx`
       (`ExecucaoTreinoDialog.tsx:62`). Achado: as zonas de FC usam o limiar, então o sinal da âncora é
       `fcLimiarEstimada` (`AncorasZonas.java:83-85`), não `fcMaxima.estimada` (D2).
-- [ ] 0.2 Respostas do fundador às perguntas Q1 a Q3 do `proposal.md` (zumbi, trilha + opção D1/D2,
-      texto do aviso) e reescrita dos trechos "conforme Q<n>" da spec. A Q4 está fora do DoR. Sem as
+- [ ] 0.2 Respostas do fundador às perguntas Q1 a Q3 e Q5 do `proposal.md` (zumbi, trilha + opção
+      D1/D2, texto do aviso, voz do treinador sem sinal ao treinador) e reescrita dos trechos "conforme Q<n>" da spec. A Q4 está fora do DoR. Sem as
       respostas, o DoR não passa.
 - [x] 0.3 Mapear todas as telas do atleta que mostram zona. — 2026-12-20: só o bloco de progresso
       (`ZonesBlock`, `AthleteProgressPage.tsx:147`); nenhum componente de `src/features/athlete` lê
@@ -30,9 +30,11 @@ Front: `src/features/athlete`, `src/types`.
 ## 1. RED — backend (se a Q2 confirmar Full)
 
 - [ ] 1.1 Teste do serviço: zona estimada e zona medida produzem o sinal conforme a regra D2,
-      incluindo FC máxima medida com limiar ausente e modo MANUAL (A7, R2).
+      incluindo FC máxima medida com limiar ausente, limiar medido com FC máxima ausente e modo MANUAL
+      (se D2 opção 3); o sinal usa a mesma âncora de `identificarZonaFC` na classificação das etapas
+      (A1, A8, R2, R4).
 - [ ] 1.2 IT do controller: `GET /api/v1/atletas/me/metricas/zonas` com token `ATLETA` devolve o sinal
-      junto de z1..z5, sem alterar os valores (A8, A3); autorização atual preservada (N5).
+      junto de z1..z5, sem alterar os valores (A2, A6); autorização atual preservada (N5).
 
 ## 2. GREEN — backend (se a Q2 confirmar Full)
 
@@ -41,11 +43,11 @@ Front: `src/features/athlete`, `src/types`.
 
 ## 3. RED — front
 
-- [ ] 3.1 Teste do adaptador: sinal propagado sem alterar os percentuais (A3).
-- [ ] 3.2 Teste do bloco de zonas: aviso com zona estimada (A1, A7) e sem aviso com medida (A2).
-- [ ] 3.3 Teste de resposta sem o campo (N1, A4).
-- [ ] 3.4 Teste da página: com `duracaoTotalSegundos = 0`, estado vazio sem aviso (A9, N2).
-- [ ] 3.5 Teste do texto do aviso conforme a Q3 (A10).
+- [ ] 3.1 Teste do adaptador: sinal propagado sem alterar os percentuais (A6).
+- [ ] 3.2 Teste do bloco de zonas: aviso com zona estimada e sem aviso com medida (A1).
+- [ ] 3.3 Teste de resposta sem o campo (N1, A7).
+- [ ] 3.4 Teste da página: com `duracaoTotalSegundos = 0`, estado vazio sem aviso (A3, N2).
+- [ ] 3.5 Teste do texto do aviso conforme a Q3/Q5 (A4).
 
 ## 4. GREEN — front
 
@@ -60,7 +62,7 @@ Front: `src/features/athlete`, `src/types`.
 
 ## Validação pós-deploy
 
-Leitura da métrica de sucesso (handoff HND-zone-estimada-20261220, seção 3). A11: a segunda metade do
+Leitura da métrica de sucesso (handoff HND-zone-estimada-20261220, seção 3). A5: a segunda metade do
 GAP-150 não fecha aqui.
 
 - [ ] 5.1 Leitura em produção depois do deploy em `main`: atletas em zona estimada (regra D2) contra
@@ -68,3 +70,6 @@ GAP-150 não fecha aqui.
       o aviso (alvo 100%); 0 atleta com zona estimada sem aviso. Baseline 9/10 sem aviso (2026-12-20).
   - responsável: fundador · evidência: contagem em `tb_atleta` pela regra D2, resposta do endpoint de
     um atleta estimado e um medido, e captura da tela de progresso de cada um, com a data
+  - sinal de efeito (revisão de produto de 2026-12-21), sem alvo: atletas com `data_ultimo_teste_fc`
+    posterior à data do deploy em `main`, contra o baseline de 1 de 10 com `data_ultimo_teste_fc`
+    (2026-12-20); registrar a contagem e a data da leitura

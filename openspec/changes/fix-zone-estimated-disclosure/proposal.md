@@ -23,6 +23,9 @@ TWO_ROUTES.
 - 2026-12-20: refinada com o handoff HND-zone-estimada-20261220 (seções 2, 4 e 7); linhas
   reconferidas em backend develop `4596100` e front develop `afeb5d7`. O tamanho continua S; a trilha
   fica pendente da Q2 (ver "Problema" e `design.md`).
+- 2026-12-21: revisão de produto. Critérios fundidos e renumerados A1-A8 (mapa em "Critérios de
+  aceite"); A8 (sinal da mesma âncora da classificação) e R4 novos; cenários de modo MANUAL e de
+  limiar medido com FC máxima ausente na spec; sinal de efeito na métrica; Q5 nova.
 
 ## Problema
 
@@ -84,33 +87,41 @@ treino, front do treinador); o padrão visual existe e pode ser reusado.
   seção 6).
 - Não mexe nas telas do treinador.
 - Não revive a `add-zone-confidence-management` por conta própria (Q1).
-- Não cria superfície de tempo em zona no treino do dia (não existe hoje; ver A9).
-- Não fecha a segunda metade do GAP-150 ("condicionar recomendação a limiar medido"; ver A11).
+- Não cria superfície de tempo em zona no treino do dia (não existe hoje; ver A3).
+- Não fecha a segunda metade do GAP-150 ("condicionar recomendação a limiar medido"; ver A5).
 - Sinal de limiar não medido na fila de atenção do treinador (handoff, seção 8): candidata a Gate 3,
   fora desta change (Q4).
 
 ## Critérios de aceite
 
-- **A1.** Com a zona estimada, a tela do atleta que mostra zona exibe o aviso de estimativa.
-- **A2.** Com a zona medida, nenhum aviso é exibido.
-- **A3.** O adaptador do atleta propaga o sinal sem alterar os valores de zona.
-- **A4.** Teste cobre os dois casos e a ausência do campo (resposta antiga) não quebra a tela.
+Numeração contínua desde a revisão de produto de 2026-12-21: os blocos A1-A4 (originais) e A7-A11
+(do handoff) foram fundidos. A1 a A5 vêm do handoff HND-zone-estimada-20261220 (seção 4) e mantêm a
+numeração de lá, marcada "(HND An)"; A6 a A8 são desta change. Mapa: antigos A1, A2 e A7 → A1;
+A8 → A2; A9 → A3; A10 → A4; A11 → A5; antigo A3 → A6; antigo A4 → A7; A8 é novo.
 
-Critérios de produto do handoff HND-zone-estimada-20261220 (seção 4; lá numerados A1 a A5,
-renumerados aqui para não colidir):
-
-- **A7** (HND A1). A tela do atleta que mostra zona (`ZonesBlock`) exibe o aviso quando a âncora é
-  estimada e não exibe quando é medida. Verifica-se com um cenário com os dois dados.
-- **A8** (HND A2). O aviso é alimentado por dado que o atleta consegue ler: um cenário atravessa
+- **A1** (HND A1). A tela do atleta que mostra zona (`ZonesBlock`) exibe o aviso de estimativa quando
+  a âncora é estimada e não exibe nenhum aviso quando é medida. Verifica-se com um cenário com os dois
+  dados.
+- **A2** (HND A2). O aviso é alimentado por dado que o atleta consegue ler: um cenário atravessa
   `GET /api/v1/atletas/me/metricas/zonas` com token de `ATLETA` e comprova que a estimativa chega na
   resposta que a tela consome (ou no endpoint do atleta escolhido na Q2, nomeado na spec).
-- **A9** (HND A3). Onde não há tempo em zona (`duracaoTotalSegundos = 0`), o aviso não ocupa o lugar do
+- **A3** (HND A3). Onde não há tempo em zona (`duracaoTotalSegundos = 0`), o aviso não ocupa o lugar do
   estado vazio (N2). "Treino do dia" não entra: a spec declara que esta change não cria superfície de
   zona nele.
-- **A10** (HND A4). O aviso diz o que fazer (voz do treinador: "seu treinador ainda não mediu seu
-  limiar") ou a spec declara que é só informativo; o texto final sai da Q3 e passa por revisão de texto.
-- **A11** (HND A5). A spec declara que a segunda metade do GAP-150 ("condicionar recomendação a
+- **A4** (HND A4). O aviso diz o que fazer (voz do treinador: "seu treinador ainda não mediu seu
+  limiar") ou a spec declara que é só informativo; o texto final sai da Q3 (e da Q5) e passa por
+  revisão de texto.
+- **A5** (HND A5). A spec declara que a segunda metade do GAP-150 ("condicionar recomendação a
   limiar medido") não fecha nesta change.
+- **A6.** O adaptador do atleta propaga o sinal sem alterar os valores de zona.
+- **A7.** Teste cobre os dois casos (estimada e medida) e a ausência do campo (resposta antiga) não
+  quebra a tela.
+- **A8.** O sinal de estimativa deriva da **mesma âncora** que classificou o tempo em zona por etapa
+  (`zonaTreinoService.identificarZonaFC(etapa.getFcMedia(), atleta)`, `AtletaProgressServiceImpl.java:124`):
+  com limiar nulo, a âncora é `0.85 × FC máxima` (`AncorasZonas.java:83-85`, `fcLimiarEstimada`) e o
+  sinal é "estimada". Um teste do serviço compara, para o mesmo atleta, a âncora usada na
+  classificação e a que gerou o sinal (cenários na spec: FC máxima medida com limiar ausente; limiar
+  medido com FC máxima ausente; modo MANUAL, se a Q2 escolher D2 opção 3). Ver R4.
 
 ## Cenários negativos
 
@@ -128,6 +139,14 @@ tela de progresso (alvo 100%); 0 tela do atleta exibindo zona estimada sem o avi
 atletas em zona estimada, nenhum aviso (2026-12-20). Leitura na `## Validação pós-deploy` do
 `tasks.md`.
 
+*Acrescentado na revisão de produto de 2026-12-21:* "100% com aviso" vale por construção depois do
+deploy (o aviso é derivado do mesmo dado que define "estimada"), então mede a entrega, não o efeito.
+Sinal de efeito, lido junto: **testes de limiar registrados depois do deploy** — atletas com
+`data_ultimo_teste_fc` posterior à data do deploy em `main`. Baseline: 1 de 10 atletas com
+`data_ultimo_teste_fc` (2026-12-20). Sem alvo fixado nesta change: o aviso não cria fluxo de medição
+(fora de escopo) e o efeito depende do treinador saber que o atleta viu o aviso (Q5); a leitura
+registra a tendência.
+
 ## Open Questions & Assumptions
 
 Do handoff, seção 7. Nenhuma vira critério de aceite. Todas são do fundador.
@@ -137,13 +156,19 @@ Do handoff, seção 7. Nenhuma vira critério de aceite. Todas são do fundador.
   dela parte de um modelo de confiança que ninguém mediu. Se a recomendação de reavaliação for
   desejada depois, nasce como change nova com escopo menor.
 - **Q2. Trilha:** sobe de Fast (front-only) para Full (backend + front), mantendo o tamanho S?
-  Recomendação do CPO: sim; A8 não se cumpre sem backend. A resposta escolhe também a opção do
+  Recomendação do CPO: sim; A2 não se cumpre sem backend. A resposta escolhe também a opção do
   `design.md` (D1: onde o sinal sai; D2: qual regra define "estimada").
 - **Q3. Texto do aviso:** voz do treinador ("seu treinador ainda não mediu seu limiar") ou neutro
   ("zona estimada")? Recomendação do CPO: voz do treinador, é o único que pode resolver.
 - **Q4. Fora do DoR.** A proposta derivada (handoff, seção 8: sinal de limiar não medido na fila de
   atenção do treinador) vira candidata a Gate 3? É decisão de roadmap, não entra nesta change em
   nenhum caso, e o DoR não espera por ela.
+- **Q5. Aviso em voz do treinador sem sinal ao treinador** (acrescentada na revisão de produto de
+  2026-12-21): o critério A4 aceita "voz do treinador" ou "informativo", mas o aviso fica sem dono —
+  o treinador não sabe que o atleta viu o aviso, porque o sinal na fila de atenção é a seção 8 do
+  handoff, fora desta change (Q4). Aviso em voz do treinador ("seu treinador ainda não mediu seu
+  limiar") sem nenhum sinal ao treinador é aceitável, ou o texto fica neutro ("zona estimada") até o
+  sinal ao treinador existir? Decide junto com a Q3.
 
 Premissas:
 
@@ -160,6 +185,12 @@ Premissas:
   não ver o aviso. Mitigação: D2 decidido na Q2 e cenário com esse caso.
 - **R3.** Contrato do endpoint do atleta muda. Mitigação: campo aditivo; N1 cobre o front com resposta
   antiga.
+- **R4.** (acrescentado na revisão de produto de 2026-12-21) Sinal e classificação divergem: a opção A
+  do `design.md` calcula o sinal com `AncorasZonas.de(atleta, null)`, enquanto o tempo em zona é
+  classificado por `identificarZonaFC(etapa.getFcMedia(), atleta)` (`AtletaProgressServiceImpl.java:124`),
+  que lê as zonas do próprio `Atleta`. Se os dois caminhos resolverem limiar, FC máxima ou modo de
+  forma diferente, o atleta vê aviso sobre uma âncora que não foi a usada no tempo em zona (ou não vê
+  quando deveria). Mitigação: A8 e o teste do serviço que compara as duas âncoras para o mesmo atleta.
 
 ## Rollback
 
