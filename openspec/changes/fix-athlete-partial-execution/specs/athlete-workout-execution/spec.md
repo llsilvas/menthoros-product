@@ -8,7 +8,8 @@
 > HND-parcial-execucao-20261220 (lá A1 a A3). O A10 (lá A4) é leitura pós-deploy e vive na
 > `## Validação pós-deploy` do `tasks.md`, não aqui. As perguntas Q1 a Q8 foram decididas pelo
 > fundador em 2026-12-21 (HND-decisoes-onda-atleta-20261221) e os cenários abaixo já trazem os valores.
-> Itens marcados "pendente para o DoR" o fundador não decidiu.
+> Os pendentes do DoR foram decididos em 2026-12-22 (pacote (a)-(f) aceito pelo fundador; design D7 a
+> D12) e os cenários abaixo já trazem as regras.
 
 ## Requirement: Concluir o treino fecha o planejado
 
@@ -33,12 +34,14 @@ manual.
 O sistema DEVE gravar `PARCIAL` + fração quando o atleta declara na tela que concluiu parte do
 treino. O sistema NÃO DEVE inferir o parcial. Fração = etapas concluídas ÷ etapas planejadas; sem
 etapas no planejado, duração feita ÷ duração prescrita; ausente quando o prescrito é zero. Nenhum
-valor novo em `TreinoExecucaoStatus`.
+valor novo em `TreinoExecucaoStatus`. A fração vive em `tb_treino_planejado.fracao_execucao`
+(nula). Declarar parcial NÃO DEVE criar `TreinoRealizado`, vinculado ou não.
 
 #### Scenario: A3 — parcial gravado
 - **Given** um treino planejado aprovado
 - **When** o atleta declara na tela conclusão parcial (2 de 4 etapas)
 - **Then** o estado é `PARCIAL`, a fração gravada é 0,5 e a tela mostra o estado parcial
+- **And** nenhum `TreinoRealizado` é criado para o atleta na data
 
 #### Scenario: A3b — parcial sem etapas usa a duração
 - **Given** um treino planejado aprovado sem etapas, com 60 min prescritos
@@ -48,8 +51,8 @@ valor novo em `TreinoExecucaoStatus`.
 #### Scenario: N10 — prescrito zero
 - **Given** um treino planejado aprovado sem etapas e com duração `Duration.ZERO` (não prescrita)
 - **When** o atleta declara parcial
-- **Then** o estado é `PARCIAL` e a fração fica ausente (não zero); o valor desse treino nos leitores
-  é pendente para o DoR
+- **Then** o estado é `PARCIAL` e a fração fica ausente (nula, não zero)
+- **And** a aderência diária e o `AdherenceCalculator` contam esse treino como 0,5 cumprido
 
 #### Scenario: A7 — aderência e fila não se contradizem no parcial
 - **Given** um treino planejado aprovado registrado como `PARCIAL`
@@ -60,8 +63,20 @@ valor novo em `TreinoExecucaoStatus`.
   fora do "não cumprido"
 
 > Exceção declarada ao "não altera fórmula de aderência": `MetricasAdesaoService` (aderência diária) e
-> `AdherenceCalculator` leem a fração. Pendente para o DoR: se só `PARCIAL` na janela ainda dispara o
-> sinal `ADERENCIA` e se pesa na severidade.
+> `AdherenceCalculator` leem a fração.
+
+#### Scenario: A7b — `PARCIAL` sozinho não dispara o sinal de aderência
+- **Given** um atleta com treinos `PARCIAL` nos últimos 14 dias e nenhum `PERDIDO`
+- **When** a fila de atenção do treinador avalia o atleta
+- **Then** nenhum sinal `ADERENCIA` é gerado
+- **And** com 1 `PERDIDO` e 2 `PARCIAL` na janela, o sinal sai com severidade `MEDIA` (só `PERDIDO`
+  conta) e a razão lista os dois separados
+
+#### Scenario: A7c — percentual com fração, contrato inteiro
+- **Given** uma semana com 4 treinos planejados: 1 cumprido, 1 `PARCIAL` com fração 0,5 e 2 `PERDIDO`
+- **When** a aderência de quatro semanas e a semanal são lidas
+- **Then** o percentual é `Math.round(1,5 × 100 ÷ 4)` = 38 (37,5 arredonda para cima), e o campo
+  `percentual` do JSON continua número inteiro, com os mesmos campos e tipos de antes
 
 ## Requirement: Importação declara o que faz com o parcial
 
@@ -132,9 +147,10 @@ O registro manual DEVE continuar funcionando para treino sem planejado correspon
 #### Scenario: N9 — re-match manual não trata `PARCIAL` como perdido
 - **Given** um treino planejado de hoje em `PARCIAL`
 - **When** o atleta registra manualmente um treino na mesma data e tipo
-- **Then** o re-match (`findFirstForManualMatch`) não trata o planejado como `PERDIDO` e não sobrescreve
-  `PARCIAL` nem a fração em silêncio; a regra concreta (se `PARCIAL` entra nos elegíveis e o que muda
-  quando casa) é pendente para o DoR
+- **Then** o re-match (`findFirstForManualMatch`) não casa com o planejado: `PARCIAL` não está entre os
+  status elegíveis
+- **And** o planejado continua `PARCIAL` com a mesma fração, e o realizado manual é gravado sem
+  `treino_planejado_id`
 
 #### Scenario: N3 — treino já pulado
 - **Given** um treino planejado de hoje marcado como pulado (`PERDIDO` com motivo)

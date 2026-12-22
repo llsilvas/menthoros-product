@@ -1,13 +1,15 @@
 # Proposal: fix-athlete-partial-execution
 
 **Tamanho:** M · **Trilha:** Full (backend + front; escrita de estado de execução e vínculo;
-migration aditiva para a fração, desenho na 0.3 do DoR)
+migration aditiva V126 da fração, `fracao_execucao` em `tb_treino_planejado`)
 **Iniciativa:** INI-04
 **Gaps:** GAP-148
 **Evidências:** EV-20261205-226, EV-20261205-251, EV-20261205-325, EV-20261205-326,
 HND-parcial-execucao-20261220 (adendo do CPO de 2026-12-20,
 `menthoros-brain/10-Product/Engineering Handoffs/INI-04/HND-parcial-execucao-20261220.md`),
 HND-decisoes-onda-atleta-20261221
+**Decisões:** HND-decisoes-onda-atleta-20261221 (Q1 a Q8); DoR 2026-12-22 (a)-(f) (pacote técnico
+proposto pela engenharia e aceito pelo fundador; ver Status)
 INI-04 = predicado único de visibilidade e publicação ao atleta (fatia nova). GAP-148 = P1 · CONFIRMED
 · FRAGMENTED · HIGH · TWO_ROUTES.
 **Fonte canônica do gap:** `menthoros-brain` ›
@@ -29,6 +31,14 @@ INI-04 = predicado único de visibilidade e publicação ao atleta (fatia nova).
   há `PARCIAL` na janela (A7), o valor de um `PARCIAL` sem fração nos leitores (N10) e o desenho da
   coluna da fração (0.3). A change aguarda o DoR
   (`/menthoros-workflow:implement init`); `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.
+- 2026-12-22: o fundador aceitou o pacote técnico do DoR (a)-(f), que fecha R11, A7, N10 e a 0.3:
+  (a) `PARCIAL` fora dos elegíveis do re-match manual; (b) `PARCIAL` sozinho na janela não dispara
+  `ADERENCIA` nem pesa na severidade; (c) `PARCIAL` sem fração vale 0,5 nos leitores; (d) coluna
+  `fracao_execucao NUMERIC(4,3)` nula em `tb_treino_planejado`, migration V126, sem backfill;
+  (e) registrar parcial não cria `TreinoRealizado` vinculado; (f) o `AdherenceCalculator` soma a
+  fração e os DTOs de saída continuam inteiros (percentual arredondado). Texto incorporado abaixo e
+  no design (D7 a D12). Fica aberta a task 0.2c (efeitos de (e) e (f) nos campos de contagem e no
+  avulso do mesmo dia), a decidir antes do DoR fechar.
 - Gap **não** fecha no merge.
 
 ## Problema
@@ -96,14 +106,20 @@ no `develop` atual — o botão existe; o defeito é o destino dele.
 - Execução parcial passa a ser gravável a partir da tela, com `PARCIAL` + fração (Q1): o atleta
   declara na tela, o sistema não infere (Q7). Fração = etapas concluídas ÷ etapas planejadas; sem
   etapas no planejado, duração feita ÷ duração prescrita; ausente quando o prescrito é zero
-  (`Duration.ZERO` = "não prescrita", `AtletaTreinoHojeServiceImpl.java:96`). A fração é persistida;
-  nada novo no enum `TreinoExecucaoStatus`.
+  (`Duration.ZERO` = "não prescrita", `AtletaTreinoHojeServiceImpl.java:96`). A fração é persistida
+  em `tb_treino_planejado.fracao_execucao NUMERIC(4,3)`, nula, por migration aditiva V126 (DoR
+  2026-12-22 (d)); nada novo no enum `TreinoExecucaoStatus`. Registrar parcial grava estado e fração
+  no planejado e **não** cria `TreinoRealizado` vinculado (DoR (e)).
 - Importação: não grava `PARCIAL`, só vincula (Q3). A importação passa a gravar o vínculo ao
   planejado visível da data: isso é escrita nova e está nas tasks.
 - Leitor que manda (Q2): aderência diária (`MetricasAdesaoService`) e `AdherenceCalculator` (quatro
   semanas, semanal, progressão) leem a fração; a fila de atenção conta `PERDIDO` e `PARCIAL` separados
-  na mesma razão, e o `PARCIAL` sai do "não cumprido" (A7).
-- O match manual (`findFirstForManualMatch`) ganha regra declarada para `PARCIAL` (R11).
+  na mesma razão, e o `PARCIAL` sai do "não cumprido" (A7). `PARCIAL` sozinho na janela não dispara
+  `ADERENCIA` nem pesa na severidade (DoR (b)); `PARCIAL` sem fração vale 0,5 nos leitores (DoR (c));
+  o `AdherenceCalculator` soma a fração e os DTOs de saída mantêm os tipos inteiros, com o percentual
+  calculado com a fração e arredondado como hoje (DoR (f)).
+- O match manual (`findFirstForManualMatch`) mantém `PARCIAL` fora dos elegíveis (DoR (a), R11): o
+  registro manual posterior não casa com o planejado parcial.
 - O "Como foi?" (`FeedbackTreinoInputDto`) passa a aceitar os cinco sinais: RPE, dor, fadiga, sono e
   recuperação (Q4). As colunas já existem em `TreinoRealizado` (`:93-107`); o DTO hoje leva só RPE,
   sensações e comentário.
@@ -137,6 +153,7 @@ no `develop` atual — o botão existe; o defeito é o destino dele.
 - **A3.** Execução parcial declarada pelo atleta na tela (Q7) grava `PARCIAL` + fração (Q1: etapas
   concluídas ÷ etapas planejadas; sem etapas, duração feita ÷ prescrita; ausente com prescrito zero),
   e a tela mostra o estado parcial em vez de PENDENTE ou REALIZADO. O sistema não infere parcial.
+  A declaração grava só no planejado: nenhum `TreinoRealizado` é criado nem vinculado (DoR (e)).
   Declarar parcial não custa mais passos que declarar completo e não empurra para "pulei" (handoff, seção 3): se o parcial for desconfortável, o atleta
   declara completo e a aderência continua inflada para o treinador.
 - **A4.** Registro manual de treino avulso (sem planejado correspondente) continua funcionando igual.
@@ -156,9 +173,14 @@ renumerados aqui para não colidir):
   progressão) contam o `PARCIAL` pela fração; a fila conta `PARCIAL` separado de `PERDIDO` na mesma
   razão, fora do "não cumprido". Verifica-se com um treino parcial de fração 0,5, único planejado do
   dia, conferido nas três saídas: aderência do dia = 50%; `AdherenceCalculator` soma 0,5 cumprido
-  nesse treino; na fila, o treino aparece como parcial, não como não cumprido. Pendente para o DoR: se
-  um `PARCIAL` sem nenhum `PERDIDO` na janela ainda dispara o sinal `ADERENCIA` e se pesa na severidade
-  (`CoachAttentionSignalEvaluator.java:137-147`); o fundador não decidiu.
+  nesse treino; na fila, o treino aparece como parcial, não como não cumprido. **Decidido no DoR
+  (2026-12-22, (b)):** `PARCIAL` sem nenhum `PERDIDO` na janela não dispara o sinal `ADERENCIA` e não
+  pesa na severidade (`CoachAttentionSignalEvaluator.java:137-147`): severidade e disparo contam só
+  `PERDIDO`; o `PARCIAL` aparece na razão apenas quando o sinal já disparou por `PERDIDO`. **DoR (f):**
+  os DTOs de saída (`Aderencia4SemanasDto`, `AderenciasSemanalDto`, `AderenciaJanela`) não mudam de
+  tipo e o JSON consumido pelo front não muda; o percentual é calculado com a fração e arredondado pela
+  regra que o código já usa, `(int) Math.round(x * 100.0 / total)` (`AdherenceCalculator.java:75` e
+  `:109`; meio arredonda para cima, equivalente a HALF_UP para valores positivos).
 - **A8** (HND A2). A importação do relógio não grava `PARCIAL`: continua `REALIZADO` e só ganha o
   vínculo ao planejado visível da data (Q3). Verifica-se com atividade importada no dia de treino
   planejado.
@@ -187,11 +209,13 @@ renumerados aqui para não colidir):
 - **N6.** Atleta sem plano na data: comportamento atual do registro manual preservado.
 - **N7.** Treino de prova concluído: campos de prova seguem como estão hoje.
 - **N8.** Treino em `PARCIAL`: o pulo do dia é recusado.
-- **N9.** Registro manual na data de um planejado em `PARCIAL`: o re-match não trata o `PARCIAL` como
-  `PERDIDO` e não o sobrescreve para `REALIZADO` sem regra declarada (R11).
+- **N9.** Registro manual na data de um planejado em `PARCIAL`: o re-match não casa com ele (DoR
+  2026-12-22 (a): `PARCIAL` fora dos `statusesElegiveis`, que seguem `PENDENTE` e `PERDIDO`,
+  `TreinoServiceImpl.java:632-633`). O planejado continua `PARCIAL` com a fração intacta, e o realizado
+  manual é gravado sem vínculo, como avulso.
 - **N10.** Planejado com duração prescrita zero e sem etapas declarado parcial: grava `PARCIAL` sem
-  fração. Quanto um `PARCIAL` sem fração vale na aderência e no `AdherenceCalculator` não foi
-  decidido: pendente para o DoR.
+  fração (`fracao_execucao` nula). Nos leitores (aderência diária e `AdherenceCalculator`) esse treino
+  vale 0,5 (DoR 2026-12-22 (c)).
 
 ## Métrica de sucesso
 
@@ -270,7 +294,9 @@ Premissas:
   (backend `4596100`):* nenhuma coluna guarda a fração nem as etapas concluídas (`EtapaTreino` não tem
   campo de conclusão; `TreinoPlanejado` e `TreinoRealizado` não têm fração). Com a Q1 decidida (fração
   persistida, numerador em etapas), a premissa não se sustenta: entra coluna nova aditiva (permitida;
-  valor de enum novo não). Onde ela vive e o tipo ficam para a 0.3 do DoR.
+  valor de enum novo não). *Decidido no DoR (2026-12-22, (d)):* `fracao_execucao NUMERIC(4,3)` nula em
+  `tb_treino_planejado`, migration V126 (V125 é a última em `develop` `621e6fd`; nenhuma change ativa
+  reivindica V126). Sem backfill.
 
 ## Riscos
 
@@ -312,10 +338,13 @@ Pre-mortem (Codex, 2026-12-20, conferido no código em `4596100`):
   (`:664-666`); a consulta também exige `tp.treinoRealizado IS NULL`
   (`TreinoPlanejadoRepository.java:151`). **Requisito:** a spec declara o que o re-match faz com um
   planejado em `PARCIAL` e não pode tratá-lo como `PERDIDO` (nem promovê-lo a `REALIZADO` em silêncio,
-  perdendo a fração). **Regra concreta: pendente para o DoR** — o fundador não decidiu se `PARCIAL`
-  entra nos elegíveis, nem o que acontece com estado e fração quando casa.
+  perdendo a fração). **Decidido no DoR (2026-12-22, (a)):** `PARCIAL` não entra nos elegíveis; o
+  registro manual posterior fica avulso e o planejado mantém estado e fração. Com (e), o planejado
+  parcial também não tem realizado vinculado, então o `tp.treinoRealizado IS NULL` sozinho não o
+  protegeria: a exclusão é pelo status.
 
 ## Rollback
 
-Reverter o PR. O vínculo novo é aditivo. A coluna da fração (P2) é aditiva: reverter o código deixa a
-coluna sem leitor, sem perda de dado; dropar a coluna exige confirmação (gate de migration destrutiva).
+Reverter o PR. O vínculo novo é aditivo. A coluna da fração (`fracao_execucao`, V126, DoR (d)) é
+aditiva e nula: reverter o código deixa a coluna sem leitor, sem perda de dado, e ela pode ficar;
+dropar a coluna exige confirmação (gate de migration destrutiva).

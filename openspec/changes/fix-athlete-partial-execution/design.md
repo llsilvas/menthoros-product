@@ -8,6 +8,9 @@
 > marca a opção escolhida; as demais ficam como registro. Pendentes para o DoR: regra concreta do
 > re-match de `PARCIAL` (D6), sinal `ADERENCIA` só com `PARCIAL` na janela (D3), valor de `PARCIAL` sem
 > fração (D2) e desenho da coluna (D2, task 0.3).
+>
+> **2026-12-22:** o fundador aceitou o pacote técnico do DoR (a)-(f), registrado como D7 a D12 no fim
+> deste design. Os pendentes acima ficam resolvidos ali; aberta só a task 0.2c (ver D12).
 
 ## D1. Conclusão fecha o planejado
 
@@ -35,7 +38,7 @@ exige coluna nova. Etapas concluídas exigem o atleta marcar etapas, o que pesa 
 planejado, duração feita ÷ prescrita; ausente quando o prescrito é zero. Declarada pelo atleta na tela
 (Q7), sem inferência. Como nenhum campo guarda etapas concluídas (`EtapaTreino` sem campo de
 conclusão), a fração é persistida em coluna nova aditiva; onde e com que tipo, na 0.3. Nada novo no
-enum. Pendente: quanto um `PARCIAL` sem fração vale nos leitores (N10).
+enum. Coluna e tipo: D10. `PARCIAL` sem fração nos leitores: D9 (vale 0,5).
 
 ## D3. Qual leitor manda (Q2)
 
@@ -63,8 +66,8 @@ fila. Aderência diária (`MetricasAdesaoService`) e `AdherenceCalculator` (`:72
 fração: é a exceção declarada ao "não altera fórmula de aderência". A fila conta `PERDIDO` e `PARCIAL`
 separados na mesma razão, e o `PARCIAL` sai do "não cumprido" (`contarNaoCumpridos`,
 `CoachAttentionQueueServiceImpl.java:286-291`; razão em `CoachAttentionSignalEvaluator.java:143`). O
-sinal próprio do parcial é a derivada D1 (Gate 3, fora). Pendente para o DoR: se só `PARCIAL` na
-janela ainda dispara `ADERENCIA` e se pesa na severidade (`:137-141`).
+sinal próprio do parcial é a derivada D1 (Gate 3, fora). Sinal e severidade com só `PARCIAL` na
+janela: D8. Soma da fração e arredondamento: D12.
 
 ## D4. Importação (Q3)
 
@@ -101,8 +104,70 @@ realizado por data, sem desempate no mesmo dia (R7).
 `registrarTreinoManualAtleta` chama `findFirstForManualMatch` com elegíveis `PENDENTE` e `PERDIDO`
 (`TreinoServiceImpl.java:632-635`); ao casar, grava `REALIZADO` e limpa o pulo (`:664-666`). A consulta
 exige `tp.treinoRealizado IS NULL` (`TreinoPlanejadoRepository.java:151`). Requisito: o re-match não
-trata `PARCIAL` como `PERDIDO` nem o promove a `REALIZADO` perdendo a fração. **A regra concreta não
-foi decidida pelo fundador: pendente para o DoR.** Este design não escolhe.
+trata `PARCIAL` como `PERDIDO` nem o promove a `REALIZADO` perdendo a fração. Regra concreta: D7.
+
+## Decisões do DoR (2026-12-22, pacote (a)-(f) aceito pelo fundador)
+
+Linhas conferidas em backend `develop` `621e6fd`.
+
+### D7. Re-match não casa com `PARCIAL` (a)
+
+`PARCIAL` fica fora dos `statusesElegiveis` de `findFirstForManualMatch`, que seguem `PENDENTE` e
+`PERDIDO` (`TreinoServiceImpl.java:632-633`; hoje o `PARCIAL` já não está na lista, e a regra passa a
+ser declarada e testada). O registro manual posterior na mesma data e tipo é gravado sem vínculo, como
+avulso; o planejado mantém `PARCIAL` e a fração. Como D11 deixa o parcial sem realizado vinculado, o
+filtro `tp.treinoRealizado IS NULL` (`TreinoPlanejadoRepository.java:151`) não o exclui: a exclusão é
+pelo status. Cobre R11 e N9.
+
+### D8. `PARCIAL` sozinho não dispara `ADERENCIA` (b)
+
+`avaliarAderencia` (`CoachAttentionSignalEvaluator.java:137-147`) dispara e gradua a severidade
+(≥3 `ALTA`, 1-2 `MEDIA`) só por `PERDIDO`. Janela com `PARCIAL` e nenhum `PERDIDO`: sem sinal. Com
+sinal disparado por `PERDIDO`, a razão lista `PERDIDO` e `PARCIAL` separados (D3), e o `PARCIAL` não
+soma na severidade. Muda a entrada de `contarNaoCumpridos`
+(`CoachAttentionQueueServiceImpl.java:286-291`), que hoje soma os dois.
+
+### D9. `PARCIAL` sem fração vale 0,5 (c)
+
+Com `fracao_execucao` nula (prescrito zero, N10), aderência diária e `AdherenceCalculator` contam o
+treino como 0,5 cumprido. A coluna continua nula: o 0,5 é regra de leitura, não valor gravado.
+
+### D10. Coluna da fração (d)
+
+`ALTER TABLE tb_treino_planejado ADD COLUMN fracao_execucao NUMERIC(4,3) NULL`, migration
+`V126` (V125 é a última em `develop`; nenhuma change ativa reivindica V126). Aditiva, sem default e
+sem backfill: só `PARCIAL` declarado depois do deploy tem valor. Faixa esperada 0 a 1 (escala 3 cabe
+1,000). Rollback do código: a coluna pode ficar.
+
+### D11. Parcial não cria realizado (e)
+
+Declarar parcial grava `PARCIAL` e `fracao_execucao` no `TreinoPlanejado` e não cria
+`TreinoRealizado`, nem vinculado nem avulso. Consequência nos leitores: hoje a aderência diária conta
+realizados do dia (`MetricasAdesaoService.java:114-120`) e o `AdherenceCalculator` conta o planejado
+pelo realizado vinculado (`:72`, `:106`, `:153-158`); os dois passam a ler o status `PARCIAL` e a
+fração do planejado, antes do teste de vínculo. Na janela fechada, sem isso, um `PARCIAL` sem
+vinculado cairia em `faltas` ou `pendentes` (`:162-167`).
+
+### D12. Soma da fração com DTOs inteiros (f)
+
+O `AdherenceCalculator` soma a fração do `PARCIAL` (ou 0,5, D9) no cumprido. O percentual é calculado
+com a soma fracionária e arredondado pela regra que o código já aplica,
+`(int) Math.round(x * 100.0 / total)` (`AdherenceCalculator.java:75` e `:109`; o meio arredonda para
+cima, igual a HALF_UP em valores positivos). `Aderencia4SemanasDto` e `AderenciasSemanalDto` mantêm
+os campos `int` e o JSON consumido pelo front não muda; teste de contrato prova os tipos.
+
+**Em aberto (task 0.2c, não decidido):**
+
+1. Os DTOs têm campos de contagem além do percentual: `Aderencia4SemanasDto.realizado`,
+   `AderenciasSemanalDto.totalRealizado` e `AderenciaJanela.cumpridos`, todos `int`. Com fração 0,5,
+   o pacote não diz o que eles mostram (arredondar a soma, truncar, ou contar só cumpridos inteiros).
+2. `AderenciaJanela` (`AdherenceCalculator.java:217`) não é DTO de saída nem é inteiro: é record
+   interno consumido por `ProgressaoTreinoServiceImpl.java:111-130`, e `aderencia` é `Double` (razão
+   0 a 1, sem arredondamento, `:214`). A regra "percentual arredondado" não se aplica a ele como
+   escrita.
+3. Com D7 e D11, um registro manual no dia de um `PARCIAL` vira avulso, e a aderência diária conta
+   todo realizado do dia, vinculado ou não (`MetricasAdesaoService.java:118-120`): o dia daria 100%
+   em vez da fração, e a divergência aderência × fila (A7, A10) deixaria de ser 0.
 
 ## Fora deste design
 

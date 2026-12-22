@@ -1,6 +1,7 @@
 # Tasks: fix-athlete-partial-execution
 
-`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente. O gap não fecha no merge.
+`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (decisões técnicas (a)-(f) registradas em
+2026-12-22; aberta a 0.2c). O gap não fecha no merge.
 
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 `src/features/athlete`.
@@ -22,11 +23,25 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       — 2026-12-21, HND-decisoes-onda-atleta-20261221: todas decididas e levadas a proposal, design,
       spec e tasks. Q5: derivada D1 candidata a Gate 3 (T2), sem change aberta.
 - [x] 0.2a Respostas do fundador registradas (HND-decisoes-onda-atleta-20261221), 2026-12-21.
-- [ ] 0.2b Pendentes que o fundador não decidiu, a fechar no DoR: (a) regra concreta do re-match de
+- [x] 0.2b Pendentes que o fundador não decidiu, a fechar no DoR: (a) regra concreta do re-match de
       `PARCIAL` em `findFirstForManualMatch` (R11, N9); (b) se só `PARCIAL` na janela dispara o sinal
       `ADERENCIA` e se pesa na severidade (A7); (c) valor de um `PARCIAL` sem fração nos leitores (N10).
-- [ ] 0.3 Confirmar se há migration necessária para o parcial. — 2026-12-21: sim, nenhum campo guarda
+      — 2026-12-22: decidido pelo fundador (pacote DoR (a)-(f)): (a) `PARCIAL` fora dos elegíveis do
+      re-match; (b) `PARCIAL` sozinho não dispara `ADERENCIA` nem pesa na severidade; (c) sem fração
+      vale 0,5; e, no mesmo pacote, (e) parcial não cria realizado e (f) soma da fração com DTOs
+      inteiros. Design D7, D8, D9, D11, D12; spec A3, A7b, A7c, N9, N10.
+- [ ] 0.2c Efeitos de (e) e (f) não cobertos pelo pacote, a decidir antes do DoR fechar (design D12,
+      "Em aberto"): (i) o que mostram os campos `int` de contagem (`Aderencia4SemanasDto.realizado`,
+      `AderenciasSemanalDto.totalRealizado`, `AderenciaJanela.cumpridos`) com fração; (ii)
+      `AderenciaJanela` é record interno com `aderencia` `Double` sem arredondamento
+      (`AdherenceCalculator.java:214-217`), não DTO inteiro; (iii) registro manual avulso no dia de um
+      `PARCIAL` faz a aderência diária contar 100% (`MetricasAdesaoService.java:118-120` conta todo
+      realizado do dia), contra a fração e contra divergência = 0 (A7, A10).
+- [x] 0.3 Confirmar se há migration necessária para o parcial. — 2026-12-21: sim, nenhum campo guarda
       fração nem etapas concluídas (P2); falta decidir onde vive a coluna aditiva e o tipo.
+      — 2026-12-22: decidido pelo fundador (pacote DoR (a)-(f), item (d)): `fracao_execucao
+      NUMERIC(4,3)` nula em `tb_treino_planejado`, migration V126 (V125 é a última em `develop`
+      `621e6fd`; V126 livre), sem backfill; rollback do código deixa a coluna. Design D10; task 2.9.
 - [x] 0.4 Pre-mortem (trilha Full). — 2026-12-20, Codex adversarial sobre backend `4596100` e front
       `afeb5d7`: 8 achados, 6 verificados no código e conferidos nesta sessão; viraram R5 a R10 no
       `proposal.md`, A5b e N8 na spec e as tasks 1.4, 1.5, 1.11, 1.12 e 2.6. Corrigiu um fato da
@@ -53,8 +68,24 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       ausente, não zero (A9b).
 - [ ] 1.9 Teste: importação casando com o planejado visível grava o vínculo e não duplica ao
       reprocessar (A8b).
-- [ ] 1.13 Teste: re-match manual com planejado em `PARCIAL` segue a regra fixada no DoR e não o trata
-      como `PERDIDO` (N9, R11).
+- [ ] 1.13 Teste: registro manual na data e tipo de um planejado em `PARCIAL` não casa com ele (DoR (a),
+      D7, N9, R11).
+      verify: realizado manual gravado com `treino_planejado_id` nulo; planejado segue `PARCIAL` com a
+      mesma `fracao_execucao`; com o mesmo planejado em `PENDENTE` o match continua vinculando
+- [ ] 1.14 Teste: sinal `ADERENCIA` com `PARCIAL` na janela (DoR (b), D8, A7b).
+      verify: só `PARCIAL` em 14 dias → nenhum sinal; 1 `PERDIDO` + 2 `PARCIAL` → `MEDIA` e razão com
+      os dois separados; 3 `PERDIDO` + `PARCIAL` → `ALTA`
+- [ ] 1.15 Teste: `PARCIAL` com `fracao_execucao` nula vale 0,5 (DoR (c), D9, N10).
+      verify: único planejado do dia → aderência diária 50%; `AdherenceCalculator` (quatro semanas,
+      semanal, janela fechada) soma 0,5; a coluna continua nula depois da leitura
+- [ ] 1.16 Teste: declarar parcial não cria `TreinoRealizado` (DoR (e), D11, A3).
+      verify: contagem de `tb_treino_realizado` do atleta inalterada após a declaração; planejado com
+      `PARCIAL`, fração e `treino_realizado` nulo; o `PARCIAL` sem vinculado não cai em `faltas` nem
+      `pendentes` na janela fechada
+- [ ] 1.17 Teste: soma da fração com percentual arredondado e contrato inteiro (DoR (f), D12, A7c).
+      verify: 4 planejados (1 cumprido, 1 `PARCIAL` 0,5, 2 `PERDIDO`) → `percentual` = 38 em
+      `Aderencia4SemanasDto` e `AderenciasSemanalDto`; teste de contrato (JSON serializado) assere
+      `percentual` inteiro e o mesmo conjunto de campos e tipos de antes
 - [ ] 1.10 Teste: falha no meio da conclusão não deixa estado nem realizado (N5); prova concluída
       mantém os campos de prova (N7).
 - [ ] 1.11 Teste: pulo do dia recusado em `PARCIAL` (N8, R9); conclusão concorrente com o fechamento
@@ -66,14 +97,26 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 - [ ] 2.1 Escrita de conclusão no serviço de treino do atleta com vínculo.
 - [ ] 2.2 Regra de visibilidade aplicada ao vínculo por conclusão e ao match manual.
-- [ ] 2.3 Escrita de `PARCIAL` + fração pela tela, declarada pelo atleta; migration aditiva da fração
-      (0.3). A importação não grava `PARCIAL`.
-- [ ] 2.4 Aderência diária e `AdherenceCalculator` leem a fração; a razão da fila separa `PARCIAL` de
-      `PERDIDO` e tira o parcial do "não cumprido" (A7).
+- [ ] 2.9 Migration `V126__add_fracao_execucao_to_treino_planejado.sql`: `fracao_execucao NUMERIC(4,3)
+      NULL` em `tb_treino_planejado`, sem default e sem backfill; campo no `TreinoPlanejado` (DoR (d),
+      D10).
+      verify: Flyway aplica no `clean verify`; coluna nula e `numeric(4,3)` no schema; nenhum
+      `UPDATE` na migration; V126 ainda livre em `develop` no momento do PR
+- [ ] 2.3 Escrita de `PARCIAL` + fração pela tela, declarada pelo atleta, só no planejado, sem criar
+      `TreinoRealizado` (DoR (e)); usa a coluna da 2.9. A importação não grava `PARCIAL`.
+      verify: 1.3 e 1.16 verdes
+- [ ] 2.4 Aderência diária e `AdherenceCalculator` leem o status `PARCIAL` e a fração do planejado
+      (0,5 se nula), antes do teste de vínculo; percentual com a soma fracionária e
+      `(int) Math.round(x * 100.0 / total)` (`AdherenceCalculator.java:75`, `:109`), DTOs inalterados;
+      a razão da fila separa `PARCIAL` de `PERDIDO`, tira o parcial do "não cumprido" e o sinal e a
+      severidade contam só `PERDIDO` (A7, DoR (b), (c), (f)).
+      verify: 1.6, 1.14, 1.15 e 1.17 verdes
 - [ ] 2.5 Importação grava o vínculo ao planejado visível da data (A8b).
 - [ ] 2.7 `FeedbackTreinoInputDto` e `AtletaTreinoFeedbackServiceImpl` aceitam dor, fadiga, sono e
       recuperação além do RPE (A9).
-- [ ] 2.8 Re-match manual com `PARCIAL` pela regra fixada no DoR (N9, R11).
+- [ ] 2.8 Re-match manual mantém `PARCIAL` fora de `statusesElegiveis` (`TreinoServiceImpl.java:632-633`),
+      com a regra declarada em comentário curto (DoR (a), N9, R11).
+      verify: 1.13 verde
 - [ ] 2.6 Pulo do dia recusa `PARCIAL` (N8).
 
 ## 3. GREEN — front
