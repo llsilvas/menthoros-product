@@ -47,11 +47,20 @@ público da Q3: "aguardando relato", "em análise" ou "sem análise".
 - **When** o atleta consulta `GET /api/v1/atletas/me/realizados/{id}/analise` de cada um
 - **Then** o sem RPE devolve "aguardando relato", o em processamento devolve "em análise" (`200
   PENDING`, como hoje) e os três últimos devolvem "sem análise"; nenhum fica sem estado
+- **Escopo (Q10, decidida em 2026-12-22):** vale para realizado vinculado a treino planejado e para o
+  avulso do dia; o avulso de dia passado fica fora (não há caminho no app; derivada D6)
 
 #### Scenario: N6 — relato fora da janela de idade (Q5)
-- **Given** um treino realizado com RPE e com `data_treino` anterior a hoje menos `maxIdadeDias`
+- **Given** um treino realizado com RPE, com `data_treino` anterior a hoje menos `maxIdadeDias` e sem
+  análise `COMPLETED` com bloco publicado
 - **When** o atleta consulta a leitura
 - **Then** o estado é "sem análise", nunca "aguardando relato" nem "em análise"
+
+#### Scenario: N7 — análise pronta depois da janela (Q11, decidida em 2026-12-22)
+- **Given** um treino realizado com `data_treino` anterior a hoje menos `maxIdadeDias` e análise
+  `COMPLETED` com bloco publicado
+- **When** o atleta consulta a leitura
+- **Then** a análise é devolvida como antes da janela; a janela corta só o disparo da análise
 
 #### Scenario: A11 — caminho para o relato (Q1, Q7)
 - **Given** um treino realizado sem RPE, dentro da janela de idade

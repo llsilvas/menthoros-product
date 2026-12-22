@@ -11,6 +11,9 @@
 >
 > **2026-12-22:** Q6 decidida (D3) e pre-mortem incorporado: D1 (falha do gerador), D2 (Q10 e Q11 do
 > `proposal.md` em aberto: avulso passado e análise pronta fora da janela).
+>
+> **2026-12-22 (DoR):** Q10 e Q11 decididas pela opção (a) — avulso passado fora do A6 (derivada D6);
+> análise pronta visível em qualquer idade, a janela corta só o disparo (D2, task 2.7).
 
 ## D1. Gravar o desfecho do bloco
 
@@ -51,9 +54,10 @@ O ponto único é `AtletaWorkoutAnalysisServiceImpl.buscarAnalise`: os retornos 
 "Sem relato" sai de `WorkoutAnalysisEligibility.elegivel` (`:35`); para isso a elegibilidade precisa
 dizer **por que** não é elegível (sem RPE vs. fora da janela, Q5), não só `false`. O `200 PENDING`
 (`:86-88`) não muda (A5). Pre-mortem de 2026-12-22: a janela é checada antes de buscar a análise
-existente (`:79` antes de `:83`), então a análise pronta some no 31º dia — a ordem depende da Q11
-(0.11). O re-sync do Strava que preenche RPE não dispara análise e o treino fica em "em análise"
-(R6, task 2.5). Avulso passado não tem entrada no app (Q10, 0.10). O front troca o balde `empty` (`useAthleteWorkoutAnalysis.ts:10`, `:49-52`)
+existente (`:79` antes de `:83`), então a análise pronta some no 31º dia. Q11 decidida (a): a ordem
+passa a ser kill switch (N5) → busca da análise existente (`COMPLETED` com bloco é devolvida em
+qualquer idade) → elegibilidade com motivo para quem não tem análise pronta (task 2.7). O re-sync do Strava que preenche RPE não dispara análise e o treino fica em "em análise"
+(R6, task 2.5). Avulso passado não tem entrada no app e fica fora do A6 (Q10 decidida (a); derivada D6). O front troca o balde `empty` (`useAthleteWorkoutAnalysis.ts:10`, `:49-52`)
 pelos estados e o `WorkoutDetailDrawer.tsx:80` deixa de esconder o card; o texto público segue a Q3 e
 nunca mostra o motivo interno (A7, A9, N4). "Aguardando relato" abre o "Como foi?" existente (Q7,
 A11): o componente `TodayFeedbackCard` e o hook `useAthleteFeedback` já chamam

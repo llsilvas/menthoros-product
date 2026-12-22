@@ -1,6 +1,6 @@
 # Tasks: fix-analysis-block-reason
 
-`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (2026-12-22: Q6 decidida e pre-mortem feito; seguram o DoR a 0.9, a 0.10, a 0.11, a 0.4, a 0.6 e a 0.7). O gap não fecha no merge.
+`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (2026-12-22: Q6 decidida e pre-mortem feito; seguram o DoR a 0.9, a 0.10, a 0.11, a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.10 e 0.11 decididas, seguram a 0.9, a 0.4, a 0.6 e a 0.7). O gap não fecha no merge.
 
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 `src/features/athlete` e `src/features/coach` (Q2 decidida: sim).
@@ -37,13 +37,25 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       persistido, `WorkoutAnalysisListener.java:240,258-259`).
 - [ ] 0.9 Confirmar o estado público do treino sem RPE e fora da janela (a Q5 decidiu o caso com
       relato) e o estado do treinador para "fora da janela" (Q3 não tem um).
-- [ ] 0.10 Decisão do fundador (Q10 do `proposal.md`, pre-mortem R-1): realizado avulso de dia passado
+      — 2026-12-22, proposta (não confirmada): **atleta**, sem RPE e fora da janela = "sem análise",
+      por consequência da Q3 (só três estados), da Q5 e da Q11 (a janela corta o disparo: um relato ali
+      não gera análise, então "aguardando relato" e "em análise" seriam falsos). **Treinador** não fecha
+      por consequência: sem RPE em qualquer idade já cai em "sem relato" (`useAnaliseTreinoRealizado.ts`,
+      `temRpe`), mas com RPE, fora da janela e sem análise não cabe em nenhum dos quatro rótulos da Q3 e
+      hoje vira "indisponível" depois de 12 consultas. Pergunta ao fundador: (a) rótulo diagnóstico
+      próprio "fora da janela de análise", derivado de `data_treino`, sem coluna (recomendado);
+      (b) reaproveitar "sem relato"; (c) manter "indisponível".
+- [x] 0.10 Decisão do fundador (Q10 do `proposal.md`, pre-mortem R-1): realizado avulso de dia passado
       entra no A6 (dar entrada no app) ou fica fora do A6 e do denominador da 5.1. Recomendação: fora,
       com derivada. Muda o texto do A6 e a consulta de cobertura da 5.1.
-- [ ] 0.11 Decisão do fundador (Q11 do `proposal.md`, pre-mortem R-4): análise pronta de treino com mais
+      — 2026-12-22: opção (a), fora do A6 e do denominador da 5.1; dar entrada pela lista de recentes é
+      a derivada D6 (sem change). A6, Métrica, R5 e 5.1 ajustados.
+- [x] 0.11 Decisão do fundador (Q11 do `proposal.md`, pre-mortem R-4): análise pronta de treino com mais
       de 30 dias continua visível ao atleta? Recomendação: sim (a janela corta só o disparo). Se sim,
       entra task de engenharia: buscar a análise antes de cortar pela janela
       (`AtletaWorkoutAnalysisServiceImpl.java:79-84`), com teste.
+      — 2026-12-22: opção (a), a análise pronta segue visível; a janela corta só o disparo. A Q5 vale
+      para treino que nunca teve análise. Task de engenharia: 2.7. A6, N6, N7 e R8 ajustados.
 - [ ] 0.6 Ordem de merge com `fix-weekly-close-jump-reason` (mesmo `WorkoutDetailDrawer`; ver
       "Dependências" do `proposal.md`).
 - [x] 0.3 Pre-mortem (trilha Full). — 2026-12-21: **NÃO FEITO**; o `codex exec` parou no limite de uso
@@ -92,6 +104,14 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       D1 (0.4). Pre-mortem R-5, risco R9; A3.
       verify: teste em `WorkoutAnalysisListenerTest` — gerador lança → desfecho de falha; gerador
       devolve bloco incompleto → desfecho vazio; os dois com `status = COMPLETED`.
+- [ ] 2.7 `buscarAnalise` busca a análise existente antes de cortar pela elegibilidade
+      (`AtletaWorkoutAnalysisServiceImpl.java:79` antes de `:83`): `COMPLETED` com bloco publicado é
+      devolvida em qualquer idade; o kill switch (N5) continua cortando antes de tudo; fora da janela
+      sem análise pronta (inclusive `PENDING` presa) cai no estado de fora da janela, não em "em
+      análise". Q11, risco R8; A6, N6, N7.
+      verify: teste em `AtletaWorkoutAnalysisServiceImplTest` — análise `COMPLETED` com bloco de treino
+      com 31 dias → devolvida; treino com RPE e 31 dias sem análise → estado de fora da janela ("sem
+      análise"), sem `PENDING`.
 
 ## 3. GREEN — front
 
@@ -126,15 +146,16 @@ Leitura do GAP-153 (A10, handoff HND-bloco-analise-20261220 A5). O gap não fech
       backfill). Direção esperada: sobe a fração com análise e com RPE; sobe a cobertura de estado
       distinguível. O baseline de 2026-12-20 (9 de 71 com análise; 9 de 71 com RPE; bloqueado 4,
       vazio 0, falha 0, sem relato 62) é referência de ordem de grandeza, não comparação direta.
-      **Sucesso (Q9, decidida em 2026-12-21):** 100% dos realizados a partir do deploy com estado
+      **Sucesso (Q9, decidida em 2026-12-21):** 100% dos realizados (vinculados a planejado, Q10) a partir do deploy com estado
       distinguível, e fração com relato (`percepcao_esforco` preenchido) ≥ 20% em 30 dias após o
       deploy (baseline 9/71 = 12,7%). Consultas de leitura:
       - com análise: em `tb_treino_realizado` com `data_treino` desde o deploy, quantos têm linha em
         `tb_analise_workout` com `status = 'COMPLETED'` ÷ total (linha `FAILED` ou `PENDING` não conta;
         pre-mortem R-6); com bloco publicado: dessas, `atleta_como_foi` não nulo; com RPE:
-        `count(percepcao_esforco)` ÷ total. O denominador depende da 0.10 (avulso passado);
+        `count(percepcao_esforco)` ÷ total. Denominador (Q10, 2026-12-22): só realizados com
+        `treino_planejado_id` não nulo; o total de avulsos do recorte é registrado à parte;
       - por estado: em `tb_analise_workout` dessas linhas, contagem por desfecho gravado (bloqueado,
         vazio, falha), mais os realizados sem RPE (sem relato);
       - número de análises no recorte, para a Q8 (custo, contra o teto fixado na 0.7);
-      - cobertura: realizados do recorte sem estado distinguível = 0.
+      - cobertura: realizados vinculados a planejado do recorte sem estado distinguível = 0.
   - responsável: fundador · evidência: as duas leituras, com a data e o SHA em produção

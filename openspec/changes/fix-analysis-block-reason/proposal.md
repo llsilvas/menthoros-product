@@ -7,6 +7,8 @@ pesa no mesmo sentido. São quatro superfícies: escrita do desfecho, elegibilid
 tela do atleta, DTO e tela do treinador)
 **Iniciativa:** INI-04
 **Gaps:** GAP-153
+**Decisões:** Q1 a Q5 e Q7 a Q9 (fundador, 2026-12-21, HND-decisoes-onda-atleta-20261221); Q6
+(fundador, 2026-12-22); DoR 2026-12-22 Q10-Q11 (fundador)
 **Evidências:** EV-20261205-318, EV-20261205-297, EV-20261205-341, HND-decisoes-onda-atleta-20261221,
 HND-bloco-analise-20261220 (adendo do CPO de 2026-12-20,
 `menthoros-brain/10-Product/Engineering Handoffs/INI-04/HND-bloco-analise-20261220.md`)
@@ -42,6 +44,11 @@ HIGH · TWO_ROUTES.
   `85eb2ab`, veredito NO-GO), achados conferidos no código: 6 confirmados (um parcial), 0 refutados;
   viraram os riscos R5 a R10, as tasks 2.5, 2.6 e 3.6, o ajuste da 5.1, e duas perguntas novas ao
   fundador (Q10 e Q11), que seguram o DoR com a 0.9. `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.
+- 2026-12-22 (DoR): **Q10 e Q11 decididas** pelo fundador, ambas pela opção (a). Q10: avulso de dia
+  passado fica fora do A6 e do denominador da 5.1; dar entrada pela lista de recentes vira derivada
+  **D6**, sem change aberta. Q11: análise pronta continua visível depois de 30 dias; a janela corta só
+  o disparo (→ task 2.7). Q6 confirmada sem objeção: o treinador vê o fato da retenção, não o texto.
+  Seguem abertas no DoR a 0.9, a 0.4, a 0.6 e a 0.7. `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.
 - Gap **não** fecha no merge.
 
 ## Problema
@@ -151,16 +158,21 @@ ausência de relato ficam iguais para o atleta, o treinador e o suporte, sem ras
 Critérios de produto do handoff HND-bloco-analise-20261220 (seção 4; lá numerados A1 a A5,
 renumerados aqui para não colidir):
 
-- **A6** (HND A1; texto fixado pelas Q1, Q3 e Q5 em 2026-12-21). Nenhum treino realizado fica sem
-  estado para o atleta. A leitura do atleta (`GET /api/v1/atletas/me/realizados/{id}/analise`)
-  devolve um de três estados públicos, mais a análise pronta:
+- **A6** (HND A1; texto fixado pelas Q1, Q3 e Q5 em 2026-12-21 e pelas Q10 e Q11 em 2026-12-22).
+  Nenhum treino realizado **vinculado a treino planejado, nem o avulso do dia**, fica sem estado para
+  o atleta. A leitura do atleta (`GET /api/v1/atletas/me/realizados/{id}/analise`) devolve um de três
+  estados públicos, mais a análise pronta:
+  - **análise pronta**: `COMPLETED` com bloco publicado, **em qualquer idade do treino** (Q11: a
+    janela de `maxIdadeDias` corta só o disparo da análise, não a leitura da que já existe);
   - **"aguardando relato"**: sem RPE, dentro da janela de idade (Q1);
-  - **"em análise"**: o `200 PENDING` de hoje, sem mudança (A5);
+  - **"em análise"**: o `200 PENDING` de hoje, sem mudança, dentro da janela (A5);
   - **"sem análise"**: bloqueado (validador ou classificador), vazio, falha, ou com relato fora da
-    janela de idade (`WorkoutAnalysisEligibility.java:43-44`; Q5).
-  O treino sem RPE e fora da janela está pendente (ver a Q5).
-  Pendentes do pre-mortem de 2026-12-22: o realizado avulso de dia passado (Q10) e a análise pronta
-  depois da janela de 30 dias (Q11).
+    janela de idade sem análise pronta (`WorkoutAnalysisEligibility.java:43-44`; Q5 lida com a Q11:
+    vale para o treino que nunca teve análise pronta).
+  O treino sem RPE e fora da janela está pendente (0.9).
+  **Fora do A6 (Q10, 2026-12-22):** o realizado avulso (sem `treino_planejado_id`) de dia passado. O
+  backend devolve o estado dele se consultado, mas o app não tem caminho até ele
+  (`RecentTrainingsList.tsx:45`, `WorkoutDetailDrawer.tsx:44`); dar entrada é a derivada D6.
   Os quatro casos diagnósticos (bloqueado, vazio, falha, sem relato) se distinguem do lado do
   treinador e do suporte (A8), não no texto do atleta (Q3). Verifica-se com um cenário por estado.
 - **A7** (HND A2). O guardrail não aparece ao atleta como "bloqueado": é a regra que impede a
@@ -196,8 +208,8 @@ renumerados aqui para não colidir):
   O baseline (9 de 71 com análise; 9 de 71 com RPE) fica como referência de ordem de grandeza. Direção
   esperada declarada: **sobe** a fração de treinos com análise (e de treinos com RPE), e **cai** a de
   treinos sem estado distinguível para o atleta. **Limiar (Q9, decidida em 2026-12-21):** 100% dos
-  realizados a partir do deploy com estado distinguível, e fração de realizados com relato ≥ 20% em
-  30 dias após o deploy (baseline 9/71 = 12,7%). A leitura e as consultas ficam na
+  realizados (vinculados a planejado, Q10 de 2026-12-22) a partir do deploy com estado
+  distinguível, e fração de realizados com relato ≥ 20% em 30 dias após o deploy (baseline 9/71 = 12,7%). A leitura e as consultas ficam na
   `## Validação pós-deploy` do `tasks.md`.
 
 ## Cenários negativos
@@ -210,8 +222,10 @@ renumerados aqui para não colidir):
   estado do bloco do atleta.
 - **N4.** Motivo de bloqueio não é exposto ao atleta com detalhe interno do validador; só o estado
   público da Q3 ("sem análise").
-- **N6.** Treino com RPE e fora da janela de idade: "sem análise", nunca "aguardando relato" nem "em
-  análise" (Q5).
+- **N6.** Treino com RPE e fora da janela de idade, sem análise pronta: "sem análise", nunca
+  "aguardando relato" nem "em análise" (Q5), inclusive se houver linha `PENDING` presa.
+- **N7.** Treino fora da janela **com** análise `COMPLETED` e bloco publicado: a análise continua
+  sendo devolvida (Q11, decidida em 2026-12-22). Hoje some no 31º dia.
 - **N5.** Recurso desligado (`athlete-message.enabled = false`): comportamento atual preservado, sem
   estado novo ao atleta. Acrescentado no refine.
 
@@ -226,9 +240,15 @@ Do handoff (seção 3), medida depois do deploy, sobre treinos realizados **a pa
 - cobertura: treinos com estado distinguível para o atleta sobre realizados (4 de 71 com os três
   estados originais; 66 de 71 com "sem relato", que a Q1 incluiu) — direção esperada: **sobe**.
 
+**Denominador (Q10, decidida em 2026-12-22):** realizados vinculados a treino planejado
+(`treino_planejado_id` não nulo). O avulso fica fora do denominador da cobertura e da fração com
+análise: o do dia tem caminho no app, mas a leitura retroativa não separa "do dia" de "passado"; o
+total de avulsos do recorte é registrado à parte, como referência.
+
 **Limiar de sucesso (Q9, decidida em 2026-12-21):**
 
-- cobertura = **100%** dos realizados a partir do deploy com estado distinguível;
+- cobertura = **100%** dos realizados vinculados a planejado a partir do deploy com estado
+  distinguível;
 - fração de realizados com relato (`percepcao_esforco` preenchido) **≥ 20%** em 30 dias após o
   deploy (baseline 9/71 = 12,7%).
 
@@ -309,6 +329,8 @@ aceite):
   não escolheu entre "texto retido" e "só o fato": o A13 fica com o fato, porque o texto não é
   persistido (`WorkoutAnalysisListener.java:240,258-259`); mostrar o texto exigiria gravá-lo, o que
   amplia o escopo e pediria nova decisão.
+  **Confirmado em 2026-12-22 (DoR):** apresentado ao fundador o recorte "o fato da retenção, não o
+  texto", sem objeção.
 - **Q7. O estado "aguardando relato" mostra o caminho para relatar, ou só texto?** Acrescentada na
   revisão de 2026-12-21. Para 62 de 71 treinos o estado convida ao relato, e o caminho já existe (o
   "Como foi?", `POST /api/v1/atletas/me/realizados/{id}/feedback`, `AtletaTreinoController.java:124`).
@@ -349,6 +371,12 @@ Acrescentadas pelo pre-mortem de 2026-12-22 (do fundador; nenhuma vira critério
   corrigido); (b) dar entrada ao avulso (lista de recentes abre o detalhe com o estado), o que amplia
   o escopo do front. Recomendação: (a) nesta change, com (b) como derivada; a 5.1 passa a medir os
   realizados vinculados a planejado mais o avulso do dia. → task 0.10, R5.
+  **Decidida em 2026-12-22 (fundador, DoR):** opção (a). O avulso de dia passado fica fora do A6 e
+  fora do denominador da 5.1; a opção (b) vira derivada **D6** (lista de recentes abre o detalhe com o
+  estado), candidata, sem change aberta. → A6, Métrica, 5.1, R5. Na consulta retroativa da 5.1 o
+  denominador é o realizado vinculado a planejado (`treino_planejado_id` não nulo): "avulso do dia" e
+  "avulso passado" não se separam depois do fato, então o avulso sai inteiro do denominador e é contado
+  à parte.
 - **Q11. Análise pronta de treino que saiu da janela de 30 dias continua visível ao atleta?** Hoje
   some: a elegibilidade (`maxIdadeDias = 30`, `WorkoutAnalysisProperties.java:28`;
   `WorkoutAnalysisEligibility.java:43-44`) é checada antes de buscar a análise existente
@@ -359,6 +387,11 @@ Acrescentadas pelo pre-mortem de 2026-12-22 (do fundador; nenhuma vira critério
   passa a cortar só o disparo); (b) manter como hoje (some no 31º dia, cai em "sem análise").
   Recomendação: (a); a análise já foi paga e o atleta pode reabrir o treino. Não contradiz a Q5 se a Q5
   for lida como "sem análise gerada". → task 0.11, R8.
+  **Decidida em 2026-12-22 (fundador, DoR):** opção (a). A análise pronta continua visível depois da
+  janela; a janela passa a cortar só o disparo/geração. **Leitura da Q5, sem contradição:** "relato
+  fora da janela = sem análise" vale para o treino que nunca teve análise pronta. → A6, N6, N7, R8,
+  task 2.7 (buscar a análise existente antes de cortar pela elegibilidade,
+  `AtletaWorkoutAnalysisServiceImpl.java:79`/`:83`). O kill switch (N5) continua cortando antes de tudo.
 
 Premissas:
 
@@ -394,8 +427,9 @@ no código; o `R-n` entre parênteses é a numeração do Codex:
   até o "Como foi?": a agenda e o drawer partem do planejado (`buildWeekAgenda.ts:103,116`,
   `WorkoutDetailDrawer.tsx:44`) e a lista de recentes não abre detalhe (`RecentTrainingsList.tsx:45`).
   Parcial porque o avulso **do dia** tem caminho (Home, `AtletaProgressServiceImpl.java:232-238`;
-  registro manual/FIT, `ManualTrainingFormPage.tsx:41`). Mitigação: decisão de escopo (Q10, 0.10); até
-  lá, o A6 e a cobertura de 100% da 5.1 não valem para avulso passado.
+  registro manual/FIT, `ManualTrainingFormPage.tsx:41`). Mitigação: decisão de escopo (Q10, decidida
+  em 2026-12-22 pela opção (a)): o avulso passado fica fora do A6 e do denominador da 5.1; dar entrada
+  a ele é a derivada D6. Resíduo aceito: o atleta não vê o estado do avulso passado.
 - **R6.** (R-2, Major, confirmado.) "Em análise" sem processamento iniciado. O re-sync do Strava
   (webhook e varreduras, `StravaActivityServiceImpl.java:143,277,532`) preenche o RPE em
   `mergeActivityIntoTreino` (`:672-674`), mas o treino já existe e `registrar` só publica o evento em
@@ -414,8 +448,9 @@ no código; o `R-n` entre parênteses é a numeração do Codex:
   ("depois do envio, passa a em análise") falha. Mitigação (engenharia): task 3.6.
 - **R8.** (R-4, Major, confirmado.) Análise pronta some quando o treino passa de 30 dias
   (`WorkoutAnalysisProperties.java:28`; `WorkoutAnalysisEligibility.java:43-44` checada em
-  `AtletaWorkoutAnalysisServiceImpl.java:79`, antes da busca em `:83`). Mitigação: decisão de produto
-  (Q11, 0.11); a correção de engenharia (buscar a análise antes de cortar pela janela) depende dela.
+  `AtletaWorkoutAnalysisServiceImpl.java:79`, antes da busca em `:83`). Mitigação: Q11 decidida em
+  2026-12-22 pela opção (a); a correção de engenharia (buscar a análise antes de cortar pela janela) é
+  a task 2.7.
 - **R9.** (R-5, Major, confirmado.) Indisponibilidade do gerador do bloco vira "vazio": a exceção é
   engolida em `Optional.empty()` (`AthleteMessageGenerator.java:73-76`), a análise fica `COMPLETED`
   (`WorkoutAnalysisListener.java:214`) e `aplicarBlocoAtleta` não grava motivo (`:242-243`). O design
