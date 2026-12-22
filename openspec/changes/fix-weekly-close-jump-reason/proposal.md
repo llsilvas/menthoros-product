@@ -7,6 +7,9 @@ do estado pela fila do treinador, entrada de declaração e rótulo do dia no ap
 **Evidências:** EV-20261205-286, EV-20261205-305, EV-20261205-332, EV-20261205-326,
 HND-decisoes-onda-atleta-20261221, HND-pulo-declarado-20261220 (adendo do CPO de 2026-12-20,
 `menthoros-brain/10-Product/Engineering Handoffs/INI-04/HND-pulo-declarado-20261220.md`)
+**Decisões:** HND-decisoes-onda-atleta-20261221 (Q2 a Q10); Q1 e confirmação da Q10 (fundador,
+2026-12-22); DoR 2026-12-22 Q11-Q13 (fundador); E1 e E2 (decisões de engenharia, sem objeção do
+fundador; ver Open Questions)
 INI-04 = predicado único de visibilidade e publicação ao atleta. GAP-149 = P1 · CONFIRMED ·
 FRAGMENTED · HIGH · TWO_ROUTES.
 **Fonte canônica do gap:** `menthoros-brain` ›
@@ -38,6 +41,16 @@ FRAGMENTED · HIGH · TWO_ROUTES.
   7 achados conferidos no código — 6 confirmados e 1 parcial, nenhum refutado — entram como R9 a R15;
   três exigem decisão de produto e viram Q11 a Q13. O DoR não fecha enquanto Q11 a Q13 e o resultado
   da disputa R7 estiverem abertos. `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.
+- 2026-12-22 (DoR, segunda leva): fundador decidiu Q11 (a), Q12 (a) e Q13 (a). Q11: pulo declarado
+  com motivo `DOR` gera sinal próprio ALTA na fila (motivo novo em `MotivoAtencao`), sem mexer no
+  limiar da aderência; a Q9 segue valendo para o sinal de aderência. Q12: plano `CONCLUIDO` antes do
+  domingo aceita declaração até o fim do `semanaFim` (a data manda), sem lock no plano (R11 sem
+  efeito). Q13: plano reaberto segue o predicado de visibilidade (aceita treino sem `revisaoPendente`,
+  recusa o congelado). Registradas também E1 e E2 (decisões de engenharia) e a ordem de merge com
+  `fix-athlete-partial-execution` em `AderenciasSemanalDto` (Dependências). Tamanho M mantido: o
+  sinal novo é um valor de enum, um método do avaliador, um mapeamento no job de sugestões e três
+  mapas de rótulo no front do treinador. Resta aberto para o DoR: o resultado da disputa R7.
+  `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.
 - Gap **não** fecha no merge (Q4, confirmado pelo fundador em 2026-12-21).
 
 ## Problema
@@ -117,7 +130,9 @@ sobrescrita.
   (Q1, decidida em 2026-12-22), gravando o motivo, com as recusas de estado do pulo de hoje mais a de `PARCIAL`
   (R5).
 - Backend: a fila de atenção do treinador separa pulo declarado de não executado, mostra o motivo e
-  marca `DOR` (A8, Q9).
+  marca `DOR` (A8, Q9); pulo declarado com `DOR` gera sinal próprio ALTA (A8, Q11).
+- Front do treinador: rótulo e texto do motivo novo nos mapas por motivo (`coachInboxHelpers.ts`,
+  `types/Coach.ts`) (A8, Q11).
 - Backend: a aderência expõe a contagem de pulos declarados ao lado do número, sem mudá-lo (A3, Q6).
 - Front: entrada de declaração para dia passado a partir da agenda ou do detalhe do dia (A6).
 - Front: agenda, "Sua semana" e hero deixam de chamar de "pulado" o não executado sem declaração
@@ -146,6 +161,18 @@ sobrescrita.
   declarado (razão própria, mas no limiar, Q9). `avaliarAderencia(long)` hoje recebe um único total
   (`:138`); as duas changes mudam essa assinatura para contagens separadas e precisam chegar ao mesmo
   contrato. O peso do `PARCIAL` no limiar é decisão de lá, não daqui.
+- `fix-athlete-partial-execution`, segunda colisão (registrada em 2026-12-22): `AderenciasSemanalDto`.
+  Lá a contagem de feitos passa a decimal ("contagem com decimal", fundador 2026-12-22; hoje
+  `totalRealizado` é `int`, `AderenciasSemanalDto.java`) e o teste de contrato da task 1.17 de lá
+  assere "o mesmo conjunto de campos e tipos de antes"; aqui o mesmo record ganha um campo aditivo
+  inteiro, a contagem de pulos declarados (E1, task 2.4). Não há colisão de significado (pulo
+  declarado é contagem inteira e fica fora do numerador e do denominador), mas há colisão textual no
+  record, nos construtores de `AdherenceCalculator` e, no front, em `AthleteAderencia`,
+  `buildProgressReadings.ts` e `AdherenceBlock.tsx` (o "N de M" que lá vira decimal e aqui ganha a
+  contagem ao lado). **Ordem de merge recomendada: `fix-athlete-partial-execution` primeiro** — ela
+  muda o tipo de campo existente, esta só acrescenta um. Esta change rebaseia sobre a outra e, no
+  rebase, atualiza o teste de contrato de lá para incluir o campo novo. Se a ordem se inverter, quem
+  mergear depois faz o mesmo ajuste. Esta change não edita a outra.
 
 ## Critérios de aceite
 
@@ -164,7 +191,7 @@ sobrescrita.
   lado do número, fora do numerador e do denominador (Q6). Verifica-se com o cálculo de aderência de
   uma semana com um pulo declarado e uma falta: mesmo número, contagem 1. Qual saída leva a contagem
   (`Aderencia4SemanasDto`, `AderenciasSemanalDto` ou `AderenciaJanela`, `AdherenceCalculator.java:58`,
-  `:82`, `:126`) é detalhe do DoR; o pre-mortem (R15) aponta `AderenciasSemanalDto`, a que o app do
+  `:82`, `:126`) foi resolvido por E1: só `AderenciasSemanalDto` (R15), a que o app do
   atleta consome (`/api/v1/atletas/me/aderencia`) e mostra no bloco de aderência. Exceção declarada: a fração do `PARCIAL` que
   `fix-athlete-partial-execution` leva ao calculador muda o número; o pulo declarado não.
 - **A4.** O fechamento semanal continua marcando `PERDIDO` os pendentes elegíveis não declarados.
@@ -180,15 +207,30 @@ o A3 acima; os demais foram renumerados para não colidir:
   sem declaração; feito, pulado declarado e não executado são distinguíveis. Verifica-se com dois
   `PERDIDO`, um declarado (`pulado_em` preenchido, com ou sem motivo) e um sem declaração. O rótulo do
   não declarado é neutro: **"sem registro"** (Q8).
-- **A8** (HND A4; Q9 decidida). O treinador vê a diferença: pulo declarado sai da razão de "não
-  cumprido" e tem razão própria, com o motivo declarado visível; motivo `DOR` chega marcado. O pulo
-  declarado **continua contando no limiar** de severidade do sinal de aderência (hoje ≥3 ALTA, 1-2
-  MEDIA, `CoachAttentionSignalEvaluator.java:137-142`). Sem valor novo no enum: a separação lê
-  `pulado_em` e `motivo_pulo` no mesmo filtro de `CoachAttentionQueueServiceImpl.java:286-291`.
-  Verifica-se com 1 pulo declarado (motivo `DOR`) e 1 falta na janela da fila: razões separadas,
-  `DOR` marcado, severidade igual à de 2 não cumpridos. **Pendente (Q11, R9):** com essa severidade
-  (MEDIA) o item é cortado da fila (`CORTE_SEVERIDADE = ALTA`, `CoachAttentionQueueServiceImpl.java:72`
-  e `:128`), então o `DOR` marcado não chega ao treinador sem outro sinal ALTA.
+- **A8** (HND A4; Q9 decidida em 2026-12-21; Q11 decidida em 2026-12-22). O treinador vê a diferença,
+  em duas partes:
+  - **Sinal de aderência (Q9, continua valendo):** pulo declarado sai da razão de "não cumprido" e tem
+    razão própria, com o motivo declarado visível. O pulo declarado **continua contando no limiar** de
+    severidade do sinal de aderência (hoje ≥3 ALTA, 1-2 MEDIA,
+    `CoachAttentionSignalEvaluator.java:137-142`), sem mudança de limiar. A separação lê `pulado_em` e
+    `motivo_pulo` no mesmo filtro de `CoachAttentionQueueServiceImpl.java:286-291`; sem valor novo em
+    `TreinoExecucaoStatus`. A verificação da Q9 ("severidade igual à de 2 não cumpridos") vale **só
+    para o sinal de aderência**.
+  - **Sinal próprio de `DOR` (Q11):** pulo declarado com motivo `DOR` na janela da fila
+    (`JANELA_ADERENCIA_DIAS`, 14 dias, `CoachAttentionQueueServiceImpl.java:66`) gera um sinal próprio,
+    motivo novo em `MotivoAtencao` (nome de trabalho `PULO_DOR`), severidade ALTA, com a data do treino
+    como evidência. É o sinal que leva o `DOR` marcado ao treinador: ALTA passa o corte da fila
+    (`CORTE_SEVERIDADE`, `:72` e `:128`). Sem dedupe por supressão: a fila já consolida um item por
+    atleta (`montarItem`, `:171-237`), o sinal ALTA vira o principal sobre a aderência MEDIA e a
+    `ADERENCIA` fica em `motivos`; a data do pulo com `DOR` aparece uma vez nas evidências do item
+    (não repetida pelo sinal de aderência). O motivo novo exige rótulo e texto no front do treinador,
+    que renderiza por motivo (`REASON_LABEL` e `MOTIVO_TEXTO`, `coachInboxHelpers.ts:135` e `:148`;
+    union em `types/Coach.ts:140-149`), e entra nos motivos de conversa (`MOTIVOS_DE_ENGAJAMENTO`,
+    `:87`) e nos ignorados do `SugestaoCoachGeneratorJob` (`:58-60`), como `DOR_RECORRENTE`.
+  Verifica-se com 1 pulo declarado (motivo `DOR`) e 1 falta na janela da fila: o item aparece na fila
+  com severidade ALTA e motivo principal `PULO_DOR`; `ADERENCIA` em `motivos` com severidade MEDIA
+  (igual à de 2 não cumpridos) e razões separadas; a data do pulo com `DOR` aparece uma vez. E com 1
+  pulo declarado com motivo `CANSADO` e 1 falta: nenhum sinal próprio, item MEDIA cortado como hoje.
 - **A9** (HND A5). A declaração não altera treino já realizado nem reabre plano encerrado (N2 e N5
   preservados). Verifica-se por cenário.
 - **A10** (HND A6). `tasks.md` cobre o front (entrada e rótulo) e a trilha declarada deixa de dizer só
@@ -198,7 +240,9 @@ o A3 acima; os demais foram renumerados para não colidir:
 
 - **N1.** Declaração fora da janela (depois do `semanaFim` do plano, Q1): recusada com erro de
   negócio, sem gravar — mesmo que o plano ainda não esteja `CONCLUIDO` (encerramento pendente, R8). O
-  caso inverso (plano `CONCLUIDO` antes do fim do `semanaFim`) espera a Q12.
+  caso inverso (plano `CONCLUIDO` antes do fim do `semanaFim`) **aceita** a declaração até o fim do
+  `semanaFim` (Q12 (a), 2026-12-22): a data manda, a declaração só grava o treino e o plano continua
+  `CONCLUIDO`.
 - **N2.** Declaração para treino já `REALIZADO` (ou `PARCIAL`): não altera estado nem motivo.
 - **N3** (Q10 decidida). Declaração duplicada: um único registro de declaração por treino (um
   `pulado_em`, um motivo), sem estado novo. Dentro da janela a segunda declaração **sobrescreve o
@@ -206,10 +250,15 @@ o A3 acima; os demais foram renumerados para não colidir:
   `semanaFim` é recusada (N1). Hoje `pularHoje`
   regrava `pulado_em` numa segunda chamada (`AtletaTreinoHojeServiceImpl.java:74`); como a resposta
   vale para o mesmo treino, o pulo de hoje também passa a manter o primeiro `pulado_em` (task 2.9).
-- **N4.** Treino de dia passado de plano rejeitado ou em revisão: não recebe declaração. O que conta
-  como "em revisão" para o plano reaberto (visível ao atleta pelo predicado único) espera a Q13 (R13).
+- **N4** (Q13 (a), 2026-12-22). A declaração segue o predicado de visibilidade do atleta: plano
+  visível (`VISIVEL_AO_ATLETA`, `PlanoSemanalRepository.java:28-31`) **e** treino não congelado
+  (`TREINO_VISIVEL_AO_ATLETA`, `revisaoPendente = false`, `TreinoPlanejadoRepository.java:21`). Recusa
+  em plano rejeitado, em revisão inicial (`AGUARDANDO_REVISAO` sem `motivoReabertura`) e no treino
+  congelado de plano reaberto; aceita no treino não congelado de plano reaberto.
 - **N5.** Semana já encerrada (depois do `semanaFim`, Q1): declaração tardia é recusada e não reabre o
-  plano nem muda o estado dele (mesmo texto do cenário A9/N5 da spec).
+  plano nem muda o estado dele (mesmo texto do cenário A9/N5 da spec). Plano `CONCLUIDO` com o
+  `semanaFim` ainda por vir não é "semana encerrada" para a declaração (Q12): aceita, e o status do
+  plano não muda.
 - **N6.** Atleta sem plano na data: nada muda.
 - **N7** (revisão de 2026-12-21; Q2 decidida: derivar). Treino declarado e ainda `PENDENTE` quando o
   fechamento roda: o fechamento o marca `PERDIDO` e preserva `pulado_em` e `motivo_pulo`
@@ -309,6 +358,11 @@ HND-decisoes-onda-atleta-20261221 (seção 6).
   e do teto; (c) mantém: `DOR` só aparece quando o atleta já passa do corte por outro motivo.
   Recomendação: (a) — menor mudança, e "chega marcado" (Q9) só se cumpre se chegar. Muda o texto de
   verificação do A8 e o teste 1.7.
+  **Decidida em 2026-12-22 (fundador): (a).** Pulo declarado com motivo `DOR` gera sinal próprio de
+  severidade ALTA na fila do treinador, sem mexer no limiar da aderência. A Q9 **continua valendo**
+  para o sinal de aderência (declarado fora da razão "não cumprido", dentro do limiar; a verificação
+  "severidade igual à de 2 não cumpridos" é desse sinal); o `DOR` chega por sinal próprio. Levada ao
+  A8, ao cenário A8 da spec, ao design D4 e às tasks 1.7, 1.13, 2.3, 2.11, 3.8 e 3.9.
 - **Q12. Plano `CONCLUIDO` antes do fim do `semanaFim` aceita declaração?** (pre-mortem de 2026-12-22,
   R10). O plano vira `CONCLUIDO` sem olhar data quando todos os treinos estão `REALIZADO`/`PERDIDO`
   (`TreinoServiceImpl.java:258`, chamado de `:188`, `:476` e `:504`), e o treinador pode encerrar no
@@ -317,6 +371,10 @@ HND-decisoes-onda-atleta-20261221 (seção 6).
   Recomendação: (a) — coerente com a Q1 e previsível para o atleta; (b) traz de volta a referência por
   evento que a Q1 descartou e exige lock no plano (R11). Muda N1/N5, o cenário A9/N5 e os testes 1.2 e
   1.6.
+  **Decidida em 2026-12-22 (fundador): (a).** Com plano `CONCLUIDO` antes do domingo, a declaração é
+  aceita até o fim do `semanaFim`; a data manda. A declaração só grava o treino e não toca o status do
+  plano. Sem lock no plano: a task 2.8 deixa de travar o plano e o R11 fica sem efeito (ver R11).
+  Levada a N1, N5, cenários N1 e A9/N5 da spec, design D1 e testes 1.2 e 1.6.
 - **Q13. Plano reaberto pelo treinador aceita declaração?** (pre-mortem de 2026-12-22, R13). O
   predicado único `VISIVEL_AO_ATLETA` aceita `AGUARDANDO_REVISAO` reaberto
   (`PlanoSemanalRepository.java:28-31`); o congelamento é por treino (`revisaoPendente`,
@@ -325,6 +383,19 @@ HND-decisoes-onda-atleta-20261221 (seção 6).
   no reaberto, recusa no treino congelado, na revisão inicial e no rejeitado; (b) recusa qualquer
   `AGUARDANDO_REVISAO`, inclusive reaberto. Recomendação: (a) — é o predicado único da INI-04, e o
   atleta vê o treino. Muda N4 e o teste 1.6.
+  **Decidida em 2026-12-22 (fundador): (a).** Em plano reaberto pelo treinador, a declaração segue o
+  predicado de visibilidade do atleta: aceita nos treinos não congelados (`revisaoPendente = false`),
+  recusa nos congelados. Levada a N4, cenário N4 da spec, design D1 e tasks 1.6 e 2.1.
+
+Decisões de engenharia (tomadas no refine de 2026-12-22, sem objeção do fundador):
+
+- **E1.** A contagem de pulos declarados da Q6 vai só em `AderenciasSemanalDto`
+  (`/api/v1/atletas/me/aderencia`) e aparece só no bloco de aderência do atleta (`AdherenceBlock`);
+  `Aderencia4SemanasDto`, `AderenciaJanela` e os gráficos de aderência do treinador ficam como estão
+  (o treinador vê o pulo pela fila, A8). Resolve o "detalhe do DoR" do A3. Colide textualmente com
+  `fix-athlete-partial-execution` no mesmo record (ver Dependências).
+- **E2.** "Até o domingo" (Q1) é inclusivo e medido no "hoje" do atleta: aceita enquanto
+  `hoje(atleta) <= plano.semanaFim`, com `hoje` resolvido pelo `hojeResolver`, o mesmo do pulo de hoje.
 
 Premissas:
 
@@ -368,12 +439,19 @@ conferido no código nas mesmas versões:
 - **R9** (Codex R-1, confirmado). O `DOR` declarado não chega ao treinador no cenário do A8: 1 pulo + 1
   falta dá MEDIA (`CoachAttentionSignalEvaluator.java:142`), a severidade do item é a do sinal principal
   (`CoachAttentionQueueServiceImpl.java:215-217` e `:229`) e o corte descarta abaixo de ALTA (`:72`, `:128`).
-  Mitigação: decisão de produto, Q11 (task 0.6).
+  Mitigação: decisão de produto, Q11 (task 0.6). — 2026-12-22: Q11 (a), sinal próprio ALTA (A8, tasks
+  1.7, 1.13, 2.3, 2.11, 3.8, 3.9). Risco derivado: o front do treinador renderiza por motivo, e um
+  front publicado antes do motivo novo mostraria `undefined` no rótulo e no rascunho ao atleta (o
+  mesmo problema que fez o `DOR_RECORRENTE` nascer atrás de flag, `CoachAttentionQueueServiceImpl.java:92-97`).
+  Mitigação: o PR do front com o motivo novo vai para `main` junto ou antes do PR do backend (task
+  3.9); sem flag nova.
 - **R10** (Codex R-2, confirmado). `CONCLUIDO` pode ocorrer antes do `semanaFim`:
   `atualizarStatusDoPlano` conclui quando todos os treinos estão `REALIZADO`/`PERDIDO`, sem checar data
   (`TreinoServiceImpl.java:244-265`, `:258`; chamado em `:188`, `:476` e por `marcarTreinosPerdidos` em
   `:504`). Com a Q1 em data, o plano `CONCLUIDO` no meio da semana fica com a janela aberta até domingo,
   e N5/A9 ("plano encerrado") passam a ter duas leituras. Mitigação: decisão de produto, Q12 (task 0.7).
+  — 2026-12-22: Q12 (a); uma leitura só, a data. N5/A9 valem depois do `semanaFim`; antes dele o
+  plano `CONCLUIDO` aceita a declaração e não muda de status.
 - **R11** (Codex R-3, parcial). Fato confirmado: o encerramento só seleciona `PENDENTE`
   (`EncerramentoSemanaServiceImpl.java:188-197`, `TreinoPlanejadoRepository.java:35`) e, para treino já
   `PERDIDO`, só altera o plano (`:137-149`), lido sem lock (`findByIdAndTenantId`); a declaração só
@@ -382,6 +460,12 @@ conferido no código nas mesmas versões:
   data, e o resultado — plano `CONCLUIDO` com declaração gravada até o domingo — é coerente); com a Q12
   em (b) a declaração precisa travar o plano (`findByIdAndTenantIdForUpdate`,
   `PlanoSemanalRepository.java:148-150`) e o encerramento também. Mitigação: task 2.8 conforme Q12.
+  — 2026-12-22: Q12 em (a), **R11 sem efeito**, sem lock no plano. Por quê: a validação da janela é
+  `hoje(atleta) <= plano.semanaFim` e não lê o status do plano; a declaração só grava o treino. O
+  encerramento que concorre com ela só muda o plano (para treino já `PERDIDO`) ou o treino `PENDENTE`
+  (essa é a disputa R7, arbitrada pelo `@Version` do treino). Qualquer ordem entre declaração e
+  `CONCLUIDO` termina no mesmo estado coerente: plano `CONCLUIDO`, declaração gravada. A task 2.8
+  fica só com a R7.
 - **R12** (Codex R-4, confirmado). O hero lê `AtletaHomeDto.ProximoTreino`, que expõe só `statusTreino`
   e `motivoPulo` (`AtletaHomeDto.java:98-104`, montado em `AtletaProgressServiceImpl.java:282-292`), sem
   `puladoEm`; `selectTodayState.ts:23` não tem como separar declarado sem motivo de não declarado (R6).
@@ -389,6 +473,7 @@ conferido no código nas mesmas versões:
 - **R13** (Codex R-5, confirmado). "Em revisão" ≠ invisível: `VISIVEL_AO_ATLETA` aceita plano reaberto
   em `AGUARDANDO_REVISAO` (`PlanoSemanalRepository.java:28-31`), e o congelamento é por treino
   (`TreinoPlanejadoRepository.java:21`). Mitigação: decisão de produto, Q13 (task 0.8).
+  — 2026-12-22: Q13 (a); N4 reescrito com os dois predicados (plano e treino), teste 1.6.
 - **R14** (Codex R-6, confirmado). Treino passado sem etapas e sem realizado não abre o drawer, só
   expande a linha (`WeekAgendaRow.tsx:60-66`); a linha expandida só oferece ação no dia de hoje
   (`:174`). Uma entrada só no `WorkoutDetailDrawer` não alcança esses dias. Mitigação: engenharia, a

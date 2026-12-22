@@ -8,9 +8,10 @@
 > conferência do `tasks.md` e a métrica de sucesso é leitura pós-deploy (`## Validação pós-deploy` do
 > `tasks.md`); nenhum dos dois vive aqui. Respostas do fundador de 2026-12-21
 > (HND-decisoes-onda-atleta-20261221) aplicadas: Q2, Q3, Q6, Q8, Q9 e Q10. Q1 decidida em 2026-12-22:
-> a janela fecha na data `semanaFim` (domingo), não no evento `CONCLUIDO`; Q10 confirmada. Abertas do
-> pre-mortem de 2026-12-22: Q11 (`DOR` abaixo do corte da fila), Q12 (plano `CONCLUIDO` antes do
-> `semanaFim`) e Q13 (plano reaberto); os trechos marcados com elas esperam a resposta.
+> a janela fecha na data `semanaFim` (domingo), não no evento `CONCLUIDO`; Q10 confirmada. Do
+> pre-mortem de 2026-12-22, decididas no mesmo dia (fundador, todas opção (a)): Q11 (`DOR` declarado
+> gera sinal próprio ALTA na fila), Q12 (plano `CONCLUIDO` antes do `semanaFim` aceita até o fim do
+> `semanaFim`) e Q13 (plano reaberto segue o predicado de visibilidade do atleta).
 >
 > **Declarado** = `pulado_em` preenchido. O motivo é opcional no contrato atual
 > (`PularTreinoInputDto`), então `motivo_pulo` é detalhe da declaração, não o marcador (revisão de
@@ -20,9 +21,12 @@
 
 O atleta DEVE poder declarar pulo para um treino de dia passado dentro da janela — até o fim do dia
 `semanaFim` do plano, inclusive, no "hoje" do atleta; depois disso NÃO aceita, mesmo que o plano ainda
-não esteja `CONCLUIDO` (Q1; plano `CONCLUIDO` antes do `semanaFim` conforme Q12) —, gravando `pulado_em` e o motivo quando informado, a partir de uma entrada na agenda da
+não esteja `CONCLUIDO` (Q1); e aceita até o fim do `semanaFim` mesmo com o plano já `CONCLUIDO`
+antes dele, sem mudar o status do plano (Q12) —, gravando `pulado_em` e o motivo quando informado, a partir de uma entrada na agenda da
 semana ou no detalhe do dia. A recusa de `PARCIAL` é guarda própria desta declaração: o pulo de hoje
-recusa só `REALIZADO`/`CONCLUIDO` e não serve de garantia.
+recusa só `REALIZADO`/`CONCLUIDO` e não serve de garantia. A declaração segue o predicado de
+visibilidade do atleta: plano visível (`VISIVEL_AO_ATLETA`) e treino não congelado
+(`revisaoPendente = false`) (Q13).
 
 #### Scenario: A1 — declaração retroativa
 - **Given** um treino planejado `PENDENTE`, ou `PERDIDO` sem declaração, de dia passado dentro da janela
@@ -47,6 +51,24 @@ recusa só `REALIZADO`/`CONCLUIDO` e não serve de garantia.
   com o plano `CONCLUIDO` ou ainda não encerrado)
 - **When** o atleta tenta declarar pulo
 - **Then** a operação é recusada com erro de negócio, sem gravar, e a entrada não é oferecida na tela
+
+#### Scenario: Q12 — plano CONCLUIDO antes do semanaFim
+- **Given** um plano que passou a `CONCLUIDO` antes do `semanaFim` (todos os treinos `REALIZADO` ou
+  `PERDIDO`) e um treino `PERDIDO` sem declaração desse plano
+- **When** o atleta declara o pulo com o "hoje" do atleta ainda no `semanaFim` ou antes
+- **Then** `pulado_em` (e o motivo, se informado) é gravado, e o plano continua `CONCLUIDO`
+
+#### Scenario: N4 — plano reaberto, treino congelado e não congelado (Q13)
+- **Given** um plano reaberto pelo treinador (`AGUARDANDO_REVISAO` com `motivoReabertura`), visível ao
+  atleta, com um treino passado congelado (`revisaoPendente = true`) e outro não congelado, ambos
+  dentro da janela
+- **When** o atleta declara o pulo de cada um
+- **Then** a declaração do não congelado é gravada; a do congelado é recusada sem gravar
+
+#### Scenario: N4 — plano rejeitado ou em revisão inicial
+- **Given** um treino passado de plano rejeitado ou em `AGUARDANDO_REVISAO` sem reabertura
+- **When** o atleta tenta declarar pulo
+- **Then** a operação é recusada sem gravar
 
 #### Scenario: N2 — treino já realizado
 - **Given** um treino `REALIZADO` ou `PARCIAL`
@@ -82,10 +104,23 @@ valor novo em `TreinoExecucaoStatus` (Q2).
 #### Scenario: A8 — fila do treinador separa pulo de falta
 - **Given** na janela da fila de atenção um treino `PERDIDO` declarado e um sem declaração
 - **When** a fila do treinador é calculada para o atleta
-- **Then** o pulo declarado sai da razão de "não cumprido" e tem razão própria com o motivo declarado;
-  motivo `DOR` aparece marcado; o pulo declarado continua contando no limiar de severidade do sinal
-  (1 declarado + 1 falta = mesma severidade de 2 não cumpridos) (Q9). Como o `DOR` chega ao treinador
-  quando essa severidade fica abaixo do corte da fila (ALTA) é a Q11, pendente
+- **Then** no sinal de aderência o pulo declarado sai da razão de "não cumprido" e tem razão própria
+  com o motivo declarado, e continua contando no limiar de severidade desse sinal (1 declarado + 1
+  falta = mesma severidade de 2 não cumpridos) (Q9, que continua valendo para a aderência)
+
+#### Scenario: A8 — pulo declarado com DOR chega ao treinador (Q11)
+- **Given** na janela da fila de atenção um treino `PERDIDO` declarado com motivo `DOR` e uma falta,
+  e nenhum outro sinal do atleta
+- **When** a fila do treinador é calculada
+- **Then** o atleta aparece na fila com severidade ALTA e motivo principal próprio do pulo com `DOR`
+  (rótulo legível no front do treinador); `ADERENCIA` segue entre os motivos com a severidade da Q9;
+  a data do pulo com `DOR` aparece uma única vez nas evidências
+
+#### Scenario: A8 — pulo declarado sem DOR não gera sinal próprio
+- **Given** na janela um treino `PERDIDO` declarado com motivo `CANSADO` (ou sem motivo) e uma falta
+- **When** a fila é calculada
+- **Then** não há sinal próprio; o item tem só o sinal de aderência (MEDIA) e fica abaixo do corte,
+  como hoje
 
 #### Scenario: A4 — fechamento preservado
 - **Given** treinos pendentes elegíveis sem declaração
@@ -126,7 +161,8 @@ A declaração NÃO DEVE alterar treino já realizado nem reabrir plano encerrad
 - **Given** um plano cujo `semanaFim` já passou no "hoje" do atleta
 - **When** o atleta tenta declarar pulo tardio
 - **Then** a declaração é recusada (Q1: depois do `semanaFim` não aceita), o plano não é reaberto e
-  nada muda no treino nem no plano. Plano `CONCLUIDO` com o `semanaFim` ainda não passado: conforme Q12
+  nada muda no treino nem no plano. Plano `CONCLUIDO` com o `semanaFim` ainda não passado não é
+  semana encerrada: aceita a declaração e o plano não muda de status (Q12, cenário acima)
 
 #### Scenario: A9 — realizado preservado
 - **Given** um treino `REALIZADO` vinculado a um `TreinoRealizado`

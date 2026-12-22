@@ -46,15 +46,29 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       — 2026-12-22, terceira rodada (Codex, backend `621e6fd`, front `85eb2ab`): **concluído, veredito
       NO-GO**. 7 achados, cada um conferido no código: 6 confirmados (R-1, R-2, R-4 a R-7) e 1 parcial
       (R-3), nenhum refutado; entram no `proposal.md` como R9 a R15. Engenharia: R12 (tasks 1.12,
-      2.10, 3.4), R14 (3.3, 3.5), R15 (1.8, 2.4, 3.6, 3.7), R11 (2.8, conforme Q12). Produto: Q11 (R9),
+      2.10, 3.4), R14 (3.3, 3.5), R15 (1.8, 2.4, 3.6, 3.7), R11 (2.8, conforme Q12; sem efeito com a Q12
+      em (a), 2026-12-22). Produto: Q11 (R9),
       Q12 (R10), Q13 (R13). A disputa R7 continua sem resultado definido.
-- [ ] 0.6 Decisão do fundador — Q11: como o `DOR` declarado chega ao treinador quando a severidade
+- [x] 0.6 Decisão do fundador — Q11: como o `DOR` declarado chega ao treinador quando a severidade
       fica abaixo do corte da fila (R9). Muda o A8 e o teste 1.7. Sem ela o DoR não passa.
-- [ ] 0.7 Decisão do fundador — Q12: plano `CONCLUIDO` antes do fim do `semanaFim` aceita declaração
+      — 2026-12-22: **(a)**, pulo declarado com `DOR` gera sinal próprio ALTA (motivo novo em
+      `MotivoAtencao`), sem mexer no limiar da aderência; a Q9 segue valendo para o sinal de
+      aderência. Levada ao A8, spec, design D4, R9 e tasks 1.7, 1.13, 2.3, 2.11, 3.8, 3.9.
+- [x] 0.7 Decisão do fundador — Q12: plano `CONCLUIDO` antes do fim do `semanaFim` aceita declaração
       (R10). Muda N1/N5 e os testes 1.2 e 1.6, e decide se a 2.8 trava o plano (R11). Sem ela o DoR não
-      passa.
-- [ ] 0.8 Decisão do fundador — Q13: plano reaberto (visível ao atleta) aceita declaração nos treinos
-      não congelados (R13). Muda N4 e o teste 1.6. Sem ela o DoR não passa.
+      passa. — 2026-12-22: **(a)**, aceita até o fim do `semanaFim`; a data manda, o plano não muda de
+      status. Sem lock no plano: 2.8 fica só com a R7, R11 sem efeito (proposal, R11).
+- [x] 0.8 Decisão do fundador — Q13: plano reaberto (visível ao atleta) aceita declaração nos treinos
+      não congelados (R13). Muda N4 e o teste 1.6. Sem ela o DoR não passa. — 2026-12-22: **(a)**,
+      segue o predicado de visibilidade: aceita treino com `revisaoPendente = false`, recusa o
+      congelado. Levada a N4, spec, design D1 e tasks 1.6, 2.1.
+- [x] 0.9 Registrar as decisões de engenharia sem objeção do fundador e a ordem de merge com
+      `fix-athlete-partial-execution`. — 2026-12-22: E1 (contagem de pulos só em
+      `AderenciasSemanalDto` e no bloco de aderência do atleta) e E2 ("até o domingo" inclusivo no
+      "hoje" do atleta) no `proposal.md`; colisão em `AderenciasSemanalDto` (lá a contagem vira
+      decimal) registrada em Dependências, com `fix-athlete-partial-execution` mergeando primeiro.
+- [ ] 0.10 Resultado da disputa declaração × fechamento no mesmo treino `PENDENTE` (R7) definido na
+      spec. Único item ainda aberto do DoR em 2026-12-22.
 
 ## 1. RED — backend
 
@@ -62,8 +76,10 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       a partir de `PENDENTE` e de `PERDIDO` sem declaração em plano não fechado (A1, A5).
 - [ ] 1.2 Teste: depois do `semanaFim` (hoje do atleta em `semanaFim` + 1) é recusado sem gravar,
       com o plano `CONCLUIDO` e com o plano ainda não encerrado; no próprio `semanaFim` é aceito (N1,
-      N5, Q1). Plano `CONCLUIDO` antes do `semanaFim`: conforme Q12 (0.7).
-      verify: os três casos de fronteira com `Clock` fixo; nenhuma linha alterada nos recusados
+      N5, Q1). Plano `CONCLUIDO` antes do `semanaFim`, hoje do atleta ainda no `semanaFim`: aceito,
+      grava a declaração e o plano continua `CONCLUIDO` (Q12 (a)).
+      verify: os quatro casos de fronteira com `Clock` fixo; nenhuma linha alterada nos recusados;
+      no caso Q12, `status` e `version` do plano inalterados
 - [ ] 1.3 Teste: treino `REALIZADO` ou `PARCIAL` não aceita declaração; vínculo e realizado intactos
       (N2, A9). O caso `PARCIAL` exercita a guarda nova da declaração retroativa, não herdada de
       `pularHoje`, que aceita `PARCIAL` (R5).
@@ -71,10 +87,20 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       janela o motivo é sobrescrito e o primeiro `pulado_em` mantido, inclusive no pulo de hoje
       repetido; depois do fechamento é recusada (N3, Q10).
 - [ ] 1.5 Teste: fechamento semanal distingue pulo declarado de não executado (A2, A4).
-- [ ] 1.6 Teste: plano rejeitado ou em revisão não recebe declaração (N4); plano encerrado não é
-      reaberto pela declaração (N5, A9).
-- [ ] 1.7 Teste: fila de atenção com 1 pulo declarado (motivo `DOR`) e 1 falta dá razões separadas,
-      motivo visível, `DOR` marcado e severidade igual à de 2 não cumpridos (A8, Q9).
+- [ ] 1.6 Teste: plano rejeitado ou em revisão inicial (`AGUARDANDO_REVISAO` sem `motivoReabertura`)
+      não recebe declaração; plano reaberto aceita no treino não congelado e recusa no congelado (N4,
+      Q13); plano encerrado não é reaberto pela declaração (N5, A9).
+      verify: plano reaberto com dois treinos passados na janela, um com `revisaoPendente = true` e
+      outro com `false`: o segundo grava `pulado_em`, o primeiro é recusado sem alterar linha
+- [ ] 1.7 Teste: sinal de aderência com 1 pulo declarado (motivo `DOR`) e 1 falta dá razões
+      separadas, motivo visível e severidade igual à de 2 não cumpridos (A8, Q9 — vale para o sinal
+      de aderência).
+- [ ] 1.13 Teste: pulo declarado com `DOR` gera sinal próprio ALTA e chega à fila (A8, Q11, R9).
+      verify: atleta com 1 pulo `DOR` e 1 falta na janela de 14 dias e nenhum outro sinal aparece em
+      `getAttentionQueue` com `severity` ALTA e `primaryReason` = motivo novo, `ADERENCIA` em
+      `motivos`, e a evidência da data do pulo com `DOR` uma única vez; com motivo `CANSADO` (ou sem
+      motivo) no lugar de `DOR`, nenhum sinal próprio e o atleta fora da fila; o
+      `SugestaoCoachGeneratorJob` ignora o item sem logar "sem mapeamento"
 - [ ] 1.8 Teste: aderência de semana com 1 pulo declarado e 1 falta tem o mesmo número que sem
       declaração e expõe contagem de pulos declarados = 1 em `AderenciasSemanalDto` (A3, Q3, Q6, R15).
       verify: `GET /api/v1/atletas/me/aderencia` devolve o campo novo com 1; `totalPlanejado` e
@@ -91,11 +117,12 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 ## 2. GREEN — backend
 
-- [ ] 2.1 Escrita da declaração retroativa com validação de janela (Q1), estado e visibilidade;
-      duplicada sobrescreve o motivo e mantém `pulado_em` (Q10).
+- [ ] 2.1 Escrita da declaração retroativa com validação de janela (Q1, E2: `hoje(atleta) <=
+      semanaFim`, sem ler o status do plano, Q12), estado e visibilidade (plano visível e treino não
+      congelado, Q13); duplicada sobrescreve o motivo e mantém `pulado_em` (Q10).
 - [ ] 2.2 Leitura: pulo declarado derivado de `PERDIDO` + `pulado_em`, sem valor novo no enum (Q2).
 - [ ] 2.3 Fila de atenção separa pulo declarado de não executado, mostra o motivo, marca `DOR` e mantém
-      o declarado no limiar (A8, Q9). Mesmas linhas de `fix-athlete-partial-execution`
+      o declarado no limiar do sinal de aderência (A8, Q9). Mesmas linhas de `fix-athlete-partial-execution`
       (`CoachAttentionQueueServiceImpl.java:286-291`, `CoachAttentionSignalEvaluator.java:137-148`).
 - [ ] 2.4 Aderência: número inalterado; contagem de pulos declarados exposta ao lado do número (A3,
       Q6), em `AderenciasSemanalDto` (campo aditivo; R15).
@@ -104,15 +131,21 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 2.6 Leitores (resposta, fila, contagem) usam `pulado_em` como marcador da declaração, não
       `motivo_pulo` (R6).
 - [ ] 2.7 Guarda de `PARCIAL` explícita no caminho da declaração retroativa (R5).
-- [ ] 2.8 Resultado da disputa declaração × fechamento implementado como definido no DoR (R7). Se a
-      Q12 recusar plano `CONCLUIDO`, a declaração e o encerramento travam o plano
-      (`findByIdAndTenantIdForUpdate`), porque os `@Version` do treino e do plano não se cruzam (R11).
-      verify: 1.11 verde; com a Q12 em "recusa", o teste de duas transações cobre treino já `PERDIDO`
+- [ ] 2.8 Resultado da disputa declaração × fechamento implementado como definido no DoR (R7, 0.10).
+      Sem lock no plano: a Q12 foi decidida em (a) em 2026-12-22 e a janela não lê o status do plano
+      (R11 sem efeito).
+      verify: 1.11 verde
 - [ ] 2.9 `pularHoje` mantém o primeiro `pulado_em` numa segunda declaração do mesmo treino (hoje
       regrava, `AtletaTreinoHojeServiceImpl.java:74`) (Q10).
 - [ ] 2.10 `puladoEm` em `AtletaHomeDto.ProximoTreino` (`AtletaHomeDto.java:98-104`), preenchido em
       `AtletaProgressServiceImpl.java:282-292` (R12).
       verify: 1.12 verde
+- [ ] 2.11 Sinal próprio do pulo com `DOR`: valor novo em `MotivoAtencao` (nome de trabalho
+      `PULO_DOR`, com `suggestedAction` de conversa), método no `CoachAttentionSignalEvaluator` com
+      severidade ALTA e a data do pulo como evidência, chamado em `montarItem` com os pulos já lidos no
+      filtro de `contarNaoCumpridos` (sem query nova); evidência do dia com `DOR` emitida só por ele;
+      motivo novo em `MOTIVOS_IGNORADOS` do `SugestaoCoachGeneratorJob` (A8, Q11).
+      verify: 1.13 e 1.7 verdes; limiar de `avaliarAderencia` inalterado (≥3 ALTA, 1-2 MEDIA)
 
 ## 3. Front (RED → GREEN)
 
@@ -137,6 +170,15 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 3.7 Campo da contagem em `AthleteAderencia` (`types/AthleteProgress.ts`), em
       `buildProgressReadings.ts` e em `AdherenceBlock.tsx` (R15).
       verify: 3.6 verde
+- [ ] 3.8 Teste: a fila do treinador mostra o motivo novo com rótulo e texto próprios, sem
+      `undefined`, no item, no painel e no rascunho de contato; a ação primária é "Contatar atleta"
+      (A8, Q11).
+      verify: `REASON_LABEL`, `MOTIVO_TEXTO` e `resolvePrimaryAction` com o motivo novo; `tsc` acusa
+      `Record` incompleto se faltar a chave
+- [ ] 3.9 Motivo novo na union de `types/Coach.ts` (`:140-149`), em `REASON_LABEL` e `MOTIVO_TEXTO`
+      (`coachInboxHelpers.ts:135`, `:148`) e em `MOTIVOS_DE_ENGAJAMENTO` (`:87`) (A8, Q11, R9). O PR do
+      front vai a `main` junto ou antes do PR do backend.
+      verify: 3.8 verde
 
 ## 4. Verificação
 

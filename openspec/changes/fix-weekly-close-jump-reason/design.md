@@ -16,6 +16,7 @@
 > do atleta), não no evento `CONCLUIDO`; o buraco de até 3 dias até o encerramento é risco aceito
 > (R8). Q10 confirmada. Pre-mortem do Codex incorporado no `proposal.md` (R9 a R15); Q11 (DOR abaixo
 > do corte da fila, D4), Q12 (plano `CONCLUIDO` antes do domingo, D1) e Q13 (plano reaberto, D1) abertas.
+> **2026-12-22, DoR:** Q11, Q12 e Q13 decididas pelo fundador, todas opção (a) — ver D1 e D4.
 
 ## D1. Escrita da declaração retroativa (Q1)
 
@@ -51,10 +52,11 @@ conflito otimista; qual vence (declaração recusada com 409 e repetida pelo atl
 serviço) não está definido e precisa estar na spec antes do GREEN, com teste de duas transações.
 
 Com a Q1 em data (2026-12-22), a validação da janela é `hoje(atleta) <= plano.semanaFim`, sem ler o
-status do plano. Dois casos dependem do fundador: plano `CONCLUIDO` antes do fim do `semanaFim` (Q12;
-se a resposta for recusar, a declaração passa a ler o plano e precisa de
-`findByIdAndTenantIdForUpdate` para não disputar com o encerramento sem árbitro, R11) e plano
-reaberto visível ao atleta (Q13).
+status do plano. Decididos em 2026-12-22: plano `CONCLUIDO` antes do fim do `semanaFim` **aceita**
+(Q12 (a)); a declaração só grava o treino, o plano não muda de status e não há lock no plano (R11 sem
+efeito: a janela não lê o status do plano). Plano reaberto (Q13 (a)): a busca do treino usa os dois
+predicados de visibilidade, `VISIVEL_AO_ATLETA` (plano) e `TREINO_VISIVEL_AO_ATLETA`
+(`revisaoPendente = false`), como `planejadoDeHoje`; treino congelado é recusado.
 
 ## D2. Representação do estado (Q2)
 
@@ -99,6 +101,17 @@ tocadas por `fix-athlete-partial-execution` (PARCIAL).
 Corte da fila (R9): o item só é exibido com severidade ALTA ou mais
 (`CoachAttentionQueueServiceImpl.java:72`, `:128`). Com a Q9 (declarado no limiar), 1 pulo com `DOR` +
 1 falta dá MEDIA e o item não aparece; como fazer o `DOR` chegar é a Q11.
+
+Q11 decidida em 2026-12-22, opção (a): novo valor em `MotivoAtencao` (nome de trabalho `PULO_DOR`,
+peso acima de `ADERENCIA`) e um método no `CoachAttentionSignalEvaluator` que recebe os pulos
+declarados com `DOR` da janela de 14 dias (já carregados no mesmo filtro de `contarNaoCumpridos`, sem
+query nova) e devolve sinal ALTA com a data de cada um como evidência. `montarItem` já consolida um
+item por atleta: o sinal novo vira o principal e `ADERENCIA` (Q9, inalterada) fica em `motivos`. A
+evidência do dia com `DOR` é emitida só pelo sinal novo, para não aparecer duas vezes. Consumidores do
+enum: `SugestaoCoachGeneratorJob` (entra em `MOTIVOS_IGNORADOS`, como `DOR_RECORRENTE`; sem isso loga
+"sem mapeamento") e o front do treinador (`types/Coach.ts`, `REASON_LABEL`, `MOTIVO_TEXTO`,
+`MOTIVOS_DE_ENGAJAMENTO` em `coachInboxHelpers.ts`). O enum não é persistido (nenhuma migration o
+cita). O front com o motivo novo vai a `main` junto ou antes do backend (R9).
 
 ## D5. Entrada no front (A6, A7)
 
