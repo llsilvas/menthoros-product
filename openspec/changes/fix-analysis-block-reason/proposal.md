@@ -49,6 +49,11 @@ HIGH · TWO_ROUTES.
   **D6**, sem change aberta. Q11: análise pronta continua visível depois de 30 dias; a janela corta só
   o disparo (→ task 2.7). Q6 confirmada sem objeção: o treinador vê o fato da retenção, não o texto.
   Seguem abertas no DoR a 0.9, a 0.4, a 0.6 e a 0.7. `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.
+- 2026-12-22 (DoR): **0.9 decidida** pelo fundador. Atleta: treino sem RPE e fora da janela = "sem
+  análise" (→ A6, N8). Treinador: treino com RPE, fora da janela e sem análise ganha o quinto rótulo
+  "Fora da janela de análise", derivado de `data_treino` sem coluna nova, em vez de cair em
+  "indisponível" depois de 12 consultas (→ Q3, A14; tasks 1.13, 2.8, 3.7). Seguem abertas no DoR a
+  0.4, a 0.6 e a 0.7. `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.
 - Gap **não** fecha no merge.
 
 ## Problema
@@ -169,7 +174,8 @@ renumerados aqui para não colidir):
   - **"sem análise"**: bloqueado (validador ou classificador), vazio, falha, ou com relato fora da
     janela de idade sem análise pronta (`WorkoutAnalysisEligibility.java:43-44`; Q5 lida com a Q11:
     vale para o treino que nunca teve análise pronta).
-  O treino sem RPE e fora da janela está pendente (0.9).
+  O treino **sem** RPE e fora da janela também é "sem análise" (0.9, decidida em 2026-12-22): um
+  relato enviado ali não dispara análise, então "aguardando relato" seria falso (N8).
   **Fora do A6 (Q10, 2026-12-22):** o realizado avulso (sem `treino_planejado_id`) de dia passado. O
   backend devolve o estado dele se consultado, mas o app não tem caminho até ele
   (`RecentTrainingsList.tsx:45`, `WorkoutDetailDrawer.tsx:44`); dar entrada é a derivada D6.
@@ -184,6 +190,13 @@ renumerados aqui para não colidir):
   leitura que o treinador já tem (`GET /api/v1/analises/treino/{id}` e o `ExecucaoAnaliseBanner`)
   distingue bloqueado, vazio, falha e sem relato, com o motivo na bloqueada, no vocabulário de
   treinador e suporte da Q3. Sem fila nova. Verifica-se com um cenário do treinador.
+- **A14** (0.9, decidida em 2026-12-22). Na mesma leitura do treinador, o treino **com** RPE, com
+  `data_treino` anterior a hoje menos `maxIdadeDias` e sem análise `COMPLETED` nem `FAILED` (inclusive
+  com linha `PENDING` presa) aparece como **"Fora da janela de análise"** na primeira consulta, sem
+  polling e sem cair em "indisponível". Derivado de `data_treino` pela mesma regra do disparo
+  (`WorkoutAnalysisEligibility.java:43-44`), sem coluna nova. Análise existente, em qualquer idade, é
+  mostrada como hoje. Treino sem RPE segue "sem relato" em qualquer idade. Verifica-se com teste de
+  serviço e teste do hook.
 - **A9** (HND A4). O texto público não carrega motivo interno do validador nem do classificador (N4
   preservado). Verifica-se por revisão.
 - **A11** (Q7, decidida em 2026-12-21). O estado "aguardando relato" leva ao "Como foi?" existente
@@ -226,6 +239,8 @@ renumerados aqui para não colidir):
   "aguardando relato" nem "em análise" (Q5), inclusive se houver linha `PENDING` presa.
 - **N7.** Treino fora da janela **com** análise `COMPLETED` e bloco publicado: a análise continua
   sendo devolvida (Q11, decidida em 2026-12-22). Hoje some no 31º dia.
+- **N8.** Treino **sem** RPE e fora da janela de idade: o atleta vê "sem análise", nunca "aguardando
+  relato" (0.9, decidida em 2026-12-22); o treinador vê "sem relato", como hoje.
 - **N5.** Recurso desligado (`athlete-message.enabled = false`): comportamento atual preservado, sem
   estado novo ao atleta. Acrescentado no refine.
 
@@ -283,6 +298,10 @@ e o recorte da change, não os substitui. Todas são do fundador.
   vocabulário. Atleta: "aguardando relato", "em análise", "sem análise". Treinador e suporte:
   bloqueado, vazio, falha, sem relato. Coerente com o bloco 1: nada novo no enum de execução. → A6,
   A7, A8, N4.
+  **Quinto rótulo do treinador (fundador, 2026-12-22, task 0.9):** "Fora da janela de análise", para
+  o treino com RPE, fora da janela de `maxIdadeDias` e sem análise. Derivado de `data_treino`, sem
+  coluna nova e sem valor no enum de execução. O atleta não ganha estado novo: o caso é "sem análise".
+  → A14, N8.
 - **Q4. Fora do DoR.** A proposta derivada (handoff, seção 8: pedir o relato na atividade importada)
   vira candidata a Gate 3? É decisão de roadmap, não entra nesta change em nenhum caso, e o DoR não
   espera por ela.
@@ -298,6 +317,8 @@ e o recorte da change, não os substitui. Todas são do fundador.
   janela") cobre o caso, mas a pergunta foi feita para o treino com relato; confirmar no DoR. Do lado
   do treinador, a Q3 não tem estado para "fora da janela" (hoje o hook cai em `indisponivel` depois de
   12 consultas, `useAnaliseTreinoRealizado.ts:60-65`); também a confirmar no DoR.
+  **Decidido em 2026-12-22 (fundador, task 0.9):** sem RPE e fora da janela = "sem análise" para o
+  atleta (N8); do lado do treinador, rótulo próprio "Fora da janela de análise" (Q3, A14).
 
 Acrescentadas na revisão de produto de 2026-12-21 (também do fundador; nenhuma vira critério de
 aceite):

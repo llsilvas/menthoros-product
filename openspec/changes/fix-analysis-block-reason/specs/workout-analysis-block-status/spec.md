@@ -56,6 +56,11 @@ público da Q3: "aguardando relato", "em análise" ou "sem análise".
 - **When** o atleta consulta a leitura
 - **Then** o estado é "sem análise", nunca "aguardando relato" nem "em análise"
 
+#### Scenario: N8 — sem relato fora da janela de idade (0.9, decidida em 2026-12-22)
+- **Given** um treino realizado sem RPE, com `data_treino` anterior a hoje menos `maxIdadeDias`
+- **When** o atleta consulta a leitura
+- **Then** o estado é "sem análise", nunca "aguardando relato"; o treinador vê "sem relato", como hoje
+
 #### Scenario: N7 — análise pronta depois da janela (Q11, decidida em 2026-12-22)
 - **Given** um treino realizado com `data_treino` anterior a hoje menos `maxIdadeDias` e análise
   `COMPLETED` com bloco publicado
@@ -108,8 +113,8 @@ público da Q3: "aguardando relato", "em análise" ou "sem análise".
 ## Requirement: O diagnóstico chega a quem pode agir (Q2)
 
 A leitura que o treinador já tem (`GET /api/v1/analises/treino/{id}` e o `ExecucaoAnaliseBanner`)
-DEVE distinguir bloqueado, vazio, falha e sem relato (vocabulário de treinador e suporte da Q3), sem
-fila nova. É a exceção declarada ao "não muda o fluxo do coach" do `proposal.md` (Q2 decidida em
+DEVE distinguir bloqueado, vazio, falha, sem relato e fora da janela de análise (vocabulário de
+treinador e suporte da Q3; o quinto rótulo por decisão de 2026-12-22), sem fila nova. É a exceção declarada ao "não muda o fluxo do coach" do `proposal.md` (Q2 decidida em
 2026-12-21).
 
 #### Scenario: A13 — mensagem da IA retida por sugerir mudança de plano (Q6, decidida em 2026-12-22)
@@ -125,6 +130,14 @@ fila nova. É a exceção declarada ao "não muda o fluxo do coach" do `proposal
 - **When** o treinador consulta `GET /api/v1/analises/treino/{id}` de cada uma
 - **Then** cada resposta traz um desfecho diferente (falha, bloqueado, vazio), e a bloqueada traz o
   motivo; a tela mostra cada um em vez de esconder a falha
+
+#### Scenario: A14 — treinador vê "Fora da janela de análise" (0.9, decidida em 2026-12-22)
+- **Given** um treino realizado com RPE, com `data_treino` anterior a hoje menos `maxIdadeDias` e sem
+  análise `COMPLETED` nem `FAILED` (sem linha, ou com linha `PENDING` presa)
+- **When** o treinador consulta `GET /api/v1/analises/treino/{id}` e abre o `ExecucaoAnaliseBanner`
+- **Then** a resposta traz o desfecho "fora da janela", derivado de `data_treino` sem coluna nova, e a
+  tela mostra "Fora da janela de análise" já na primeira consulta, sem polling e sem "indisponível";
+  um treino da mesma idade com análise `COMPLETED` ou `FAILED` é mostrado como hoje
 
 #### Scenario: A8 — treinador vê "sem relato"
 - **Given** um treino realizado sem RPE

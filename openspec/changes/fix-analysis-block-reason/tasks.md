@@ -1,6 +1,6 @@
 # Tasks: fix-analysis-block-reason
 
-`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (2026-12-22: Q6 decidida e pre-mortem feito; seguram o DoR a 0.9, a 0.10, a 0.11, a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.10 e 0.11 decididas, seguram a 0.9, a 0.4, a 0.6 e a 0.7). O gap não fecha no merge.
+`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (2026-12-22: Q6 decidida e pre-mortem feito; seguram o DoR a 0.9, a 0.10, a 0.11, a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.10 e 0.11 decididas, seguram a 0.9, a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.9 decidida, seguram a 0.4, a 0.6 e a 0.7). O gap não fecha no merge.
 
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 `src/features/athlete` e `src/features/coach` (Q2 decidida: sim).
@@ -35,7 +35,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       — 2026-12-22: **sim**, o treinador vê, na leitura existente, que a mensagem da IA foi retida por
       sugerir mudança de plano (→ A13). 1.11, 2.4 e 3.5 ficam. Mostra o fato, não o texto retido (não é
       persistido, `WorkoutAnalysisListener.java:240,258-259`).
-- [ ] 0.9 Confirmar o estado público do treino sem RPE e fora da janela (a Q5 decidiu o caso com
+- [x] 0.9 Confirmar o estado público do treino sem RPE e fora da janela (a Q5 decidiu o caso com
       relato) e o estado do treinador para "fora da janela" (Q3 não tem um).
       — 2026-12-22, proposta (não confirmada): **atleta**, sem RPE e fora da janela = "sem análise",
       por consequência da Q3 (só três estados), da Q5 e da Q11 (a janela corta o disparo: um relato ali
@@ -45,6 +45,10 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       hoje vira "indisponível" depois de 12 consultas. Pergunta ao fundador: (a) rótulo diagnóstico
       próprio "fora da janela de análise", derivado de `data_treino`, sem coluna (recomendado);
       (b) reaproveitar "sem relato"; (c) manter "indisponível".
+      — 2026-12-22, decidida pelo fundador: **atleta**, sem RPE e fora da janela = "sem análise" (a
+      proposta acima fica confirmada; N8). **Treinador**, com RPE, fora da janela e sem análise =
+      opção (a), quinto rótulo "Fora da janela de análise", derivado de `data_treino` sem coluna nova,
+      no backend (design D3.1). Q3, A14 e N8 registrados; tasks 1.13, 2.8 e 3.7.
 - [x] 0.10 Decisão do fundador (Q10 do `proposal.md`, pre-mortem R-1): realizado avulso de dia passado
       entra no A6 (dar entrada no app) ou fica fora do A6 e do denominador da 5.1. Recomendação: fora,
       com derivada. Muda o texto do A6 e a consulta de cobertura da 5.1.
@@ -73,8 +77,8 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 1.4 Teste: em processamento preservado — `200 PENDING` no atleta, `204` no treinador (A5, N1).
 - [ ] 1.5 Teste: análise sem o campo novo não quebra (N2).
 - [ ] 1.6 Teste: a leitura do atleta devolve "aguardando relato" para sem RPE na janela, "em análise"
-      para processamento e "sem análise" para bloqueado, vazio, `FAILED` e relato fora da janela (A6,
-      N6; Q1, Q3, Q5).
+      para processamento e "sem análise" para bloqueado, vazio, `FAILED`, relato fora da janela e sem
+      RPE fora da janela (A6, N6, N8; Q1, Q3, Q5, 0.9).
 - [ ] 1.7 Teste: resposta do atleta para análise bloqueada não contém o motivo interno (A9, N4).
 - [ ] 1.8 Teste: `translation_failed = true` com bloco completo segue mostrando o bloco (N3).
 - [ ] 1.9 Teste: recurso desligado mantém o comportamento atual (N5).
@@ -84,6 +88,12 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       (`PRESCRICAO_CLASSIFICADOR`), distinta do bloqueio do validador, sem o texto retido e sem fila
       nova (A13; Q6 decidida em 2026-12-22).
 - [ ] 1.12 Teste: a leitura (atleta e treinador) não chama LLM (A12, Q8).
+- [ ] 1.13 Teste: a leitura do treinador devolve o desfecho "fora da janela" para treino com RPE, fora
+      da janela e sem análise `COMPLETED`/`FAILED` (A14; 0.9).
+      verify: teste em `AnaliseWorkoutServiceImplTest` — treino com RPE e `data_treino` de 31 dias
+      atrás, sem linha → desfecho "fora da janela"; idem com linha `PENDING` → mesmo desfecho; 31 dias
+      com análise `COMPLETED` → análise devolvida como hoje; 29 dias sem linha → vazio (`204`);
+      `data_treino` nula sem linha → vazio (`204`).
 
 ## 2. GREEN — backend
 
@@ -113,6 +123,12 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       com 31 dias → devolvida; treino com RPE e 31 dias sem análise → estado de fora da janela ("sem
       análise"), sem `PENDING`.
 
+- [ ] 2.8 `AnaliseWorkoutServiceImpl.buscarAnalise` deriva "fora da janela" pela
+      `WorkoutAnalysisEligibility` (motivo da 2.2) sobre o treino já carregado (`:36-38`), sem coluna
+      nova, e o expõe no campo de desfecho do `AnaliseWorkoutOutputDto` (2.3). Design D3.1; A14.
+      verify: 1.13 verde; `AnaliseWorkoutControllerTest` — o caso fora da janela responde `200` com o
+      desfecho, e o caso em processamento dentro da janela segue `204` (A5).
+
 ## 3. GREEN — front
 
 - [ ] 3.1 Renderizar os estados distinguíveis no app do atleta em vez de esconder o card (A4, A6).
@@ -131,6 +147,15 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `useAthleteFeedback.ts:10-22` só faz o POST). Pre-mortem R-3, risco R7; A11.
       verify: teste de componente do drawer — POST de feedback com sucesso → nova chamada a
       `AthleteAnalysisService.getByRealizado` com o mesmo ID e o card passa a "em análise".
+
+- [ ] 3.7 `useAnaliseTreinoRealizado` mapeia o desfecho "fora da janela" para status próprio, sem
+      polling, e o `ExecucaoAnaliseBanner` mostra "Fora da janela de análise" (A14; design D3.1).
+      verify: `useAnaliseTreinoRealizado.test.ts` com timers falsos — resposta com desfecho "fora da
+      janela" → status próprio na primeira resposta, `AnaliseService.getAnaliseTreino` chamado
+      **uma vez** mesmo depois de avançar `INTERVALO_MS * MAX_CONSULTAS`, e nunca `indisponivel`
+      (não há mais polling de 12 consultas para esse caso); `ExecucaoAnaliseBanner.test.tsx` — o
+      status mostra "Fora da janela de análise" e não o texto de "indisponível"; treino sem RPE segue
+      `semRpe` sem chamada.
 
 ## 4. Verificação
 

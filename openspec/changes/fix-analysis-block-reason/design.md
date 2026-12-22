@@ -14,6 +14,9 @@
 >
 > **2026-12-22 (DoR):** Q10 e Q11 decididas pela opção (a) — avulso passado fora do A6 (derivada D6);
 > análise pronta visível em qualquer idade, a janela corta só o disparo (D2, task 2.7).
+>
+> **2026-12-22 (DoR, 0.9):** sem RPE fora da janela = "sem análise" ao atleta (D2); quinto rótulo do
+> treinador "Fora da janela de análise", derivado no backend (D3.1).
 
 ## D1. Gravar o desfecho do bloco
 
@@ -42,7 +45,8 @@ change (sem o campo) cai no comportamento atual (N2).
 
 Estados públicos (Q3): "aguardando relato" (sem RPE, dentro da janela), "em análise" (`200 PENDING`
 de hoje), "sem análise" (bloqueado, vazio, falha, e relato fora da janela pela Q5). O treino sem RPE
-fora da janela está pendente (Q5 do `proposal.md`). Calcular o estado não chama LLM (Q8, A12).
+fora da janela também é "sem análise" (0.9, decidida em 2026-12-22; N8): a elegibilidade com motivo
+devolve "fora da janela" antes de "sem RPE" quando os dois valem. Calcular o estado não chama LLM (Q8, A12).
 
 O ponto único é `AtletaWorkoutAnalysisServiceImpl.buscarAnalise`: os retornos vazios em `:79-81`
 (desligado ou não elegível) e `:91-93` (`FAILED`, bloqueado, anterior à change) viram estado. Formas:
@@ -86,6 +90,39 @@ sobre a pergunta reformulada (o `PRESCRICAO_CLASSIFICADOR` marca o texto da IA,
 `AthleteMessageClassifier.java:40-50`, não pedido do atleta). O DTO e o banner distinguem a retenção
 pelo classificador da do validador (A13). Só o fato: o texto retido não é persistido
 (`WorkoutAnalysisListener.java:240,258-259`).
+
+### D3.1 "Fora da janela de análise" no treinador (0.9, decidida em 2026-12-22; A14)
+
+Quinto rótulo do treinador: treino com RPE, fora da janela de `maxIdadeDias` e sem análise. Conferido
+em backend `develop` `621e6fd` e front `develop` `85eb2ab`.
+
+Hoje: o hook só busca com RPE (`useAnaliseTreinoRealizado.ts:44-46` devolve `semRpe` sem chamar o
+backend), e o serviço do treinador devolve vazio quando não há análise ou ela está `PENDING`
+(`AnaliseWorkoutServiceImpl.java:40-43`), que o controller traduz em `204`
+(`AnaliseWorkoutController.java:47-50`). O hook trata `204` como "processando" e reconsulta a cada
+15 s até 12 vezes antes de virar `indisponivel` (`useAnaliseTreinoRealizado.ts:7-8`, `:60-66`); o
+banner mostra "indisponível" (`ExecucaoAnaliseBanner.tsx:28`). O comentário em `:5-6` registra a
+causa: o `204` não distingue "gerando" de "nunca será gerada".
+
+**Decisão: derivar no backend**, em `AnaliseWorkoutServiceImpl.buscarAnalise`, reusando
+`WorkoutAnalysisEligibility` (a mesma elegibilidade com motivo da task 2.2). Motivos:
+
+- O limite da janela é propriedade do backend (`WorkoutAnalysisProperties.java:28`,
+  `maxIdadeDias = 30`). Derivar no front copiaria o 30 e a regra de `WorkoutAnalysisEligibility.java:43-44`,
+  e a classe existe justamente para que listener e leitura não divirjam (`:13-18`).
+- É o padrão do lado do atleta: `AtletaWorkoutAnalysisServiceImpl.buscarAnalise` já decide pela
+  elegibilidade no serviço (D2). O `semRpe` do front fica como está, porque o RPE já chega à tela e não
+  depende de configuração.
+- O treino já é carregado no serviço (`AnaliseWorkoutServiceImpl.java:36-38`); a derivação não custa
+  consulta nova nem coluna (Fora de escopo: "fora da janela" deriva de `data_treino`).
+
+Ordem no serviço: análise `COMPLETED` ou `FAILED` existente → devolvida como hoje, em qualquer idade
+(coerente com a Q11); sem análise, ou só `PENDING`, e `data_treino` fora da janela → `200` com o
+desfecho "fora da janela" no `AnaliseWorkoutOutputDto` (o mesmo campo de desfecho da task 2.3; demais
+campos nulos); dentro da janela → `204`, como hoje (A5, N1). `data_treino` nula continua elegível
+(`WorkoutAnalysisEligibility.java:38-41`), então nunca vira "fora da janela". No front, o hook mapeia
+o desfecho para um status próprio na primeira resposta, sem agendar nova consulta, e o banner mostra
+"Fora da janela de análise". Treino sem RPE continua "sem relato" em qualquer idade.
 
 ## D4. Falha de tradução
 
