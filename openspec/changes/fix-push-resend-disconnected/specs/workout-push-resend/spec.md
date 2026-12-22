@@ -47,7 +47,10 @@ alteração: o treino pendente é criado e o já `SINCRONIZADO` sai como update 
 segunda criação e sem ser removido pela reconciliação de órfãos. O disparador é o evento de conexão
 do canal (Q2), publicado dentro da transação de ativação de cada canal; a varredura do scheduler sobre
 `PENDENTE`/`NAO_SINCRONIZADO` continua proibida. Limites declarados: duplicata por resposta perdida
-(id não gravado) e queda entre a conexão e o envio (reenvia na próxima conexão ou aprovação).
+(id não gravado); queda entre a conexão e o envio (reenvia na próxima conexão ou aprovação);
+treino `NAO_SINCRONIZADO` exportável já `PERDIDO`/`REALIZADO` ou em revisão também seleciona o plano
+(efeito idempotente); cópias deixadas pelo canal anterior no provedor antigo não são removidas na
+troca de canal. "Hoje" é o dia no fuso do atleta (padrão `America/Sao_Paulo`).
 
 #### Scenario: A2/A7 — conexão Garmin reenvia
 - **Given** treinos de plano aprovado em estado de não sincronizado e o atleta sem canal
@@ -88,6 +91,15 @@ do canal (Q2), publicado dentro da transação de ativação de cada canal; a va
 - **When** o mesmo treino é reenviado
 - **Then** o envio atualiza pelo workout id armazenado e o dispositivo não ganha segundo workout (S2,
   confirmada no DoR de 2026-12-22)
+
+#### Scenario: R13 — treino sincronizado pelo outro canal
+- **Given** um plano aprovado vigente selecionado, com um treino `SINCRONIZADO` cujo id gravado é do
+  canal anterior (intervals.icu, e o atleta conecta o Garmin; ou o inverso)
+- **When** o canal novo recusa o id armazenado com 404 ou 403, ou (no Garmin) o workout com esse id
+  não é do Menthoros
+- **Then** o treino é criado no canal novo e passa a `SINCRONIZADO` com o id novo, sem `PUT` sobre
+  item alheio e sem ficar em `ERRO_AUTENTICACAO` por causa do id; se a criação também for recusada
+  com 403, o treino fica em `ERRO_AUTENTICACAO`, como hoje
 
 #### Scenario: N7 — segunda conexão
 - **Given** um plano sem treino `NAO_SINCRONIZADO`, com os treinos já `SINCRONIZADO` depois de uma

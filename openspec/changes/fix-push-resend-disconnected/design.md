@@ -56,7 +56,9 @@ os ids dos treinos. Escolha do DoR.
    Forma inspirada em `findByAssessoriaIdAndReviewStatusOrderBySemanaInicioAsc`
    (`PlanoSemanalRepository.java:267-275`). "Plano aprovado" = `PlanoSemanal.reviewStatus`
    (`PlanoSemanal.java:99`) = `PlanoReviewStatus.APROVADO`; plano reaberto está em
-   `AGUARDANDO_REVISAO` e não entra. "Hoje" pelo `Clock` injetado, para teste.
+   `AGUARDANDO_REVISAO` e não entra. "Hoje" é o dia no fuso do atleta,
+   `AtletaHojeResolver.hojeDe` (padrão `America/Sao_Paulo`, sobre o `Clock` injetado, testável); não
+   `LocalDate.now(clock)`, que é UTC no Railway (`ClockConfig.java:12-14`). DoR 2026-12-22.
 4. **Efeito no plano.** O treino pendente é criado; o `SINCRONIZADO` sai como update pelo id
    armazenado (o caminho de toda reaprovação). Os conjuntos de preservação ficam completos e a
    reconciliação de órfãos não apaga `SINCRONIZADO` — R6 eliminado.
@@ -95,6 +97,14 @@ O evento do Garmin precisa ser publicado dentro de `GarminConnectionServiceImpl.
 (`GarminTrainingAdapter.java:121-130`); intervals.icu deduplica no adapter
 (`IntervalsIcuAdapter.java:160-166`). O A12 testa só o segundo envio com id gravado (não duplica); a
 duplicata por resposta perdida fica como limite declarado (R8, R9), igual ao envio da aprovação.
+
+**DoR 2026-12-22, troca de canal (R13 no `proposal.md`).** O treino guarda um só `externalId`, sem a
+plataforma dona; depois da troca, o `SINCRONIZADO` do plano selecionado sai como update com o id do
+canal anterior. Hoje só o 404 segue para a criação (`GarminTrainingAdapter.java:128-132`,
+`IntervalsIcuAdapter.java:152-157`); 403 vira `ERRO_AUTENTICACAO` sem retry. Mitigação (task 2.7):
+403 no update pelo id armazenado também segue para a criação, nos dois adapters, e no Garmin o
+workout que não é do Menthoros não recebe `PUT`. As cópias do canal anterior no provedor antigo
+ficam (resíduo reportado ao fundador).
 
 ## D3. Quem vê (Q3)
 

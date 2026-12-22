@@ -6,7 +6,9 @@ pontual da conexão no fim do lote (R12, também no caminho da aprovação) e in
 preservada; sem migration: a Q1 reusa `NAO_SINCRONIZADO`. Subiu de S para M no DoR de 2026-12-22,
 pelo R12 e pelos dois pontos de publicação)
 **Decisões:** HND-decisoes-onda-atleta-20261221 (Q1 a Q6); DoR 2026-12-22 (pacote do push, fundador:
-S1/R6, R10/Q5, S2, R7, R8/R9, R11, R12, tamanho)
+S1/R6, R10/Q5, S2, R7, R8/R9, R11, R12, tamanho); **DoR 2026-12-22, fechamento: passada do Codex
+dispensada pelo fundador em 2026-12-22 (Codex no limite de uso)**; spec-reviewer x2 READY sobre
+`42a953ec`, gaps comuns corrigidos (R13, banco real nos testes, 0.4 → 5.0)
 **Iniciativa:** INI-17
 **Gaps:** GAP-147
 **Evidências:** EV-20261205-273, EV-20261205-287, EV-20261205-340,
@@ -56,6 +58,13 @@ INI-17 = higiene de UX. GAP-147 = P1 · CONFIRMED · BROKEN · HIGH · SINGLE_RO
   A11/N8 reescritos (o `SINCRONIZADO` do plano é reenviado como update, não fica de fora). A 0.4
   (recorte 17/40) segue aberta. **Achado do DoR decidido no mesmo dia (task 0.7):** o `EXISTS` da
   seleção conta só treino exportável (`tipoTreino <> DESCANSO`); N7 inalterado. Ver R10.
+- **2026-12-22: DoR READY** (spec-reviewer x2 sobre `42a953ec`, só Minor; passada do Codex
+  dispensada pelo fundador, Codex no limite de uso). Gaps apontados pelos dois revisores corrigidos:
+  (a) troca de canal com id gravado pelo outro canal, conferida em `621e6fd` — risco novo **R13**,
+  mitigado nas tasks 1.13/2.7, com resíduo de produto reportado ao fundador; (b) testes 1.8, 1.11 e
+  1.12 em PostgreSQL real (`AbstractIntegrationTest`, Testcontainers); (c) a 0.4 virou a 5.0,
+  pré-condição da leitura pós-deploy. Minors com destino no `tasks.md` (linha de DoR). O "hoje" da
+  seleção é o do fuso do atleta (`AtletaHojeResolver`), não o do servidor.
 - Gap **não** fecha no merge.
 
 ## Problema
@@ -138,7 +147,9 @@ sem integração) são de semanas passadas e ficam fora.
 - Não altera o fluxo de push bem-sucedido nem o retry existente dos três estados atuais, exceto a
   gravação da conexão no fim do lote (R12, decidida no DoR de 2026-12-22).
 - Não cria canal novo nem muda a integração com os provedores Garmin/intervals.icu (o ponto de
-  ativação da conexão pode só publicar o disparador da Q2).
+  ativação da conexão pode só publicar o disparador da Q2). *Exceção do DoR de 2026-12-22 (R13):* o
+  id armazenado recusado com 403 (ou workout Garmin que não é do Menthoros) passa a seguir para a
+  criação, como o 404 já segue (task 2.7).
 - Não mexe no app do treinador: o chip existente já distingue "Não conectado" e "Envio pendente".
 - Não expõe o estado ao atleta (Q3, decidida: o atleta não vê nesta change).
 - Sem backfill dos treinos nunca enviados; treino de plano passado não é reenviado (Q5).
@@ -337,8 +348,8 @@ Premissas:
   intervals.icu deduplica no adapter (`IntervalsIcuAdapter.java:160-166`). A duplicata por resposta
   perdida fica como limite declarado (R8, R9).
 - **P2.** Medição de 2026-12-21: 47 planejados, 24 `NAO_SINCRONIZADO` (total) e 17 nos últimos 90
-  dias. A primeira leitura do DoR confere o recorte 17/40 contra 47/24/17 (task 0.4); não muda a
-  baseline 17/40.
+  dias. A conferência do recorte 17/40 contra 47/24/17 (antiga task 0.4) foi movida no DoR de
+  2026-12-22 para a 5.0, pré-condição da leitura pós-deploy; não muda a baseline 17/40.
 
 ## Riscos e mitigações
 
@@ -424,6 +435,17 @@ Achados do pre-mortem completo (fonte: pre-mortem Codex 2026-12-21; cada um conf
   (`:99-101`). A query replica o primeiro (`tipoTreino <> DESCANSO`); o segundo depende de
   etapas/duração/distância e não cabe no JPQL. Limite declarado: treino não DESCANSO sem conteúdo
   prescritivo ainda seleciona o plano (efeito idempotente, update pelo id).
+  **Limite declarado no DoR de 2026-12-22 (Minor de revisor):** treino `NAO_SINCRONIZADO`
+  exportável que já é `PERDIDO` ou `REALIZADO` (dia passado da semana vigente) ou que está em
+  `revisaoPendente` também seleciona o plano. O primeiro vai ao relógio junto com o plano inteiro
+  (consequência já aceita na Q5); o segundo é pulado pelo processor (`EM_REVISAO`,
+  `IntervalsIcuPushProcessor.java:225-228`) e o plano volta a ser selecionado na conexão seguinte.
+  Efeito idempotente (update pelo id, conjuntos completos); sem filtro novo na query.
+  **Fuso do "hoje" (DoR de 2026-12-22):** `semanaFim >= hoje` usa o dia no fuso do atleta,
+  `AtletaHojeResolver.hojeDe` (`AtletaHojeResolver.java:34-36`; padrão `America/Sao_Paulo`, sobre o
+  `Clock` injetado). O `Clock` do contexto é `systemDefaultZone` (`ClockConfig.java:12-14`) e a JVM
+  roda em UTC no Railway: com `LocalDate.now(clock)`, o plano da semana sairia da seleção no domingo
+  depois das 21h de Brasília. Task 2.3.
 - **R11. "Depois do commit" não é entrega durável.** O executor do push tem fila em memória
   (`IntervalsIcuPushAsyncConfig.java:17-27`); queda entre a ativação e o processamento deixa o treino
   em `NAO_SINCRONIZADO` sem novo gatilho, e dois conflitos seguidos deixam `SINCRONIZANDO`
@@ -432,6 +454,10 @@ Achados do pre-mortem completo (fonte: pre-mortem Codex 2026-12-21; cada um conf
   conexão ou nova aprovação reenvia) ou definir recuperação sem ampliar a varredura proibida.
   **Limite declarado no DoR de 2026-12-22 (fundador):** queda entre a conexão e o envio deixa o
   treino pendente até a próxima conexão ou aprovação, que reenviam. Sem varredura no scheduler.
+  *DoR 2026-12-22 (Minor):* o `intervalsIcuPushExecutor` não define `RejectedExecutionHandler`
+  (`IntervalsIcuPushAsyncConfig.java:18-27`), então fila cheia (4 threads, 100 na fila) rejeita a
+  tarefa com o `AbortPolicy` padrão. O reenvio rejeitado cai neste mesmo limite; a task 2.8 confere
+  que a rejeição não derruba o callback de conexão.
 - **R12. Desconexão durante o lote desfeita pelo save final da conexão.** O listener guarda a
   conexão lida no início e a salva inteira ao fim (`IntervalsIcuPushListener.java:123-134`);
   `IntegracaoExterna` não tem `@Version` nem `@DynamicUpdate` (`IntegracaoExterna.java:76-80`), e a
@@ -445,6 +471,45 @@ Achados do pre-mortem completo (fonte: pre-mortem Codex 2026-12-21; cada um conf
   `IntegracaoExternaRepository.atualizarStatusSync`, `:151-169`). Query nova: a
   `atualizarUltimaSincronizacao` existente (`:171-185`) serve à fila de pings do Garmin e não ganha a
   condição. Conserta também o caminho da aprovação. Critério A13 e N5 ampliado.
+
+- **R13. Troca de canal: treino `SINCRONIZADO` com id gravado pelo outro canal.** *Achado do DoR de
+  2026-12-22 (dois revisores), conferido em backend `621e6fd`.* O canal é exclusivo por atleta:
+  conectar o Garmin revoga o intervals.icu (`GarminConnectionServiceImpl.java:65-72`) e o inverso
+  (`IntervalsIcuOAuthServiceImpl.java:188-189`). O treino guarda um único `externalId`, sem a
+  plataforma dona do id: o processor o lê como número (`IntervalsIcuPushProcessor.java:245-246`) e o
+  entrega ao adapter do canal ativo (`WorkoutChannelPorPlataforma.java:43-52`); `exportadoPara`
+  acumula as plataformas e não diz de qual é o id (`TreinoPlanejado.java:293-298`). Como o reenvio
+  manda o plano inteiro (S1), os `SINCRONIZADO` do plano selecionado saem como update com o id do
+  canal anterior. Comportamento real hoje:
+  - **intervals.icu → Garmin** (id do evento do intervals.icu no Garmin): `GarminTrainingAdapter.enviar`
+    (`:121-133`) faz `GET workout/{id}` (`corpoDeAtualizacao`, `:143-152`) e `PUT`. **404** → cria
+    workout novo (seguro). **401** → renova o token e repete, mesmo desfecho. **403/412** → relança;
+    vira `ERRO_AUTENTICACAO` com "Autorize o envio de treinos" (`:228`, `:240`), fora do retry
+    automático (`TreinoPlanejadoRepository.java:236-238`), e o lote grava "Falha de autenticação" na
+    conexão nova (`IntervalsIcuPushListener.java:128-131`) — falso. **400** → `ERRO_VALIDACAO`.
+    **5xx/sem status** → `ERRO_TEMPORARIO`, o retry repete o mesmo id até `ERRO_PERMANENTE`. Se o id
+    existir na conta do próprio atleta como workout que não é do Menthoros, o `PUT` o sobrescreve
+    (improvável: espaços de id distintos).
+  - **Garmin → intervals.icu** (workout id do Garmin no intervals.icu): `IntervalsIcuAdapter.push`
+    vai direto a `atualizarOuRecriar` (`:71-72`, `:148-158`), `PUT /athlete/{id}/events/{id}`.
+    **404** → cria evento (seguro). **401/403** → `ERRO_AUTENTICACAO` (`:193-195`), mesmo efeito do
+    caso acima. **422** → `ERRO_VALIDACAO`. **Outros** → `ERRO_TEMPORARIO`. Evento do próprio atleta
+    com o mesmo número seria sobrescrito (improvável).
+  Qual status o provedor devolve para id alheio não é verificável no código. Não é seguro como está:
+  403 deixa treino em erro sem retry e marca a conexão nova com erro falso. Risco já presente em toda
+  reaprovação depois de trocar de canal; o reenvio ao conectar o expõe exatamente no momento da troca.
+  **Mitigação de engenharia (tasks 1.13 e 2.7):** 403 no update pelo id armazenado, nos dois
+  adapters, segue para a criação como o 404 já segue; no Garmin, workout cujo `workoutProvider` não é
+  Menthoros não recebe `PUT` e também segue para a criação. Credencial de fato inválida falha de novo
+  na criação e continua `ERRO_AUTENTICACAO`. Sem coluna nova.
+  **Resíduo, depende de decisão de produto (reportado ao fundador em 2026-12-22):** as cópias
+  criadas pelo canal anterior continuam lá — a revogação não apaga workouts nem eventos e as
+  credenciais antigas são zeradas na mesma transação —: workouts agendados no Garmin Connect, ou
+  eventos no intervals.icu, que os leva ao relógio pela integração dele com o Garmin. Depois
+  da troca, o treino reenviado pelo canal novo pode aparecer duas vezes no dispositivo. Já acontece
+  hoje na primeira reaprovação depois da troca; esta change não trata.
+  **Decidido pelo fundador em 2026-12-22:** limite declarado; a limpeza das cópias no canal antigo
+  na troca de canal fica como candidata a change derivada (sem change aberta). Escopo segue M.
 
 ## Rollback
 

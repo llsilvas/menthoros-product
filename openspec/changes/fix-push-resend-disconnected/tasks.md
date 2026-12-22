@@ -1,7 +1,16 @@
 # Tasks: fix-push-resend-disconnected
 
-`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (0.4 aberta; pacote do push e 0.7
-decididos em 2026-12-22). O gap não fecha no merge.
+`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED` (concedida pelo `/menthoros-workflow:implement init`).
+DoR READY em 2026-12-22 (pacote do push e 0.7 decididos; a antiga 0.4 virou a 5.0, pré-condição da
+leitura pós-deploy, e não bloqueia). O gap não fecha no merge.
+
+DoR 2026-12-22: spec-reviewer x2 READY sobre `42a953ec`; Codex dispensado pelo fundador (limite de
+uso); gaps comuns corrigidos (troca de canal com id de outro canal: R13 + 1.13/2.7; banco real nos
+testes 1.8, 1.11 e 1.12, com o mecanismo da revogação no meio do lote; 0.4 movida para a 5.0);
+Minors com destino (PERDIDO/REALIZADO/`revisaoPendente` em `NAO_SINCRONIZADO` selecionando o plano:
+limite declarado no R10; A9 como verificação manual na 3.1; fuso do "hoje": fuso do atleta via
+`AtletaHojeResolver`, na 2.3; 5.1 com data absoluta D0 + 30 dias; rejeição do
+`intervalsIcuPushExecutor` com fila cheia: 2.8).
 
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front sem mudança de
 código esperada (o chip já cobre o estado).
@@ -38,9 +47,8 @@ código esperada (o chip já cobre o estado).
       R6 a R12 do `proposal.md`; P1 corrigida (idempotência do adapter, não do provedor). S1 com
       evidência a favor; S2 com evidência contra na forma original (restrita à resposta perdida).
       S1 e S2 seguem suposição a fechar no DoR (decisão do fundador).
-- [ ] 0.4 Primeira leitura do DoR: conferir o recorte da baseline 17/40 (90 dias até 2026-12-20)
-      contra o medido em 2026-12-21 (47 planejados, 24 `NAO_SINCRONIZADO`, 17 nos últimos 90 dias):
-      registrar se 47/24 são a tabela inteira e se 40 e 17 usam o mesmo recorte de 90 dias.
+- 0.4 Movida para a `## Validação pós-deploy` como 5.0 (DoR 2026-12-22): a conferência do recorte
+      17/40 não bloqueia a implementação; é pré-condição da leitura 5.1.
 - [x] 0.5 Fixar o predicado de "plano vigente/futuro" da Q5 (semana do plano ou dia do treino).
       — 2026-12-22, fundador (DoR, pacote do push), backend `621e6fd`: pela semana do plano,
       predicado por plano = tenant + atleta + `reviewStatus = APROVADO` (`PlanoSemanal.java:99`,
@@ -87,6 +95,12 @@ código esperada (o chip já cobre o estado).
       lote não marca envio sem sucesso (N5). A revogação da conexão durante o lote é a 1.11.
 - [ ] 1.8 Teste de concorrência: conexão chegando enquanto o listener processa o mesmo plano empurra
       cada treino uma vez e nenhum fica preso em `SINCRONIZANDO` (A8, N6, R2).
+      verify: IT em PostgreSQL real — estende `AbstractIntegrationTest` (Testcontainers
+      `pgvector/pgvector:pg17` via `@ServiceConnection`, profile `integration`, Flyway), padrão de
+      `PostApprovalEditPushIT`; o claim depende do `@Version` e da transação real. `WorkoutChannel`
+      `@Primary` substituído por `@MockitoBean` cujo `push` segura o primeiro envio num
+      `CountDownLatch` enquanto a segunda entrada (`reprocessarPlano` pelo evento de conexão) roda;
+      asserta uma chamada de `push` por treino e nenhum treino em `SINCRONIZANDO` no fim
 
 - [ ] 1.9 Teste (R6, reescrito no DoR de 2026-12-22): plano parcialmente sincronizado (um
       `SINCRONIZADO` com id gravado, um `NAO_SINCRONIZADO`) — ao conectar, o pendente é criado, o
@@ -102,13 +116,30 @@ código esperada (o chip já cobre o estado).
 - [ ] 1.11 Teste (R12): conexão revogada durante o lote de `reprocessarPlano` continua revogada
       depois dele — `ativo = false` e credenciais zeradas; `ultima_sincronizacao` não é gravada nela.
       Cobrir o caminho do reenvio e o da aprovação (A13, N5).
-      verify: IT com banco — revoga a conexão entre o push do treino e o fim do lote; relê a linha de
-      `tb_integracao_externa` e asserta `ativo = false`
+      verify: IT em PostgreSQL real (`AbstractIntegrationTest`, sem `@Transactional` no teste, para a
+      revogação commitar). Injeção da revogação no meio do lote: `@MockitoBean` sobre o
+      `WorkoutChannel` `@Primary` com `doAnswer` que, no primeiro `push`, chama
+      `GarminConnectionService.desconectar(atletaId, tenantId)` (TX própria, commitada; zera as
+      credenciais por `IntegracaoExterna.revogarCredenciais`) e devolve `PushResult.okCriado`. Roda
+      pelas duas entradas (evento de conexão e `onPlanoAprovado`, este com espera por polling como em
+      `PostApprovalEditPushIT`); relê a linha de `tb_integracao_externa` e asserta `ativo = false`,
+      `access_token` nulo e `ultima_sincronizacao` inalterada
 - [ ] 1.12 Teste da query de seleção (R10, Q5): só planos do atleta e do tenant, `reviewStatus =
       APROVADO`, `semanaFim >= hoje` e com treino `NAO_SINCRONIZADO` exportável
       (`tipoTreino <> DESCANSO`, 0.7); plano reaberto (`AGUARDANDO_REVISAO`), de outro atleta, de
-      outro tenant, passado, sem pendente ou só com DESCANSO pendente não entra.
-      verify: IT de repositório com um plano por caso de exclusão e um que entra
+      outro tenant, passado, sem pendente ou só com DESCANSO pendente não entra; plano com
+      `semanaFim` igual a hoje entra.
+      verify: IT de repositório em PostgreSQL real (`AbstractIntegrationTest`, `@Transactional`), no
+      padrão de `TreinoPlanejadoRepositoryTest` e `PlanoSemanalRepositoryVigenteRealizadoIT`, com um
+      plano por caso de exclusão e um que entra
+- [ ] 1.13 Teste (R13, troca de canal): treino `SINCRONIZADO` com id gravado pelo **outro** canal,
+      reenviado pelo canal novo, não fica em erro nem sobrescreve item alheio. Garmin (id do
+      intervals.icu): `GET workout/{id}` com 404 ou 403 leva a uma criação; workout devolvido com
+      `workoutProvider` diferente de Menthoros não recebe `PUT` e leva a uma criação. intervals.icu
+      (id do Garmin): `PUT events/{id}` com 404 ou 403 leva a uma criação. Nos dois, se a criação
+      também falhar com 403, o desfecho é `ERRO_AUTENTICACAO`, como hoje.
+      verify: `GarminTrainingAdapterTest` e `IntervalsIcuAdapterTest` com o client mockado — uma
+      criação e zero `PUT` em cada caso de id alheio; caso de 403 na criação mapeado como hoje
 
 ## 2. GREEN — backend
 
@@ -120,8 +151,13 @@ código esperada (o chip já cobre o estado).
       verify: teste de cada service asserta a publicação; rollback da ativação não dispara o listener
 - [ ] 2.3 Query de seleção em `PlanoSemanalRepository` (0.5, R10, Q5): tenant + atleta +
       `reviewStatus = APROVADO` + `semanaFim >= :hoje` + `EXISTS` treino `NAO_SINCRONIZADO` com
-      `tipoTreino <> DESCANSO` (exportável, 0.7), no formato de `:267-275` (R3, N9).
-      verify: 1.12 verde
+      `tipoTreino <> DESCANSO` (exportável, 0.7), no formato de `:267-275` (R3, N9). `:hoje` é o dia
+      no fuso do atleta, `AtletaHojeResolver.hojeDe(atleta)` (`AtletaHojeResolver.java:34-36`; padrão
+      `America/Sao_Paulo`, sobre o `Clock` injetado), não `LocalDate.now(clock)`: o `Clock` é
+      `systemDefaultZone` (`ClockConfig.java:12-14`) e a JVM roda em UTC no Railway, o que tiraria o
+      plano da semana vigente no domingo depois das 21h.
+      verify: 1.12 verde; teste do listener com `Clock` fixo em domingo 22h de São Paulo (segunda em
+      UTC) seleciona o plano que termina no domingo
 - [ ] 2.4 Listener do evento de canal conectado (`@Async("intervalsIcuPushExecutor")` +
       `@TransactionalEventListener(AFTER_COMMIT)`): para cada plano da 2.3, chama `reprocessarPlano`
       (`IntervalsIcuPushListener.java:87`) sem alteração, com o plano inteiro (A2, A7, A11, S1, R6).
@@ -136,12 +172,31 @@ código esperada (o chip já cobre o estado).
       condição, no padrão de `IntegracaoExternaRepository.atualizarStatusSync`; a
       `atualizarUltimaSincronizacao` existente fica como está (fila de pings do Garmin) (A13, N5).
       verify: 1.11 verde; testes atuais do listener na aprovação continuam verdes
+- [ ] 2.7 Id de outro canal (R13): no `GarminTrainingAdapter.enviar` (`:121-133`), 403 no
+      `GET`/`PUT` do id armazenado, ou workout com `workoutProvider` diferente de Menthoros (lido em
+      `corpoDeAtualizacao`, `:143-152`), segue para `criar`, como o 404 já faz; no
+      `IntervalsIcuAdapter.atualizarOuRecriar` (`:148-158`), 403 no `PUT` segue para `criarEvento`,
+      como o 404. O erro da criação é o desfecho final (credencial de fato inválida continua
+      `ERRO_AUTENTICACAO`). Sem coluna nova e sem mudar o processor.
+      verify: 1.13 verde; testes atuais dos dois adapters continuam verdes
+- [ ] 2.8 Rejeição do `intervalsIcuPushExecutor` (R11): o executor não define
+      `RejectedExecutionHandler` (`IntervalsIcuPushAsyncConfig.java:18-27`), então vale o
+      `AbortPolicy` do `ThreadPoolTaskExecutor` — com 4 threads ocupadas e 100 tarefas na fila, a
+      submissão do listener `@Async` lança `TaskRejectedException` no `afterCommit` da ativação.
+      Conferir na implementação se a exceção chega ao callback OAuth (Garmin e intervals.icu) depois
+      do commit; se chegar, o callback não pode falhar por isso (conexão já ativa; o reenvio perdido
+      é o limite R11, com log).
+      verify: teste com executor de capacidade 0 (ou `TaskExecutor` que rejeita) — a ativação
+      retorna sucesso, a conexão fica ativa e o log registra o reenvio não agendado
 
 ## 3. Leitura do estado (A9)
 
-- [ ] 3.1 Conferir que nenhum DTO do atleta passa a expor `statusSincronizacao` e que
-      `SyncStatusChip.test.tsx` segue cobrindo `NAO_SINCRONIZADO` ("Envio pendente") e atleta sem
-      canal ("Não conectado"). Q1 reusa o estado: chip sem mudança.
+- [ ] 3.1 Verificação manual (inspeção, sem teste novo; A9): conferir que nenhum DTO do atleta passa
+      a expor `statusSincronizacao` e que `SyncStatusChip.test.tsx` segue cobrindo
+      `NAO_SINCRONIZADO` ("Envio pendente") e atleta sem canal ("Não conectado"). Q1 reusa o estado:
+      chip sem mudança.
+      verify: inspeção manual registrada aqui — `grep statusSincronizacao` nos DTOs do atleta sem
+      ocorrência nova no diff, e os casos `:16` e `:77-90` do `SyncStatusChip.test.tsx` presentes
 
 ## 4. Verificação
 
@@ -153,13 +208,20 @@ código esperada (o chip já cobre o estado).
 
 Leitura do GAP-147 (A10, handoff HND-push-sem-canal-20261220 A5). O gap não fecha no merge.
 
+- [ ] 5.0 Pré-condição da 5.1 (era a 0.4, movida no DoR de 2026-12-22): conferir o recorte da
+      baseline 17/40 (90 dias até 2026-12-20) contra o medido em 2026-12-21 (47 planejados, 24
+      `NAO_SINCRONIZADO`, 17 nos últimos 90 dias): registrar se 47/24 são a tabela inteira e se 40 e
+      17 usam o mesmo recorte de 90 dias. Feita junto com a 5.1, antes de comparar.
+  - responsável: fundador · evidência: as duas contagens com o critério de recorte de cada uma
 - [ ] 5.1 Leitura em produção, por tenant, a partir do deploy em `main` (D0), 30 dias depois:
+      **data de leitura = D0 + 30 dias**, gravada aqui como data absoluta (AAAA-MM-DD) no dia do
+      deploy em `main`.
       treinos `NAO_SINCRONIZADO` de plano aprovado, **dentro da janela da Q5**, que viraram
       `SINCRONIZADO` depois de uma conexão de canal, e treinos aprovados sem canal no momento da
       aprovação; comparar com a baseline de 2026-12-20 (17 `NAO_SINCRONIZADO` de 40 planejados em 90
       dias; 12 dos 17 de atletas sem integração ativa). Q5 = só vigente/futuro: a baseline do reenvio
       dentro da janela é zero e conta só o aprovado depois do deploy. Medição de 2026-12-21 para
-      contexto: 47 planejados, 24 `NAO_SINCRONIZADO`, 17 em 90 dias (recorte conferido na 0.4).
+      contexto: 47 planejados, 24 `NAO_SINCRONIZADO`, 17 em 90 dias (recorte conferido na 5.0).
       Consultas de leitura:
       - em `tb_treino_planejado`, `data_treino` nos últimos 90 dias: contagem por
         `status_sincronizacao`;
