@@ -7,6 +7,9 @@
 > **Decisões de 2026-12-21** (fundador, HND-decisoes-onda-atleta-20261221): Q1 = opção A (reusar
 > `NAO_SINCRONIZADO`); Q2 = evento de conexão; Q3 = atleta não vê; Q5 = só plano vigente/futuro.
 > Ficam para o DoR: o predicado exato de "vigente", a forma da seleção (S1) e a chave do Garmin (S2).
+>
+> **DoR 2026-12-22 (fundador, pacote do push; linhas reconferidas em backend `develop` `621e6fd`):**
+> as três ficaram decididas — ver D2 e D2b — junto com R7, R8/R9, R11 e R12. Tamanho S → M.
 
 ## D1. Estado do descarte (Q1)
 
@@ -37,6 +40,40 @@ como está, no evento de conexão, pode reenviar treino já sincronizado. A sele
 janela, A11) precisa acontecer antes do envio — filtro no caminho do reenvio ou variante que receba
 os ids dos treinos. Escolha do DoR.
 
+**Decidido no DoR de 2026-12-22 (fundador).** Fluxo:
+
+1. **Evento.** `GarminConnectionServiceImpl.ativar` (`@Transactional`, `:42-44`) e
+   `IntervalsIcuOAuthServiceImpl.exchangeCodeForToken` (`@Transactional`, `:118-120`) publicam um
+   evento de canal conectado (atleta + tenant) **dentro** da transação, depois de `setAtivo(true)`
+   (`:61` e `:174`). R7.
+2. **Listener.** `@Async("intervalsIcuPushExecutor")` + `@TransactionalEventListener(AFTER_COMMIT)`,
+   como `onPlanoAprovado` (`IntervalsIcuPushListener.java:70-74`). Busca os planos selecionados e, para
+   cada um, chama `reprocessarPlano(planoId, atletaId, tenantId)` (`:87`) **sem alteração**, com o
+   plano inteiro. Nada de variante só com pendentes (S1 fechado).
+3. **Seleção (R10, Q5).** Query nova em `PlanoSemanalRepository`, por plano: tenant + atleta +
+   `reviewStatus = APROVADO` + `semanaFim >= hoje` + `EXISTS` treino do plano em `NAO_SINCRONIZADO`.
+   Forma inspirada em `findByAssessoriaIdAndReviewStatusOrderBySemanaInicioAsc`
+   (`PlanoSemanalRepository.java:267-275`). "Plano aprovado" = `PlanoSemanal.reviewStatus`
+   (`PlanoSemanal.java:99`) = `PlanoReviewStatus.APROVADO`; plano reaberto está em
+   `AGUARDANDO_REVISAO` e não entra. "Hoje" pelo `Clock` injetado, para teste.
+4. **Efeito no plano.** O treino pendente é criado; o `SINCRONIZADO` sai como update pelo id
+   armazenado (o caminho de toda reaprovação). Os conjuntos de preservação ficam completos e a
+   reconciliação de órfãos não apaga `SINCRONIZADO` — R6 eliminado.
+5. **Conexão no fim do lote (R12).** O `integracaoExternaRepository.save(conexao)`
+   (`IntervalsIcuPushListener.java:123-134`) vira update pontual (`@Modifying`) de
+   `ultima_sincronizacao`/`last_sync_error` com `ativo = true` na condição, no padrão de
+   `IntegracaoExternaRepository.atualizarStatusSync` (`:151-169`). Query nova; a
+   `atualizarUltimaSincronizacao` (`:171-185`) é da fila de pings do Garmin e fica como está. Vale para
+   a aprovação também.
+
+Limites declarados: duplicata por resposta perdida (R8, R9); fila do executor em memória — queda entre
+a conexão e o envio reenvia na próxima conexão ou aprovação, sem varredura no scheduler (R11).
+
+**Em aberto (achado do DoR, não decidido):** treino não exportável nunca sincronizado (ex.: DESCANSO)
+fica em `NAO_SINCRONIZADO` (`IntervalsIcuPushProcessor.java:231-242`), então o `EXISTS` da seleção
+pega quase todo plano vigente em toda conexão. Idempotente, mas contradiz o N7. Ver R10 no
+`proposal.md`.
+
 ## D2b. Idempotência por canal (A12)
 
 *SUPOSIÇÃO a verificar no DoR (S2):* o intervals.icu faz upsert pelo `externalId` determinístico
@@ -50,6 +87,11 @@ atualizar (`GarminTrainingAdapter.java:121-130`); a duplicata resta na resposta 
 intervals.icu a deduplicação é do adapter (busca ±7 dias, `IntervalsIcuAdapter.java:160-166`), não do
 provedor (R9). Filtrar a lista do `reprocessarPlano` quebra a reconciliação de órfãos (R6, ver D2).
 O evento do Garmin precisa ser publicado dentro de `GarminConnectionServiceImpl.ativar` (R7).
+
+**Fechado no DoR de 2026-12-22 (fundador): S2 confirmada.** Garmin atualiza pelo id armazenado
+(`GarminTrainingAdapter.java:121-130`); intervals.icu deduplica no adapter
+(`IntervalsIcuAdapter.java:160-166`). O A12 testa só o segundo envio com id gravado (não duplica); a
+duplicata por resposta perdida fica como limite declarado (R8, R9), igual ao envio da aprovação.
 
 ## D3. Quem vê (Q3)
 

@@ -6,7 +6,9 @@
 > **Gap:** GAP-147. **Change:** `fix-push-resend-disconnected`. Critérios A6 a A9 vêm do handoff
 > HND-push-sem-canal-20261220 (lá A1 a A4). O A10 (lá A5) é leitura pós-deploy e vive na
 > `## Validação pós-deploy` do `tasks.md`, não aqui. Q1, Q2, Q3 e Q5 decididas em 2026-12-21
-> (fundador, HND-decisoes-onda-atleta-20261221) e levadas ao texto abaixo.
+> (fundador, HND-decisoes-onda-atleta-20261221) e levadas ao texto abaixo. DoR de 2026-12-22
+> (fundador, pacote do push): predicado de "vigente", forma da seleção (S1/R6), chave do Garmin (S2),
+> limites R8/R9/R11 e correção do R12 levados ao texto abaixo.
 
 ## Requirement: Descarte por ausência de canal é persistido
 
@@ -37,10 +39,14 @@ entrega da change é o requisito "Reenvio ao conectar o canal".
 
 Conectado o canal, o sistema DEVE reenviar uma única vez os treinos `NAO_SINCRONIZADO` de plano
 aprovado vigente ou futuro (Q5), pelo caminho de push existente, nos dois canais. Treino de plano
-passado não é reenviado. O reenvio DEVE selecionar só esses treinos: treino do mesmo plano em
-qualquer outro estado não é reenviado (A11). O disparador é o evento de conexão do canal (Q2); a
-varredura do scheduler sobre `PENDENTE`/`NAO_SINCRONIZADO` continua proibida. O predicado exato de
-"vigente" (semana do plano ou dia do treino) é fixado no DoR.
+passado não é reenviado. A seleção é por plano (A11, DoR 2026-12-22): entra o plano do
+atleta (tenant + atleta) com `reviewStatus = APROVADO`, `semanaFim >= hoje` e ao menos um treino
+`NAO_SINCRONIZADO`. Cada plano selecionado é reenviado inteiro pelo `reprocessarPlano` existente, sem
+alteração: o treino pendente é criado e o já `SINCRONIZADO` sai como update pelo id armazenado, sem
+segunda criação e sem ser removido pela reconciliação de órfãos. O disparador é o evento de conexão
+do canal (Q2), publicado dentro da transação de ativação de cada canal; a varredura do scheduler sobre
+`PENDENTE`/`NAO_SINCRONIZADO` continua proibida. Limites declarados: duplicata por resposta perdida
+(id não gravado) e queda entre a conexão e o envio (reenvia na próxima conexão ou aprovação).
 
 #### Scenario: A2/A7 — conexão Garmin reenvia
 - **Given** treinos de plano aprovado em estado de não sincronizado e o atleta sem canal
@@ -57,11 +63,12 @@ varredura do scheduler sobre `PENDENTE`/`NAO_SINCRONIZADO` continua proibida. O 
 - **When** o canal é conectado
 - **Then** cada treino gera um único envio, com o `externalId` determinístico de hoje
 
-#### Scenario: A11/N8 — plano com treinos mistos
-- **Given** um plano aprovado vigente com um treino `SINCRONIZADO` e outro `NAO_SINCRONIZADO`
+#### Scenario: A11/N8/R6 — plano com treinos mistos
+- **Given** um plano aprovado vigente com um treino `SINCRONIZADO` (id gravado) e outro
+  `NAO_SINCRONIZADO`
 - **When** o atleta conecta o canal
-- **Then** só o treino em estado de não sincronizado gera chamada ao provedor; o `SINCRONIZADO` não é
-  reenviado
+- **Then** o treino pendente gera uma criação no provedor, o `SINCRONIZADO` gera um update pelo id
+  armazenado, e nenhum dos dois é removido pela reconciliação de órfãos
 
 #### Scenario: N9 — treino de plano passado
 - **Given** um treino `NAO_SINCRONIZADO` de plano aprovado de semana passada (fora da janela
@@ -70,18 +77,22 @@ varredura do scheduler sobre `PENDENTE`/`NAO_SINCRONIZADO` continua proibida. O 
 - **Then** o treino não é reenviado
 
 #### Scenario: A12 — idempotência no intervals.icu
-- **Given** um treino já enviado ao intervals.icu
+- **Given** um treino já enviado ao intervals.icu, com `eventId` gravado
 - **When** o mesmo treino é reenviado
-- **Then** o envio usa o mesmo `externalId` determinístico e o provedor não ganha segundo evento
+- **Then** o envio atualiza pelo `eventId`, com o mesmo `externalId` determinístico, e o provedor não
+  ganha segundo evento
 
 #### Scenario: A12 — idempotência no Garmin
-- **Given** um treino já enviado ao Garmin
+- **Given** um treino já enviado ao Garmin, com o workout id gravado
 - **When** o mesmo treino é reenviado
-- **Then** o dispositivo não ganha segundo workout para o treino (chave de deduplicação do Garmin
-  identificada no DoR, S2)
+- **Then** o envio atualiza pelo workout id armazenado e o dispositivo não ganha segundo workout (S2,
+  confirmada no DoR de 2026-12-22)
 
 #### Scenario: N7 — segunda conexão
-- **Given** treinos já `SINCRONIZADO` depois de uma conexão
+<!-- Em aberto (DoR 2026-12-22): treino não exportável fica em NAO_SINCRONIZADO e mantém o plano
+selecionável; ver R10 do proposal. -->
+- **Given** um plano sem treino `NAO_SINCRONIZADO`, com os treinos já `SINCRONIZADO` depois de uma
+  conexão
 - **When** o canal é conectado de novo
 - **Then** nenhum deles é reenviado
 
@@ -92,8 +103,10 @@ varredura do scheduler sobre `PENDENTE`/`NAO_SINCRONIZADO` continua proibida. O 
 
 #### Scenario: N5 — lote interrompido
 - **Given** vários treinos a reenviar
-- **When** a conexão cai no meio do lote
-- **Then** nenhum treino é marcado como enviado sem sucesso
+- **When** a conexão cai (é revogada) no meio do lote
+- **Then** nenhum treino é marcado como enviado sem sucesso, e a conexão continua revogada depois do
+  lote: o fim do lote só atualiza `ultima_sincronizacao`/`last_sync_error` de conexão ainda ativa,
+  também no caminho da aprovação (A13, R12)
 
 ## Requirement: Retry existente e invariante do listener preservados
 

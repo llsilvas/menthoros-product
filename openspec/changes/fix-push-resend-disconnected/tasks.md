@@ -1,6 +1,7 @@
 # Tasks: fix-push-resend-disconnected
 
-`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente. O gap não fecha no merge.
+`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (0.4 e 0.7 abertas; pacote do push
+decidido em 2026-12-22). O gap não fecha no merge.
 
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front sem mudança de
 código esperada (o chip já cobre o estado).
@@ -40,11 +41,26 @@ código esperada (o chip já cobre o estado).
 - [ ] 0.4 Primeira leitura do DoR: conferir o recorte da baseline 17/40 (90 dias até 2026-12-20)
       contra o medido em 2026-12-21 (47 planejados, 24 `NAO_SINCRONIZADO`, 17 nos últimos 90 dias):
       registrar se 47/24 são a tabela inteira e se 40 e 17 usam o mesmo recorte de 90 dias.
-- [ ] 0.5 Fixar o predicado de "plano vigente/futuro" da Q5 (semana do plano ou dia do treino).
-- [ ] 0.6 DoR decide, com base no pre-mortem: fechamento de S1 e S2; forma da seleção sem quebrar a
+- [x] 0.5 Fixar o predicado de "plano vigente/futuro" da Q5 (semana do plano ou dia do treino).
+      — 2026-12-22, fundador (DoR, pacote do push), backend `621e6fd`: pela semana do plano,
+      predicado por plano = tenant + atleta + `reviewStatus = APROVADO` (`PlanoSemanal.java:99`,
+      `PlanoReviewStatus.java:10`) + `semanaFim >= hoje` + ao menos um treino `NAO_SINCRONIZADO`;
+      forma inspirada em `PlanoSemanalRepository.java:267-275` + atleta. Ver R10. Achado não
+      decidido (treino não exportável mantém o plano selecionável; tensão com N7): ver 0.7.
+- [x] 0.6 DoR decide, com base no pre-mortem: fechamento de S1 e S2; forma da seleção sem quebrar a
       reconciliação de órfãos (R6); ponto de publicação do evento do Garmin (R7); tratamento de
       resposta perdida no A12 (R8, R9); limite de durabilidade aceito ou recuperação (R11); save da
       conexão durante o lote (R12).
+      — 2026-12-22, fundador (DoR, pacote do push): S1 fechada (`reprocessarPlano`,
+      `IntervalsIcuPushListener.java:87`, sem alteração, plano inteiro por plano selecionado; R6
+      eliminado; A11/N8 reescritos); S2 confirmada (`GarminTrainingAdapter.java:121-130`,
+      `IntervalsIcuAdapter.java:160-166`); R7 publicação dentro de `ativar` e de
+      `exchangeCodeForToken`; R8/R9 e R11 limites declarados; R12 corrigido nesta change por update
+      pontual condicionado a `ativo = true` (A13, N5 ampliado). Tamanho S → M.
+- [ ] 0.7 Fundador decide o achado do DoR de 2026-12-22 (R10): treino não exportável (DESCANSO)
+      nunca sincronizado fica em `NAO_SINCRONIZADO` (`IntervalsIcuPushProcessor.java:231-242`) e
+      torna o plano selecionável a cada conexão. Aceitar e reescrever o N7, ou restringir o `EXISTS`
+      da seleção a treino exportável. Afeta 1.4, 1.12 e 2.3.
 
 ## 1. RED — backend
 
@@ -55,31 +71,62 @@ código esperada (o chip já cobre o estado).
 - [ ] 1.3 Teste: conectar o intervals.icu reenvia os treinos nesse estado uma única vez e eles passam a
       `SINCRONIZADO` (A2, A7).
 - [ ] 1.4 Teste: vários treinos, um envio por treino com o mesmo `externalId`; segunda conexão não
-      reenvia `SINCRONIZADO` (A4, N3, N7).
+      reenvia `SINCRONIZADO` de plano sem treino pendente (A4, N3, N7; forma final depende da 0.7).
 - [ ] 1.5 Teste: retry dos três estados atuais inalterado e consulta do scheduler sem `PENDENTE`,
       `NAO_SINCRONIZADO` e `SINCRONIZANDO` (A3, A8).
 - [ ] 1.6 Teste: plano não aprovado não entra (N4); sem conexão posterior, nunca `SINCRONIZADO` (N1).
 - [ ] 1.7 Teste: falha temporária no reenvio leva ao retry existente (N2); conexão caindo no meio do
-      lote não marca envio sem sucesso (N5).
+      lote não marca envio sem sucesso (N5). A revogação da conexão durante o lote é a 1.11.
 - [ ] 1.8 Teste de concorrência: conexão chegando enquanto o listener processa o mesmo plano empurra
       cada treino uma vez e nenhum fica preso em `SINCRONIZANDO` (A8, N6, R2).
 
-- [ ] 1.9 Teste: plano misto (um `SINCRONIZADO`, um `NAO_SINCRONIZADO`) — ao conectar, só o pendente
-      chama o provedor; treino pendente fora da janela da Q5 não é reenviado (A11, N8, N9, S1, R5).
-- [ ] 1.10 Teste por canal: dois reenvios do mesmo treino geram uma única criação no provedor —
-      intervals.icu pelo mesmo `externalId`, Garmin pela chave identificada na 0.3 (A12, A4, S2, R4).
+- [ ] 1.9 Teste (R6, reescrito no DoR de 2026-12-22): plano parcialmente sincronizado (um
+      `SINCRONIZADO` com id gravado, um `NAO_SINCRONIZADO`) — ao conectar, o pendente é criado, o
+      sincronizado é atualizado pelo id e nenhum `SINCRONIZADO` é removido pela reconciliação de
+      órfãos; treino pendente de plano fora da janela da Q5 não é reenviado (A11, N8, N9, S1, R5, R6).
+      verify: mock do `WorkoutChannel` — uma criação, um update, `removerOrfaos` chamado com os dois
+      ids nos conjuntos de preservação; plano com `semanaFim < hoje` sem chamada ao canal
+- [ ] 1.10 Teste por canal: segundo envio de um treino **com id gravado** não cria segundo item no
+      provedor — intervals.icu atualiza pelo `eventId`, Garmin pelo workout id armazenado (A12, A4,
+      S2, R4). Resposta perdida fora do teste (limite R8/R9).
+      verify: mock do adapter/client de cada canal — uma criação no primeiro envio, zero no segundo
+      (só update pelo id)
+- [ ] 1.11 Teste (R12): conexão revogada durante o lote de `reprocessarPlano` continua revogada
+      depois dele — `ativo = false` e credenciais zeradas; `ultima_sincronizacao` não é gravada nela.
+      Cobrir o caminho do reenvio e o da aprovação (A13, N5).
+      verify: IT com banco — revoga a conexão entre o push do treino e o fim do lote; relê a linha de
+      `tb_integracao_externa` e asserta `ativo = false`
+- [ ] 1.12 Teste da query de seleção (R10, Q5): só planos do atleta e do tenant, `reviewStatus =
+      APROVADO`, `semanaFim >= hoje` e com treino `NAO_SINCRONIZADO`; plano reaberto
+      (`AGUARDANDO_REVISAO`), de outro atleta, de outro tenant, passado ou sem pendente não entra.
+      verify: IT de repositório com um plano por caso de exclusão e um que entra
 
 ## 2. GREEN — backend
 
 - [ ] 2.1 Descarte por ausência de canal mantém `NAO_SINCRONIZADO` (Q1, reuso: garantir que não muda;
       sem migration).
-- [ ] 2.2 Disparador do reenvio pelo evento de conexão do canal (Q2) nos dois pontos de ativação
-      (Garmin e intervals.icu), reusando `reprocessarPlano` e o claim do processor, sem varrer no
-      scheduler.
-- [ ] 2.3 Janela do reenvio: só plano vigente/futuro (Q5), pelo predicado da 0.5 (R3, N9).
-- [ ] 2.4 Seleção do reenvio só de treinos no estado pendente e dentro da janela, antes de chamar o
-      envio (A11, N8, S1).
-- [ ] 2.5 Idempotência no Garmin pela chave decidida na 0.3 (A12, S2, R4).
+- [ ] 2.2 Publicar o evento de canal conectado (atleta + tenant) nos dois pontos de ativação, dentro
+      da transação: `GarminConnectionServiceImpl.ativar` (`:42-44`, depois do `setAtivo(true)` `:61`)
+      e `IntervalsIcuOAuthServiceImpl.exchangeCodeForToken` (`:118-120`, depois de `:174`) (Q2, R7).
+      verify: teste de cada service asserta a publicação; rollback da ativação não dispara o listener
+- [ ] 2.3 Query de seleção em `PlanoSemanalRepository` (0.5, R10, Q5): tenant + atleta +
+      `reviewStatus = APROVADO` + `semanaFim >= :hoje` + `EXISTS` treino `NAO_SINCRONIZADO`, no
+      formato de `:267-275` (R3, N9).
+      verify: 1.12 verde
+- [ ] 2.4 Listener do evento de canal conectado (`@Async("intervalsIcuPushExecutor")` +
+      `@TransactionalEventListener(AFTER_COMMIT)`): para cada plano da 2.3, chama `reprocessarPlano`
+      (`IntervalsIcuPushListener.java:87`) sem alteração, com o plano inteiro (A2, A7, A11, S1, R6).
+      Sem varredura no scheduler.
+      verify: 1.2, 1.3, 1.8 e 1.9 verdes; `reprocessarPlano` sem diff
+- [ ] 2.5 Idempotência no Garmin: sem código novo — S2 confirmada, o adapter já atualiza pelo id
+      armazenado (`GarminTrainingAdapter.java:121-130`) (A12, R4).
+      verify: 1.10 verde para o Garmin
+- [ ] 2.6 Update pontual da conexão no fim do lote (R12): trocar o
+      `integracaoExternaRepository.save(conexao)` (`IntervalsIcuPushListener.java:123-134`) por query
+      `@Modifying` nova que grava `ultima_sincronizacao`/`last_sync_error` com `ativo = true` na
+      condição, no padrão de `IntegracaoExternaRepository.atualizarStatusSync`; a
+      `atualizarUltimaSincronizacao` existente fica como está (fila de pings do Garmin) (A13, N5).
+      verify: 1.11 verde; testes atuais do listener na aprovação continuam verdes
 
 ## 3. Leitura do estado (A9)
 
