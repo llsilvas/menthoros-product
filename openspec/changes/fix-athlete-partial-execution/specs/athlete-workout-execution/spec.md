@@ -16,6 +16,9 @@
 > **Capability nova** (DoR rodada 1, 2026-12-22, design D20): `athlete-workout-execution` não existe
 > em `openspec/specs`; os requisitos abaixo entram como `ADDED`. Rodada 1 também acrescentou os
 > escritores do `PARCIAL` (D16), o contrato da escrita (D17, D18) e a fila observável (D19).
+>
+> **DoR 2026-12-22, confirmações e R5:** o treinador pode marcar `PERDIDO` um `PARCIAL` (N12b); o
+> "Concluí" vincula o avulso do dia em vez de criar outro (N14 a N14c, N15; design D22).
 
 ## ADDED Requirements
 
@@ -143,8 +146,9 @@ visível da data.
 ### Requirement: Só o treinador promove um parcial
 
 Escrita automática NÃO DEVE alterar um planejado em `PARCIAL`. O treinador, ao escolher o planejado à
-mão, DEVE promovê-lo a `REALIZADO` com `fracao_execucao` nula. O atleta NÃO DEVE promover nem rebaixar
-o próprio `PARCIAL`.
+mão, DEVE promovê-lo a `REALIZADO` ou, por "marcar perdido", levá-lo a `PERDIDO`, nos dois casos com
+`fracao_execucao` nula e a fração anterior registrada. O atleta NÃO DEVE promover nem rebaixar o próprio
+`PARCIAL`.
 
 #### Scenario: N12 — treinador vincula a um `PARCIAL`
 - **Given** um treino planejado em `PARCIAL` com fração 0,5 e uma atividade realizada do atleta
@@ -154,10 +158,13 @@ o próprio `PARCIAL`.
 - **And** a auditoria do vínculo registra a fração anterior
 - **And** a aderência passa a contar o treino como cumprido inteiro
 
-#### Scenario: N12b — `PARCIAL` não vira `PERDIDO` por nenhum caminho
-- **Given** um treino planejado em `PARCIAL`
-- **When** o atleta pula o treino de hoje, ou atleta ou treinador chamam "marcar perdido" nele
+#### Scenario: N12b — só o treinador leva um `PARCIAL` a `PERDIDO`
+- **Given** um treino planejado em `PARCIAL` com fração 0,5
+- **When** o atleta pula o treino de hoje, ou chama "marcar perdido" nele
 - **Then** a chamada responde 422 e o planejado continua `PARCIAL` com a fração
+- **And** quando o treinador chama "marcar perdido" no mesmo planejado, ele fica `PERDIDO` com
+  `fracao_execucao` nula, a fração anterior (0.500) fica registrada em log, e a fila passa a contá-lo
+  em "Treinos perdidos (14d)"
 
 #### Scenario: N12c — atleta não promove pelo "marcar realizado"
 - **Given** um treino planejado em `PARCIAL`
@@ -264,6 +271,35 @@ O registro manual DEVE continuar funcionando para treino sem planejado correspon
   status elegíveis
 - **And** o planejado continua `PARCIAL` com a mesma fração, e o realizado manual é gravado sem
   `treino_planejado_id`
+
+#### Scenario: N14 — "Concluí" vincula o avulso importado do dia
+- **Given** um planejado de hoje `PENDENTE` e uma atividade importada na mesma data, de tipo compatível,
+  sem vínculo (`AMBIGUO`, `NAO_PLANEJADO` do sistema ou `PENDENTE`)
+- **When** o atleta toca "Concluí o treino"
+- **Then** nenhum `TreinoRealizado` novo é criado: o avulso passa a ter `treino_planejado_id` do
+  planejado, `reconciliationStatus` `VINCULADO_MANUAL` com `reasonCode` `ATLETA_CONCLUIU` na auditoria,
+  e mantém duração e distância do relógio
+- **And** o planejado fica `REALIZADO`, a resposta traz `treinoRealizadoId` = id do avulso, e o volume do
+  dia conta uma única atividade
+- **And** o "Como foi?" enviado a esse id grava os cinco sinais no realizado importado
+
+#### Scenario: N14b — mais de um avulso elegível
+- **Given** dois avulsos elegíveis no dia do planejado
+- **When** o atleta toca "Concluí o treino"
+- **Then** vincula o de maior score do `MatchingScoreCalculator`; no empate, o de `criadoEm` mais antigo
+  e depois o de menor `id`; o outro segue avulso
+
+#### Scenario: N14c — avulso não elegível
+- **Given** no dia do planejado só há avulsos de tipo incompatível, cancelados, de outra data, ou
+  triados pelo treinador como não planejados
+- **When** o atleta toca "Concluí o treino"
+- **Then** a conclusão cria o realizado com duração e distância prescritas (D17) e os avulsos não mudam
+
+#### Scenario: N15 — parcial com avulso no dia não vincula
+- **Given** um planejado de hoje `PENDENTE` e um avulso elegível no dia
+- **When** o atleta declara parcial com fração 0,5
+- **Then** o planejado fica `PARCIAL` 0,5 sem vínculo, o avulso continua sem `treino_planejado_id` e com
+  o mesmo `reconciliationStatus`, e a aderência do dia vale 0,5 (A7e)
 
 #### Scenario: N3 — treino já pulado
 - **Given** um treino planejado de hoje marcado como pulado (`PERDIDO` com motivo)

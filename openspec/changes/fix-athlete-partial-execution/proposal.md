@@ -16,7 +16,9 @@ HND-decisoes-onda-atleta-20261221
 proposto pela engenharia e aceito pelo fundador; ver Status); DoR 2026-12-22 0.2c (contagens decimais,
 `AderenciaJanela` com fração, dia com `PARCIAL` vale a fração mesmo com avulso; design D13 a D15);
 DoR 2026-12-22 C1 e decomposição (app do treinador só formata; limite declarado de `calcularSemana` e
-da visão da assessoria; change única L com deploy coordenado)
+da visão da assessoria; change única L com deploy coordenado); DoR 2026-12-22 confirmações e R5
+(atleta não corrige a fração, fração 0 recusada e "Concluí" com prescrito: confirmados; treinador pode
+marcar `PERDIDO` um `PARCIAL`: alterado; "Concluí" vincula o avulso do dia: R5; design D16, D17, D22)
 INI-04 = predicado único de visibilidade e publicação ao atleta (fatia nova). GAP-148 = P1 · CONFIRMED
 · FRAGMENTED · HIGH · TWO_ROUTES.
 **Fonte canônica do gap:** `menthoros-brain` ›
@@ -145,7 +147,10 @@ no `develop` atual — o botão existe; o defeito é o destino dele.
   treinador promove"; tabela no design D16): a conciliação automática evita; o vínculo manual do
   treinador e o "marcar realizado" do treinador promovem a `REALIZADO` com `fracao_execucao` nula; o
   atleta não promove (re-match, "Concluí" e "marcar realizado" recusam `PARCIAL`); `pularHoje` e
-  `marcarTreinoPerdido` recusam `PARCIAL`.
+  `marcarTreinoPerdido` do atleta recusam `PARCIAL`; o treinador pode marcar perdido (`PERDIDO`,
+  fração nula, fração anterior em log; DoR 2026-12-22).
+- "Concluí" com avulso elegível no dia (atividade importada que não vinculou) vincula esse avulso em
+  vez de criar outro realizado; o parcial não vincula (R5, design D22).
 - Contrato da escrita do atleta (design D17): `POST /api/v1/atletas/me/treinos/hoje/concluir` e
   `POST /api/v1/atletas/me/treinos/hoje/parcial` (`etapasConcluidas` ou `duracaoFeitaMin`), no padrão
   do pulo de hoje; idempotência por lock pessimista no planejado (D18).
@@ -169,7 +174,8 @@ no `develop` atual — o botão existe; o defeito é o destino dele.
   (`TreinoPlanejadoRepository.java:153-154`): plano visível (`PlanoSemanalRepository.VISIVEL_AO_ATLETA`:
   `APROVADO`, ou `AGUARDANDO_REVISAO` reaberto) **e** treino fora de revisão
   (`TreinoPlanejadoRepository.TREINO_VISIVEL_AO_ATLETA`: `revisaoPendente = false`).
-- O pulo do dia passa a recusar treino em `PARCIAL` (transição `PARCIAL → PERDIDO` proibida).
+- O pulo do dia passa a recusar treino em `PARCIAL` (transição `PARCIAL → PERDIDO` proibida ao
+  atleta; só o treinador a faz, por `marcarTreinoPerdido`).
 
 ### Impacto de contrato (DoR 0.2c)
 
@@ -344,6 +350,10 @@ renumerados aqui para não colidir):
 - **N13.** Escrita do atleta fora das transições permitidas (`PARCIAL` → "Concluí", parcial depois de
   `REALIZADO`, treino `PERDIDO`, fração fora de (0, 1), etapas concluídas ≥ planejadas): 422 sem
   mudar estado (D17).
+- **N14.** "Concluí" com atividade importada avulsa no mesmo dia: vincula o avulso elegível (mais de
+  um: maior score, depois mais antigo), sem criar realizado nem dobrar volume; o "Como foi?" vai para
+  ele (D22).
+- **N15.** Parcial com avulso no dia: o avulso não é vinculado; o dia vale a fração (D22, D15).
 
 ## Métrica de sucesso
 
@@ -444,7 +454,13 @@ Pre-mortem (Codex, 2026-12-20, conferido no código em `4596100`):
   (`FitWorkoutReconciliationListener.java:37`). Concluir e depois importar deixa dois realizados mesmo
   sem corrida. Mitigação: definir a identidade da sessão e a fusão entre fontes (relato do atleta +
   dados do relógio); testar as duas ordens, a concorrência e a falha da conciliação Garmin. Data igual
-  não basta para identificar duplicata.
+  não basta para identificar duplicata. **Mitigado na ordem importar → concluir (fundador, DoR
+  2026-12-22; design D22):** "Concluí" vincula o avulso elegível do dia (mesmo atleta e tenant, mesma
+  data no fuso do atleta, sem vínculo, tipo compatível, não cancelado, não triado por humano; mais de
+  um, maior score do `MatchingScoreCalculator`, depois `criadoEm` e `id`) em vez de criar outro; a
+  importação que vinculou antes já era coberta pela linha idempotente do D17. **Residual aberto:**
+  concluir → importar continua gerando dois realizados (o planejado ocupado é descartado e a
+  atividade fica avulsa); sem decisão do fundador.
 - **R6. N2 não vem de graça.** O `save` sem `externalId` não deduplica, e o `@Version` do planejado dá
   rollback/409, não "devolve a conclusão existente". Mitigação: idempotência por planejado, devolvendo
   o realizado vencedor; testar duas transações reais e o retry após resposta perdida.

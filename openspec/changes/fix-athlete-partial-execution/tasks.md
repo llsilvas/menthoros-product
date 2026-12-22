@@ -8,6 +8,11 @@ de uso), passada pendente; correções aplicadas (design D16 a D21; spec com cap
 N11, N12, N12b, N12c, C1 a C6, A7f; tasks 0.5, 1.21 a 1.28, 2.11 a 2.14; 1.6, 1.9, 1.19, 2.5 e 5.1
 reescritas).
 
+DoR 2026-12-22, confirmações e R5 (fundador): confirmados sem correção da fração pelo atleta, fração 0
+recusada e "Concluí" com prescrito; alterado: o treinador pode marcar `PERDIDO` um `PARCIAL` (1.23 e
+2.11 reescritas); R5: "Concluí" vincula o avulso do dia (design D22; tasks 1.29 a 1.31, 2.15; 1.5
+reescrita). Residual do R5 (concluir → importar) aberto, sem decisão.
+
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 `src/features/athlete`.
 
@@ -80,8 +85,12 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       e ausente com prescrito zero (A3, A3b, N10).
 - [ ] 1.4 Teste: clique duplo não duplica, com duas transações reais e retry após resposta perdida (N2,
       R6).
-- [ ] 1.5 Teste: atividade importada no mesmo dia não duplica, nas duas ordens (concluir → importar e
-      importar → concluir) e com falha da conciliação Garmin (N4, R5).
+- [ ] 1.5 Teste: atividade importada no mesmo dia não duplica na ordem importar → concluir, com a
+      importação vinculada ou avulsa, e com falha da conciliação Garmin (N4, R5, D22).
+      verify: importação vinculou → `concluir` 200 idempotente com o id dela (D17); importação avulsa
+      (inclusive FIT `PENDENTE` com listener falho) → 1.29; nos dois, um único `TreinoRealizado` do
+      atleta na data. A ordem concluir → importar é o residual aberto do R5 e não tem teste aqui
+      até haver decisão
 - [ ] 1.6 Teste: divergência aderência × fila = 0 para um `PARCIAL` (A7, design D19).
       verify: `PARCIAL` 0,5, único do dia, nenhum `PERDIDO` em 14 dias → aderência diária do dia 50%,
       `AdherenceCalculator` soma 0,5 (quatro semanas, semanal, progressão) e
@@ -140,9 +149,11 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `REALIZADO`, vínculo gravado, `fracao_execucao` nula, `reasonText` da auditoria com "0.500";
       `addTreino` (`marcar-realizado`) como treinador sobre `PARCIAL` → mesmo resultado; como atleta →
       422, nenhum realizado criado, planejado intacto
-- [ ] 1.23 Teste: `marcarTreinoPerdido` recusa `PARCIAL` (D16, N12b).
-      verify: atleta e treinador → 422, planejado `PARCIAL` com a fração; `PENDENTE` continua virando
-      `PERDIDO`
+- [ ] 1.23 Teste: `marcarTreinoPerdido` sobre `PARCIAL` por papel (D16, D17, N12b; DoR 2026-12-22).
+      verify: atleta → 422, planejado `PARCIAL` com `fracao_execucao` 0.500; treinador → planejado
+      `PERDIDO`, `fracao_execucao` nula, log capturado (`OutputCaptureExtension`) com o id do planejado
+      e "0.500"; na fila, "Treinos perdidos (14d)" = 1 depois da marcação do treinador; `PENDENTE`
+      continua virando `PERDIDO` para os dois
 - [ ] 1.24 Teste de controller: contrato de `concluir` e `parcial` (D17, C1 a C5).
       verify: `@WebMvcTest` (ou IT) com JWT de atleta: cada linha da tabela de transições do D17
       responde o código e a mensagem dela; papel `TECNICO` → 403; sem token → 401; `etapasConcluidas`
@@ -159,6 +170,23 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 1.27 Teste: aderência diária com mais de um planejado e um `PARCIAL` (D15, A7f).
       verify: dois planejados no dia (`PARCIAL` 0,5 + um com realizado vinculado) e um avulso →
       `treinosRealizados` 1.5, `percentual` 75.0; sem o avulso, o mesmo valor
+- [ ] 1.29 Teste: "Concluí" vincula o avulso do dia (R5, D22, N14).
+      verify: planejado `PENDENTE` + avulso importado na mesma data, tipo compatível, `AMBIGUO` →
+      `concluir` 200 com `treinoRealizadoId` = id do avulso; contagem de `tb_treino_realizado` do atleta
+      inalterada; avulso com `treino_planejado_id`, `VINCULADO_MANUAL`, `reconciledBy` = atleta,
+      duração e distância originais; evento `TreinoReconciliacao` `VINCULAR_MANUALMENTE` com
+      `ATLETA_CONCLUIU`; o mesmo com `NAO_PLANEJADO` do sistema e com `PENDENTE`; segunda chamada → 200
+      com o mesmo id; "Como foi?" nesse id grava os cinco sinais
+- [ ] 1.30 Teste: escolha determinística e elegibilidade do avulso (D22, N14b, N14c).
+      verify: dois elegíveis com scores diferentes → vincula o de maior score; scores iguais → o de
+      `criadoEm` mais antigo; mesmo `criadoEm` → menor `id`; o outro segue sem vínculo. Não elegíveis,
+      cada um sozinho no dia → `concluir` cria realizado novo com duração e distância prescritas e o
+      avulso não muda: tipo incompatível, `CANCELADO`, data de ontem, `NAO_PLANEJADO` com `reconciledBy`
+      de treinador, de outro atleta
+- [ ] 1.31 Teste: parcial com avulso no dia não vincula (D22, N15).
+      verify: planejado `PENDENTE` + avulso elegível → `parcial` com fração 0,5 → planejado `PARCIAL`
+      0.500 sem vínculo; avulso sem `treino_planejado_id` e com o mesmo `reconciliationStatus`;
+      aderência diária do dia 0.5 / 50.0; `linkManually` do treinador depois promove (1.22)
 - [ ] 1.10 Teste: falha no meio da conclusão não deixa estado nem realizado (N5); prova concluída
       mantém os campos de prova (N7).
 - [ ] 1.11 Teste: pulo do dia recusado em `PARCIAL` (N8, R9); conclusão concorrente com o fechamento
@@ -207,9 +235,18 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 2.6 Pulo do dia recusa `PARCIAL` (N8).
       verify: 1.11 verde
 - [ ] 2.11 Escritores manuais diante do `PARCIAL` (D16): `linkManually` e `addTreino` (treinador)
-      promovem com `fracao_execucao = null` e a fração anterior no `reasonText`; `addTreino` (atleta) e
-      `marcarTreinoPerdido` recusam `PARCIAL` com `DomainRuleViolationException`.
+      promovem com `fracao_execucao = null` e a fração anterior no `reasonText`; `marcarTreinoPerdido`
+      (treinador, `atletaResolver.atuaComoTreinador()`) grava `PERDIDO`, `fracao_execucao = null` e loga
+      a fração anterior; `addTreino` e `marcarTreinoPerdido` do atleta recusam `PARCIAL` com
+      `DomainRuleViolationException`.
       verify: 1.22 e 1.23 verdes
+- [ ] 2.15 `concluir` vincula o avulso elegível do dia (D22): consulta nova em
+      `TreinoRealizadoRepository` (atleta, tenant, `dataTreino`, `treinoPlanejado` nulo, não
+      `CANCELADO`); tipo por `ActivityTypeCompatibilityMatrix` e exclusão do `NAO_PLANEJADO` triado por
+      humano em Java; ordem por `MatchingScoreCalculator` desc, `criadoEm`, `id`; vínculo pelo bloco do
+      `linkManually` (status `VINCULADO_MANUAL`, auditoria `ATLETA_CONCLUIU`, `reprocessar`) dentro do
+      `@Transactional` e do lock da 2.13; `parcial` não consulta avulsos.
+      verify: 1.5, 1.29, 1.30 e 1.31 verdes; 1.25 continua verde
 - [ ] 2.12 Endpoints `POST /api/v1/atletas/me/treinos/hoje/concluir` e `.../hoje/parcial` em
       `AtletaTreinoController`, no padrão de `pularTreinoHoje` (`@PreAuthorize("hasAnyRole('ATLETA','ADMIN')")`,
       `@ApiResponses` 200/400/401/403/404/409/422); `ExecucaoParcialInputDto`; `TreinoHojeDto` com

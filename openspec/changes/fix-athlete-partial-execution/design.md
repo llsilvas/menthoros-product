@@ -19,6 +19,11 @@
 > **2026-12-22 (DoR rodada 1):** dois spec-reviewers deram NOT READY sobre `b7186c17` (M1 escritores
 > que sobrescrevem o `PARCIAL`; M2 fila observável e contrato da escrita). Correções em D16 a D21; D1,
 > D4 e D15 tiveram premissas corrigidas.
+>
+> **2026-12-22 (DoR, confirmações e R5):** o fundador confirmou três escolhas da engenharia da rodada 1
+> (sem correção da fração pelo atleta; fração 0 recusada; "Concluí" com duração e distância
+> prescritas), alterou uma (o treinador pode marcar `PERDIDO` um `PARCIAL`; D16, D17) e decidiu o R5
+> ("Concluí" vincula o avulso do dia; D22).
 
 ## D1. Conclusão fecha o planejado
 
@@ -256,8 +261,9 @@ o resto é decisão de engenharia coerente com Q1-Q8 e (a)-(f), sem produto novo
 ### D16. Escritores do status do planejado diante do `PARCIAL` (M1)
 
 Regra: **escrita automática nunca toca um `PARCIAL`; o treinador, quando escolhe o planejado à mão,
-promove; o atleta não promove.** Promover = `PARCIAL → REALIZADO` com vínculo, e `fracao_execucao`
-volta a **nula**.
+promove ou marca perdido; o atleta não promove nem rebaixa.** Promover = `PARCIAL → REALIZADO` com
+vínculo; marcar perdido = `PARCIAL → PERDIDO`. Nos dois, `fracao_execucao` volta a **nula** e a fração
+anterior fica registrada.
 
 | Escritor | Onde | Hoje com `PARCIAL` | Regra nesta change |
 |---|---|---|---|
@@ -266,7 +272,7 @@ volta a **nula**.
 | "Marcar realizado" com planejado explícito | `TreinoServiceImpl.java:120-169` (`addTreino`; vínculo em `:205`, status em `:177-181`), `POST /api/v1/treinos/{id}/marcar-realizado`, usado pela tela de planos do treinador (`TreinoRealizadoDialog.tsx:278`) | promove sem saber | Treinador (`atletaResolver.atuaComoTreinador()`): **promove**, igual ao vínculo manual. Atleta: **recusa** com 422 em `PARCIAL` (mesma regra do "Concluí", D17) |
 | Registro manual do atleta (re-match) | `TreinoServiceImpl.java:632-635` e `:663-672` | `PARCIAL` fora de `statusesElegiveis` | **Sem mudança de código:** já exclui (D7, (a)); passa a ser declarado e testado |
 | Pulo de hoje | `AtletaTreinoHojeServiceImpl.java:67-72` | `PARCIAL → PERDIDO` | **Recusa** 422 (N8, já no escopo) |
-| Marcar perdido com planejado explícito | `TreinoServiceImpl.java:452-472` (`marcarTreinoPerdido`, `POST .../marcar-perdido`) | recusa só `REALIZADO`; `PARCIAL → PERDIDO` passa | **Recusa** 422 em `PARCIAL`, para atleta e treinador: a transição `PARCIAL → PERDIDO` já é proibida pelo escopo (N8); este é o segundo caminho dela |
+| Marcar perdido com planejado explícito | `TreinoServiceImpl.java:452-472` (`marcarTreinoPerdido`, `POST .../marcar-perdido`) | recusa só `REALIZADO`; `PARCIAL → PERDIDO` passa | Treinador (`atletaResolver.atuaComoTreinador()`): **marca perdido** (decisão do fundador, DoR 2026-12-22, alterando a proposta da rodada 1): `PERDIDO`, `fracao_execucao = null`, fração anterior em log estruturado (ver abaixo). Atleta: **recusa** 422 em `PARCIAL`, como o pulo de hoje (N8) |
 | Marcação em lote e fechamento semanal | `TreinoServiceImpl.java:493-500`, `EncerramentoSemanaServiceImpl.java:190` | filtram `PENDENTE` | Sem mudança |
 | Criação de treino pelo treinador | `TreinoPlanejadoServiceImpl.java:390` | grava `PENDENTE` em treino novo | Não é sobrescrita; sem mudança |
 
@@ -277,7 +283,15 @@ vínculo e mesmo assim está ocupado pelo relato do atleta. O critério do vínc
 todos os outros; o filtro de `PARCIAL` é um segundo critério, explícito e só para ele, e o comentário
 passa a dizer isso. Ficar só no vínculo exigiria criar realizado no parcial, o que contraria (e).
 
-**Por que fração nula ao promover, e não zero nem mantida:** os leitores só leem a fração quando o
+**Onde fica a fração anterior quando o treinador marca perdido.** No vínculo manual ela vai para o
+`reasonText` do `TreinoReconciliacao`, que exige `treino_realizado_id` (`TreinoReconciliacao.java:63`,
+`nullable = false`). No `marcarTreinoPerdido` não há realizado (D11), e o `TreinoPlanejado` não tem
+tabela de auditoria (`TreinoBase` não estende `AuditableEntity`). Escolha da engenharia, sem schema
+novo: log estruturado no mesmo método, `log.info("Treino {} PARCIAL -> PERDIDO pelo treinador {}:
+fracao_execucao anterior {}", ...)`, ao lado do log que o método já emite (`TreinoServiceImpl.java:471`).
+Se o fundador quiser a fração consultável por SQL, é coluna ou tabela nova e fica para outra change.
+
+**Por que fração nula ao promover ou marcar perdido, e não zero nem mantida:** os leitores só leem a fração quando o
 status é `PARCIAL` (D9, D15), então um valor mantido seria dado morto que sugere parcial; zero se lê
 como "fez nada". Nula preserva o invariante `fracao_execucao IS NOT NULL ⇒ status_treino = 'PARCIAL'`,
 que a validação pós-deploy confere por SQL (5.1).
@@ -294,10 +308,12 @@ do JWT por `atletaProgressService.resolverAtletaIdAtual()`, planejado resolvido 
 **`POST /api/v1/atletas/me/treinos/hoje/concluir`** — sem corpo. Cria o `TreinoRealizado`
 (`fonteDados = MANUAL`, `criadoPor` atleta, data de hoje no fuso do atleta, tipo, duração e distância
 prescritas: os mesmos valores com que o botão hoje pré-preenche o log manual,
-`AthleteWorkoutPage.tsx:27`) pelo seam `ingestaoTreinoRealizadoService.registrar`, e fecha o planejado
+`AthleteWorkoutPage.tsx:27`; entra no volume como qualquer realizado; *confirmado pelo fundador, DoR
+2026-12-22*) pelo seam `ingestaoTreinoRealizadoService.registrar`, e fecha o planejado
 com o bloco de vínculo que o registro manual já usa (`TreinoServiceImpl.java:663-672`, extraído para
 método compartilhado: `REALIZADO`, `limparPulo`, vínculo, `atualizarPlanoSemanalSeAplicavel`,
-`provaResultadoSyncer.aoVincular`). O relato vem depois, pelo "Como foi?" (abaixo).
+`provaResultadoSyncer.aoVincular`). O relato vem depois, pelo "Como foi?" (abaixo). **Exceção (R5,
+D22):** havendo realizado avulso elegível no dia, `concluir` não cria realizado: vincula o avulso.
 
 **`POST /api/v1/atletas/me/treinos/hoje/parcial`** — corpo `ExecucaoParcialInputDto`:
 
@@ -315,7 +331,8 @@ método compartilhado: `REALIZADO`, `limparPulo`, vínculo, `atualizarPlanoSeman
 - Fração calculada no backend (`etapasConcluidas ÷ etapas`, ou `duracaoFeitaMin ÷ prescrita`), em
   `BigDecimal` escala 3 `HALF_UP`, e precisa ficar em **(0, 1) aberto**: 0 é treino não feito (o
   caminho é "Não vou conseguir hoje", senão um não feito escaparia da fila, D19) e 1 é treino
-  completo (o caminho é "Concluí", que cria o realizado).
+  completo (o caminho é "Concluí", que cria o realizado). *Fração 0 recusada: confirmado pelo
+  fundador, DoR 2026-12-22.*
 
 **Delta do `TreinoHojeDto`** (aditivo): `fracaoExecucao` (`BigDecimal`, nulo fora de `PARCIAL`) e
 `treinoRealizadoId` (`UUID`, nulo sem vínculo), para a tela mostrar o parcial (A3) e o passo de relato
@@ -335,6 +352,7 @@ passo não chama nada.
 |---|---|---|
 | Sem planejado hoje, ou fora da visibilidade (plano não visível, `revisaoPendente`) | 422 "Não há treino planejado para hoje" (como o pulo: invisível responde como inexistente) | 422, idem |
 | `PENDENTE` | 200; → `REALIZADO` + realizado vinculado | 200; → `PARCIAL` + fração, sem realizado (D11) |
+| `PENDENTE` com avulso elegível no dia (D22) | 200; → `REALIZADO` vinculado ao avulso escolhido, sem criar realizado; `treinoRealizadoId` = id do avulso | 200; → `PARCIAL` + fração; o avulso **não** é vinculado e segue como está (D22) |
 | `PERDIDO` (pulado ou fechado) | 422 "Treino marcado como não feito" (N3; o registro manual continua revertendo o pulo, como hoje) | 422, idem |
 | `REALIZADO`/`CONCLUIDO` com vínculo | 200 idempotente: devolve o estado e o `treinoRealizadoId` existentes, sem criar nada (N2; cobre importar → concluir quando a importação vinculou) | 422 "Treino já realizado" |
 | `REALIZADO` sem vínculo (legado) | 422 "Treino já realizado" | 422, idem |
@@ -344,7 +362,16 @@ passo não chama nada.
 | Papel errado / sem token / atleta fora do tenant | 403 / 401 / 404, como o pulo | idem |
 | Concorrência com outro escritor fora do lock (D18) | 409 (`OptimisticLockingFailureException`, `GlobalExceptionHandler.java:114-122`) | 409 |
 
-Limite declarado: o atleta não corrige uma fração já declarada (correção = treinador promove, ou nada).
+Limite declarado, *confirmado pelo fundador (DoR 2026-12-22)*: o atleta não corrige uma fração já
+declarada (correção = o treinador promove ou marca perdido, D16, ou nada).
+
+**Transições do planejado `PARCIAL` por papel** (resumo de D16 e desta tabela):
+
+| Para | Atleta | Treinador | Automático |
+|---|---|---|---|
+| `REALIZADO` | 422 (`concluir`, `marcar-realizado`); re-match não casa (D7) | `linkManually` ou `marcar-realizado`: promove, fração nula, fração anterior no `reasonText` | nunca (`CandidateSelector` descarta) |
+| `PERDIDO` | 422 (`pularHoje`, `marcar-perdido`) | `marcar-perdido`: marca, fração nula, fração anterior em log (D16) | nunca (lote e fechamento filtram `PENDENTE`) |
+| `PARCIAL` com outra fração | 422 | sem endpoint | nunca |
 
 ### D18. Idempotência, concorrência e transação (N2, N5, R6)
 
@@ -400,6 +427,75 @@ As duas mexem em `avaliarAderencia`/`contarNaoCumpridos`, `AderenciasSemanalDto`
 mesma guarda de `PARCIAL`, por coerência) e, no front, `AdherenceBlock.tsx`/`buildProgressReadings.ts`.
 Ordem acordada nas duas proposals: **esta entra primeiro**; a outra rebaseia e ajusta o teste de
 contrato (1.18 daqui) no rebase dela. Gate na task 0.5.
+
+## Decisões do DoR, confirmações e R5 (2026-12-22, fundador)
+
+### D22. "Concluí" vincula o avulso do dia (R5)
+
+Decisão do fundador: se já existe realizado avulso no dia (atividade importada que não vinculou),
+`concluir` vincula esse avulso ao planejado em vez de criar outro, sem duplicar volume. Linhas em
+backend `develop` `621e6fd`.
+
+**Elegível** (critério da engenharia; os filtros seguem os do `CandidateSelector.buscarCandidatos`,
+`CandidateSelector.java:42-85`, no sentido inverso: lá o realizado procura planejados, aqui o planejado
+procura realizados):
+
+1. mesmo atleta e mesmo tenant (o `CandidateSelector` loga `SECURITY` e descarta o de outro tenant,
+   `:50-59`);
+2. `dataTreino` igual ao hoje do atleta (`AtletaHojeResolver.hojeDe`). A importação já grava a data no
+   fuso do atleta (`FitTreinoPersister.java:151-152`) ou na data local da atividade
+   (`IntervalsIcuActivityMapper.java:75`). Janela de um dia, e não a de −1 a +1 do `CandidateSelector`:
+   o planejado é o de hoje e a escrita é do atleta, não um palpite por score;
+3. sem vínculo (`treino_planejado_id` nulo; o critério é o vínculo, como em `descartarOcupados`, `:64-85`);
+4. tipo compatível pela mesma matriz (`ActivityTypeCompatibilityMatrix.isCompatible`, `:91-99`);
+5. não cancelado (`statusSincronizacao` nulo ou diferente de `CANCELADO`, o filtro das consultas de
+   `TreinoRealizadoRepository`);
+6. não triado por humano como não planejado: fora quem tem `reconciliationStatus = NAO_PLANEJADO` com
+   `reconciledBy` diferente de `SYSTEM` (a regra de `AdherenceCalculator.java:203-206`). Entram
+   `PENDENTE` (inclui a FIT do Garmin antes do listener), `AMBIGUO` e `NAO_PLANEJADO` do sistema.
+
+Consulta nova no `TreinoRealizadoRepository` para 1, 2, 3 e 5; 4 e 6 em Java, como no
+`CandidateSelector`.
+
+**Mais de um elegível:** ordena pelo score do `MatchingScoreCalculator.calculate(realizado, planejado,
+atleta)` (o mesmo cálculo que o `ReconciliationDecisionExecutor.java:67-75` aplica aos candidatos do
+`CandidateSelector`), decrescente; empate por `criadoEm` crescente e depois `id` crescente. Vincula só o
+primeiro; os outros seguem avulsos. Sem limiar de score: o toque do atleta é a confirmação humana que
+falta ao `AMBIGUO`, e o filtro de tipo e de data já restringe. Nenhum elegível: cria o realizado como
+no D17.
+
+**O que a escrita grava no avulso** (bloco do vínculo manual, `ManualReconciliationServiceImpl.java:89-118`,
+no mesmo `@Transactional` e sob o lock do D18): planejado `REALIZADO`, `limparPulo`, vínculo;
+`reconciliationStatus = VINCULADO_MANUAL`, `reconciledBy` = id do atleta, `reconciledAt`; evento
+`TreinoReconciliacao` com `VINCULAR_MANUALMENTE`, `reasonCode = "ATLETA_CONCLUIU"`, status anterior e
+ator atleta; `ingestaoTreinoRealizadoService.reprocessar`; `atualizarPlanoSemanalSeAplicavel` e
+`provaResultadoSyncer.aoVincular`. Duração, distância, FC e fonte do avulso **não** mudam: os dados do
+relógio valem mais que o prescrito (a escolha (4) só vale quando `concluir` cria o realizado). Reusar
+`VINCULADO_MANUAL` em vez de valor novo no enum evita migration; o `reasonCode` distingue o atleta do
+treinador. O avulso sai da lista de pendentes do treinador (`ReconciliacaoPendentesServiceImpl.java:55`
+lista só `AMBIGUO` e `NAO_PLANEJADO`).
+
+**"Como foi?":** o `TreinoHojeDto.treinoRealizadoId` devolve o id do avulso vinculado, e o passo de
+relato envia para ele pelo mesmo endpoint, com as mesmas regras (C6): o feedback grava RPE e os quatro
+sinais no realizado importado e substitui o que houver (`AtletaTreinoFeedbackServiceImpl.java:59-62`).
+Nada muda no endpoint; o `registrarFeedback` já aceita realizado de qualquer fonte e já reprocessa e
+dispara a análise quando ela não existe (`:67-74`).
+
+**`PARCIAL` com avulso no dia:** `parcial` **não** vincula o avulso. Pelo D11 o parcial não tem
+realizado, e vincular o avulso faria dele um `PARCIAL` com vínculo, contrário a (e); escolher um avulso
+sem o treinador seria escrita que "automático evita" (D16) não deixa fazer. O avulso fica como está
+(inclusive na lista de pendentes do treinador), entra no volume como hoje, e o dia vale a fração (D15).
+Quem junta os dois é o treinador, por `linkManually`, que promove (D16). Avulso importado **depois** do
+parcial: N11.
+
+**Concorrência com a conciliação** (D18): o lock pessimista no planejado faz o listener do Garmin
+(`FitWorkoutReconciliationListener`) esperar e falhar no `@Version` do planejado se `concluir` commitou
+primeiro; se o listener commitou primeiro, `concluir` relê depois do lock, acha `REALIZADO` com vínculo
+e devolve 200 idempotente com o id dele.
+
+**Fora do D22 (R5 residual):** a ordem inversa, `concluir` → importar. O realizado do "Concluí" ocupa o
+planejado, a importação o descarta (`descartarOcupados`) e grava a atividade avulsa: dois realizados e
+volume dobrado, como hoje. O fundador decidiu só a ordem importar → `concluir`; esta fica aberta.
 
 ## Fora deste design
 
