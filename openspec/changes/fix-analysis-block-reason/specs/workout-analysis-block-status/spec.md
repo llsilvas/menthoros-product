@@ -13,8 +13,8 @@
 
 ## Requirement: O desfecho do bloco é persistido e legível
 
-O sistema DEVE gravar o desfecho do bloco de análise (bloqueado, vazio ou falha) em campo próprio e
-expô-lo na leitura.
+O sistema DEVE gravar o desfecho do bloco de análise (publicado, bloqueado, vazio ou falha) em campo
+próprio (`atleta_desfecho`, decidido no DoR 0.4) e expô-lo na leitura.
 
 #### Scenario: A1 — bloco bloqueado
 - **Given** uma análise cujo bloco foi bloqueado pelo validador ou pelo classificador
@@ -27,7 +27,7 @@ expô-lo na leitura.
 - **Then** o estado é vazio, distinguível de bloqueado
 
 #### Scenario: A3 — falha de geração
-- **Given** uma análise `FAILED`
+- **Given** uma análise `FAILED`, ou uma análise `COMPLETED` cujo gerador do bloco falhou
 - **When** a leitura é consultada
 - **Then** o estado é falha, distinguível de vazio
 
@@ -109,6 +109,21 @@ público da Q3: "aguardando relato", "em análise" ou "sem análise".
 - **Given** `athlete-message.enabled = false`
 - **When** o atleta consulta a leitura
 - **Then** o comportamento atual é preservado, sem estado novo
+
+## Requirement: O custo da análise por atleta é vigiado contra o teto (Q8, 0.7)
+
+O sistema DEVE emitir um alerta quando as análises do atleta no mês civil passam do teto de
+US$ 1,00 (análises × custo de referência), sem cortar a análise.
+
+#### Scenario: A15 — alerta acima do teto
+- **Given** um atleta cujas análises no mês corrente já valem mais de US$ 1,00 pelo custo de referência
+- **When** uma nova análise é disparada
+- **Then** o alerta é emitido (counter por tenant e log com tenant e atleta)
+
+#### Scenario: N9 — o teto não corta
+- **Given** o mesmo atleta acima do teto
+- **When** a análise roda
+- **Then** ela é gravada e lida como seria abaixo do teto, e uma falha no cálculo do teto não a impede
 
 ## Requirement: O diagnóstico chega a quem pode agir (Q2)
 

@@ -8,7 +8,8 @@ tela do atleta, DTO e tela do treinador)
 **Iniciativa:** INI-04
 **Gaps:** GAP-153
 **Decisões:** Q1 a Q5 e Q7 a Q9 (fundador, 2026-12-21, HND-decisoes-onda-atleta-20261221); Q6
-(fundador, 2026-12-22); DoR 2026-12-22 Q10-Q11 (fundador)
+(fundador, 2026-12-22); DoR 2026-12-22 Q10-Q11 (fundador); DoR 2026-12-22 0.4, 0.6, 0.7 (0.4 e 0.6
+engenharia, aceitas pelo fundador; 0.7 teto do fundador)
 **Evidências:** EV-20261205-318, EV-20261205-297, EV-20261205-341, HND-decisoes-onda-atleta-20261221,
 HND-bloco-analise-20261220 (adendo do CPO de 2026-12-20,
 `menthoros-brain/10-Product/Engineering Handoffs/INI-04/HND-bloco-analise-20261220.md`)
@@ -54,6 +55,10 @@ HIGH · TWO_ROUTES.
   "Fora da janela de análise", derivado de `data_treino` sem coluna nova, em vez de cair em
   "indisponível" depois de 12 consultas (→ Q3, A14; tasks 1.13, 2.8, 3.7). Seguem abertas no DoR a
   0.4, a 0.6 e a 0.7. `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.
+- 2026-12-22 (DoR): **0.4, 0.6 e 0.7 fechadas.** 0.4: coluna `atleta_desfecho`, migration aditiva
+  V127, sem backfill (design D1, P1). 0.6: entra depois de `fix-weekly-close-jump-reason` (gate 4.3).
+  0.7: ~US$ 0,037 por análise medido em produção; teto de US$ 1,00 por atleta/mês, só alerta (Q8, A15,
+  N9, D5). Nenhuma task 0.x aberta; a autorização fica para o `/menthoros-workflow:implement init`.
 - Gap **não** fecha no merge.
 
 ## Problema
@@ -214,6 +219,10 @@ renumerados aqui para não colidir):
   limpa o bloco e `:258-259` grava só o motivo). A mensagem é da IA, não pedido do atleta
   (`AthleteMessageClassifier.java:40-50`). Sem fila nova e sem notificação. Verifica-se com um cenário
   do treinador.
+- **A15** (Q8, teto fixado na 0.7 em 2026-12-22). Quando uma análise leva o atleta acima de
+  **US$ 1,00 no mês civil** (análises do atleta no mês × custo de referência de US$ 0,037), o sistema
+  emite um alerta (counter `atleta_analise_teto_custo_excedido_total` por tenant e log WARN com tenant
+  e atleta). Verifica-se por teste do listener e pela leitura de custo por atleta/mês da 5.1.
 - **A10** (HND A5). A spec registra a leitura pós-deploy com a contagem por estado e o total de
   treinos com análise. *Ajustado na revisão de 2026-12-21:* a leitura recorta só treinos realizados
   **a partir do deploy em `main`**, porque as 4 análises bloqueadas existentes não terão o campo novo
@@ -243,6 +252,8 @@ renumerados aqui para não colidir):
   relato" (0.9, decidida em 2026-12-22); o treinador vê "sem relato", como hoje.
 - **N5.** Recurso desligado (`athlete-message.enabled = false`): comportamento atual preservado, sem
   estado novo ao atleta. Acrescentado no refine.
+- **N9.** Atleta acima do teto de custo (A15): a análise é disparada, gravada e lida como abaixo do
+  teto; o alerta não corta nem atrasa nada, e falha ao calcular o teto não impede a análise (0.7).
 
 ## Métrica de sucesso
 
@@ -372,6 +383,14 @@ aceite):
   LLM (→ A12); só o relato dispara a análise, como hoje. O custo real por análise é medido no DoR e o
   teto é fixado lá (→ tasks 0.7). O envelope de R$1,10 por atleta **não foi localizado**: sem fonte no
   vault nem no knowledge; não é usado como referência.
+  **Custo medido e teto fixado em 2026-12-22 (DoR, 0.7):** leitura em produção, só leitura, de
+  `tb_llm_call` e `tb_analise_workout` nos últimos 30 dias: 8 chamadas `complex` (claude-sonnet-4-6),
+  US$ 0,2859 no total, média US$ 0,0357 por análise; 48 chamadas `simple` (gpt-6-luna: gerador,
+  classificador, tradução e foco semanal juntos), US$ 0,0052 no total; 8 análises `COMPLETED`; ledger
+  desde 2026-09-17, 10 análises desde 2026-11-05. Estimativa: ~US$ 0,037 por análise, ~US$ 0,13 por
+  atleta/mês na meta da Q9 (20% com relato, ~18 realizados/mês) e ~US$ 0,67 no pior caso (relato em
+  todo treino). Limite: amostra de 8. **Teto (fundador): US$ 1,00 por atleta por mês, só alerta; não
+  corta a análise.** → A15, N9, design D5, tasks 1.14, 2.9 e 5.1.
 - **Q9. Qual limiar conta como sucesso na leitura pós-deploy?** Acrescentada na revisão de 2026-12-21.
   A Métrica declara a direção (sobe a fração de treinos com análise), não o alvo. Sem limiar, a 5.1
   registra a direção observada e não aprova nem reprova.
@@ -422,6 +441,8 @@ Premissas:
   `status = FAILED`); só o vazio não deixa rastro distinguível de análise anterior à change
   (`WorkoutAnalysisListener.java:242-244`). Um tipo próprio do desfecho da análise, se o D1 o
   escolher, não é enum de execução e não fere o "nada novo no enum de execução".
+  *Confirmada no DoR (0.4, 2026-12-22):* coluna `atleta_desfecho` (`PUBLICADO`, `BLOQUEADO`, `VAZIO`,
+  `FALHA`), migration aditiva V127, sem backfill (design D1).
 - **P2:** o relato posterior dispara a análise (`AtletaTreinoFeedbackServiceImpl.java:73`), então
   "aguardando relato" é um convite verdadeiro dentro da janela de idade.
 
@@ -439,7 +460,9 @@ Premissas:
 - **R4.** *Acrescentado na revisão de 2026-12-21.* Custo de LLM cresce com o sucesso: mais relatos,
   mais análises (Sonnet da análise, gerador do bloco, classificador e tradução por relato,
   `WorkoutAnalysisListener.java:132-153,255`). Mitigação (Q8): o estado não chama LLM; custo real por
-  análise medido e teto fixado no DoR (0.7); a 5.1 registra o número de análises no recorte.
+  análise medido e teto fixado no DoR (0.7, 2026-12-22: ~US$ 0,037 por análise, teto de US$ 1,00 por
+  atleta/mês, só alerta, A15); a 5.1 registra o custo por atleta/mês real contra o teto. Resíduo
+  aceito: o alerta usa custo de referência, não o real da chamada (design D5).
 
 Do pre-mortem de 2026-12-22 (Codex, backend `621e6fd`, front `85eb2ab`, NO-GO), cada achado conferido
 no código; o `R-n` entre parênteses é a numeração do Codex:
@@ -491,8 +514,11 @@ Refutados: nenhum.
   mesma tela do atleta, o `WorkoutDetailDrawer` (esta change no card da análise,
   `WorkoutDetailDrawer.tsx:80`; aquela usa o drawer como entrada da declaração do pulo). Ordenar o
   merge: a segunda a entrar faz rebase sobre a primeira e reconfere o drawer. Sem dependência de
-  backend entre elas.
+  backend entre elas. **Ordem decidida no DoR (0.6, 2026-12-22):** esta change entra **depois** de
+  `fix-weekly-close-jump-reason`; o gate é a task 4.3 do `tasks.md`.
+- **`fix-athlete-partial-execution`**: reserva a migration V126; esta usa a V127 (0.4).
 
 ## Rollback
 
-Reverter o PR. Migration aditiva se necessária; sem backfill.
+Reverter o PR. A migration V127 é aditiva e nula: a coluna `atleta_desfecho` fica inerte depois do
+revert (como as da V86); sem backfill. As propriedades do teto (D5) saem com o código.

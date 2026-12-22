@@ -1,6 +1,7 @@
 # Tasks: fix-analysis-block-reason
 
-`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (2026-12-22: Q6 decidida e pre-mortem feito; seguram o DoR a 0.9, a 0.10, a 0.11, a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.10 e 0.11 decididas, seguram a 0.9, a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.9 decidida, seguram a 0.4, a 0.6 e a 0.7). O gap não fecha no merge.
+`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (2026-12-22: Q6 decidida e pre-mortem feito; seguram o DoR a 0.9, a 0.10, a 0.11, a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.10 e 0.11 decididas, seguram a 0.9, a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.9 decidida, seguram a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.4, 0.6 e 0.7 fechadas,
+nenhuma task 0.x aberta). O gap não fecha no merge.
 
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 `src/features/athlete` e `src/features/coach` (Q2 decidida: sim).
@@ -29,6 +30,14 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 0.7 Custo real por análise medido (Sonnet da análise + gerador do bloco + classificador +
       tradução, por relato) e teto fixado (Q8). O envelope de R$1,10 por atleta não foi localizado e
       não serve de referência.
+      — 2026-12-22, medido em produção (só leitura, `tb_llm_call` e `tb_analise_workout`, últimos 30
+      dias): 8 chamadas `complex` (claude-sonnet-4-6) somam US$ 0,2859, média US$ 0,0357 por análise;
+      48 chamadas `simple` (gpt-6-luna: gerador, classificador, tradução e foco semanal juntos) somam
+      US$ 0,0052; 8 análises `COMPLETED` no período; ledger desde 2026-09-17, 10 análises desde
+      2026-11-05. Estimativa ~US$ 0,037 por análise; ~US$ 0,13/atleta/mês na meta da Q9 (20% com
+      relato, ~18 realizados/mês) e ~US$ 0,67 no pior caso (relato em todo treino). Limite: amostra de
+      8. **Teto do fundador: US$ 1,00 por atleta por mês, só alerta (não corta a análise).** Q8, A15,
+      N9, design D5; tasks 1.14, 2.9 e 5.1.
 - [x] 0.8 Nova decisão do fundador para a Q6 reformulada (o treinador vê que a mensagem ao atleta foi
       retida por sugerir mudança de plano?). A resposta de 2026-12-21 supõe pedido do atleta, e
       `AthleteMessageClassifier.java:40-50` classifica o texto da IA. Decide se 1.11, 2.4 e 3.5 ficam.
@@ -60,14 +69,23 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       (`AtletaWorkoutAnalysisServiceImpl.java:79-84`), com teste.
       — 2026-12-22: opção (a), a análise pronta segue visível; a janela corta só o disparo. A Q5 vale
       para treino que nunca teve análise. Task de engenharia: 2.7. A6, N6, N7 e R8 ajustados.
-- [ ] 0.6 Ordem de merge com `fix-weekly-close-jump-reason` (mesmo `WorkoutDetailDrawer`; ver
+- [x] 0.6 Ordem de merge com `fix-weekly-close-jump-reason` (mesmo `WorkoutDetailDrawer`; ver
       "Dependências" do `proposal.md`).
+      — 2026-12-22 (decisão de engenharia, aceita pelo fundador): esta change entra **depois** de
+      `fix-weekly-close-jump-reason`; o rebase sobre ela e a reconferência do drawer são a task 4.3.
 - [x] 0.3 Pre-mortem (trilha Full). — 2026-12-21: **NÃO FEITO**; o `codex exec` parou no limite de uso
       antes de devolver achados. — 2026-12-22: feito (Codex, backend `621e6fd`, front `85eb2ab`,
       veredito NO-GO). Achados conferidos no código: R-1 parcial (avulso do dia tem caminho; passado
       não), R-2 a R-6 confirmados, nenhum refutado. Viraram os riscos R5 a R10 do `proposal.md`, as
       tasks 2.5, 2.6 e 3.6, o ajuste da 5.1 e as decisões 0.10 (Q10) e 0.11 (Q11).
-- [ ] 0.4 Confirmar a forma de gravar o desfecho (design D1) e a necessidade de migration aditiva.
+- [x] 0.4 Confirmar a forma de gravar o desfecho (design D1) e a necessidade de migration aditiva.
+      — 2026-12-22 (decisão de engenharia, aceita pelo fundador): opção A do D1. Coluna nova
+      `atleta_desfecho VARCHAR(20) NULL` em `tb_analise_workout`, com CHECK
+      (`PUBLICADO`, `BLOQUEADO`, `VAZIO`, `FALHA`) no padrão da V94 (`tb_llm_call.result`), migration
+      aditiva **V127** (V125 é a última em `develop` `621e6fd`; V126 reservada por
+      `fix-athlete-partial-execution`). Sem backfill: análise anterior fica nula e cai no comportamento
+      atual (N2). Rollback: reverter o código; a coluna fica inerte. O motivo continua em
+      `atleta_bloqueado_motivo`. Tasks 2.1 e 2.6 ajustadas.
 
 ## 1. RED — backend
 
@@ -94,10 +112,26 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       atrás, sem linha → desfecho "fora da janela"; idem com linha `PENDING` → mesmo desfecho; 31 dias
       com análise `COMPLETED` → análise devolvida como hoje; 29 dias sem linha → vazio (`204`);
       `data_treino` nula sem linha → vazio (`204`).
+- [ ] 1.14 Teste: análise que leva o atleta acima do teto mensal de custo (US$ 1,00) emite o alerta e
+      segue normalmente (A15, N9; 0.7, design D5).
+      verify: teste em `WorkoutAnalysisListenerTest` — atleta com análises no mês corrente além de
+      `teto / custo-referencia` → `atleta_analise_teto_custo_excedido_total` incrementa uma vez e o
+      log WARN sai com `tenantId` e `atletaId`; a análise é gravada `COMPLETED` como sem o teto
+      (`ModelRouter` chamado); abaixo do teto → counter não incrementa; análise de outro atleta ou de
+      mês anterior não entra na contagem.
 
 ## 2. GREEN — backend
 
-- [ ] 2.1 Persistência do desfecho do bloco (design D1; migration aditiva se necessária).
+- [ ] 2.1 Migration `V127__add_atleta_desfecho_to_tb_analise_workout.sql` (design D1, 0.4) e gravação do
+      desfecho no `WorkoutAnalysisListener`: `PUBLICADO` (bloco gravado), `BLOQUEADO` (validador ou
+      classificador, com `atleta_bloqueado_motivo`), `VAZIO` (bloco ausente ou incompleto), `FALHA`
+      (gerador falhou, 2.6, ou análise `FAILED`). Recurso desligado (N5) grava nulo. A leitura usa a
+      coluna; nula cai na derivação atual (N2). V127 ainda livre em `develop` no momento do PR.
+      verify: migration aplica do zero e sobre `develop` (IT com Testcontainers/Flyway), CHECK recusa
+      valor fora da lista e aceita nulo; `WorkoutAnalysisListenerTest` — um caso por desfecho grava o
+      valor esperado (publicado, bloqueado pelo validador, bloqueado pelo classificador, vazio, falha
+      do gerador, `FAILED`) e desligado grava nulo; testes de leitura (1.1, 1.2, 1.3, 1.5, 1.10)
+      verdes lendo a coluna, e linha com coluna nula lida como hoje.
 - [ ] 2.2 Exposição do estado na leitura do atleta: elegibilidade com motivo (sem RPE vs. fora da
       janela) e os três estados públicos da Q3 (design D2).
 - [ ] 2.3 Desfecho e motivo no DTO da leitura do treinador (A8; design D3).
@@ -110,10 +144,11 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `perceivedExertion` → evento publicado uma vez; treino que já tinha RPE → `never()`.
 - [ ] 2.6 Falha do gerador do bloco gravada como falha de geração, distinta de bloco incompleto
       (`AthleteMessageGenerator.java:73-76` hoje devolve `Optional.empty()` e o listener grava vazio,
-      `WorkoutAnalysisListener.java:242-243`); a análise do treinador continua `COMPLETED`. Forma no
-      D1 (0.4). Pre-mortem R-5, risco R9; A3.
-      verify: teste em `WorkoutAnalysisListenerTest` — gerador lança → desfecho de falha; gerador
-      devolve bloco incompleto → desfecho vazio; os dois com `status = COMPLETED`.
+      `WorkoutAnalysisListener.java:242-243`); a análise do treinador continua `COMPLETED`. Forma (D1,
+      0.4): a falha grava `atleta_desfecho = 'FALHA'`; o incompleto grava `'VAZIO'`. Pre-mortem R-5,
+      risco R9; A3.
+      verify: teste em `WorkoutAnalysisListenerTest` — gerador lança → `atleta_desfecho = 'FALHA'`;
+      gerador devolve bloco incompleto → `'VAZIO'`; os dois com `status = COMPLETED`.
 - [ ] 2.7 `buscarAnalise` busca a análise existente antes de cortar pela elegibilidade
       (`AtletaWorkoutAnalysisServiceImpl.java:79` antes de `:83`): `COMPLETED` com bloco publicado é
       devolvida em qualquer idade; o kill switch (N5) continua cortando antes de tudo; fora da janela
@@ -128,6 +163,16 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       nova, e o expõe no campo de desfecho do `AnaliseWorkoutOutputDto` (2.3). Design D3.1; A14.
       verify: 1.13 verde; `AnaliseWorkoutControllerTest` — o caso fora da janela responde `200` com o
       desfecho, e o caso em processamento dentro da janela segue `204` (A5).
+- [ ] 2.9 Alerta do teto de custo no `WorkoutAnalysisListener` (design D5; A15, N9): antes da chamada
+      `COMPLEX`, contar as análises do atleta do treino no mês corrente (consulta em
+      `AnaliseWorkoutRepository` com junção em `tb_treino_realizado.atleta_id`, filtrada por tenant);
+      se `contagem × custo-referencia-usd > teto-atleta-mes-usd` (propriedades novas em
+      `WorkoutAnalysisProperties`, padrão 0,037 e 1,00), incrementar o counter
+      `atleta_analise_teto_custo_excedido_total` (tag `tenant`) e logar WARN. Nunca corta a análise;
+      falha da contagem é logada e ignorada (a análise segue).
+      verify: 1.14 verde; teste do repositório (IT) — a contagem só soma análises do atleta e do
+      tenant no mês corrente; `WorkoutAnalysisListenerTest` — exceção na contagem não impede a
+      análise.
 
 ## 3. GREEN — front
 
@@ -161,6 +206,13 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 - [ ] 4.1 `clean verify` verde no backend; `npm run lint && npm run build && npm run test:run` no front.
 - [ ] 4.2 Nenhum backfill; análises existentes seguem lendo como hoje.
+- [ ] 4.3 Gate de rebase (0.6): antes do `/pr`, `fix-weekly-close-jump-reason` já está mergeada em
+      `develop` (front e backend, se tocar); as branches desta change fazem rebase sobre `origin/develop`
+      e o `WorkoutDetailDrawer` é reconferido (card da análise desta change e entrada da declaração do
+      pulo da outra convivem).
+      verify: `git log origin/develop` contém o merge de `fix-weekly-close-jump-reason`; a branch não
+      fica atrás de `origin/develop`; `WorkoutDetailDrawer.test.tsx` e os testes dos dois fluxos verdes
+      depois do rebase. Se a outra change ainda não mergeou, esta não abre PR.
 
 ## Validação pós-deploy
 
@@ -181,6 +233,13 @@ Leitura do GAP-153 (A10, handoff HND-bloco-analise-20261220 A5). O gap não fech
         `treino_planejado_id` não nulo; o total de avulsos do recorte é registrado à parte;
       - por estado: em `tb_analise_workout` dessas linhas, contagem por desfecho gravado (bloqueado,
         vazio, falha), mais os realizados sem RPE (sem relato);
-      - número de análises no recorte, para a Q8 (custo, contra o teto fixado na 0.7);
+      - custo por atleta/mês (Q8, teto de US$ 1,00 da 0.7): por mês civil do recorte, custo unitário
+        real = `sum(cost_usd)` de `tb_llm_call` nas rotas `complex` e `simple` ÷ análises do mês
+        (`tb_analise_workout` com `status` `COMPLETED` ou `FAILED`); por atleta, análises do mês
+        (`tb_analise_workout` → `tb_treino_realizado.atleta_id`) × custo unitário. Registrar o custo
+        unitário real contra a referência de US$ 0,037, a mediana e o máximo por atleta contra o teto,
+        e o total do counter `atleta_analise_teto_custo_excedido_total`. Acima do teto não reprova a
+        change (só alerta); abre a revisão do teto com o fundador. A rota `simple` inclui o foco
+        semanal, então o custo unitário sai superestimado (limite declarado);
       - cobertura: realizados vinculados a planejado do recorte sem estado distinguível = 0.
   - responsável: fundador · evidência: as duas leituras, com a data e o SHA em produção

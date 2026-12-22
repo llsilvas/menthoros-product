@@ -17,6 +17,10 @@
 >
 > **2026-12-22 (DoR, 0.9):** sem RPE fora da janela = "sem análise" ao atleta (D2); quinto rótulo do
 > treinador "Fora da janela de análise", derivado no backend (D3.1).
+>
+> **2026-12-22 (DoR, 0.4, 0.6, 0.7):** D1 decidido pela opção A (coluna `atleta_desfecho`, V127); ordem
+> de merge depois de `fix-weekly-close-jump-reason` (task 4.3); custo medido e teto de US$ 1,00 por
+> atleta/mês, só alerta (D5).
 
 ## D1. Gravar o desfecho do bloco
 
@@ -33,6 +37,29 @@ desfecho é da análise, não da execução: um tipo próprio na opção A não 
 (`atleta_bloqueado_motivo`) e falha (`status = FAILED`) já derivam de colunas existentes; o que não
 deriva é o vazio, porque hoje ele é indistinguível de análise anterior à change. Isso pesa a favor de
 gravar só o que falta, e o DoR decide entre A e B com esse critério.
+
+**Decisão (0.4, 2026-12-22, engenharia, aceita pelo fundador): opção A.** A B não distingue a falha
+do gerador (R9) sem pôr um terceiro significado em `atleta_bloqueado_motivo`, e o critério "gravar só
+o que falta" já pede um registro novo para o vazio e para a falha do gerador; com eles, um campo único
+de desfecho é mais simples de ler do que a combinação de três colunas.
+
+- Coluna `atleta_desfecho VARCHAR(20) NULL` em `tb_analise_workout`, com
+  `CONSTRAINT chk_analise_workout_atleta_desfecho CHECK (atleta_desfecho IS NULL OR atleta_desfecho IN
+  ('PUBLICADO', 'BLOQUEADO', 'VAZIO', 'FALHA'))`, no padrão de `tb_llm_call.result` (V94) e com o
+  prefixo `atleta_` das colunas do bloco (V86). Enum Java próprio da análise, persistido como
+  `STRING`; não é enum de execução.
+- Migration aditiva **V127** (`V127__add_atleta_desfecho_to_tb_analise_workout.sql`): V125 é a última
+  em `develop` `621e6fd` e a V126 está reservada por `fix-athlete-partial-execution`. Sem backfill e sem
+  default: análise anterior fica nula e a leitura cai na derivação atual (N2).
+- Escrita no `WorkoutAnalysisListener`: `aplicarBlocoAtleta` grava `PUBLICADO`, `BLOQUEADO` (motivo
+  segue em `atleta_bloqueado_motivo`, inclusive `PRESCRICAO_CLASSIFICADOR` para o A13) ou `VAZIO`; a
+  falha do gerador (task 2.6) grava `FALHA` com `status = COMPLETED`; o caminho `FAILED` (`:168-183`)
+  também grava `FALHA`, e `status` continua dizendo se falhou a análise inteira ou só o bloco. Recurso
+  desligado (N5) grava nulo.
+- Leitura: atleta (D2) e treinador (D3) passam a ler a coluna; nula cai no que existe hoje. A
+  distinção bloqueado/falha que hoje sai de `atleta_bloqueado_motivo` e `status` deixa de ser derivada
+  nas leituras novas, mas as colunas não mudam.
+- Rollback: reverter o código; a coluna fica inerte (como a V86).
 
 Em qualquer opção, separar "o gerador falhou" (`:150-153`; `AthleteMessageGenerator.java:73-76`
 engole a exceção em `Optional.empty()`) de "bloco incompleto" (`:242`) **deixa de ser opcional**
@@ -123,6 +150,39 @@ campos nulos); dentro da janela → `204`, como hoje (A5, N1). `data_treino` nul
 (`WorkoutAnalysisEligibility.java:38-41`), então nunca vira "fora da janela". No front, o hook mapeia
 o desfecho para um status próprio na primeira resposta, sem agendar nova consulta, e o banner mostra
 "Fora da janela de análise". Treino sem RPE continua "sem relato" em qualquer idade.
+
+## D5. Custo por atleta e alerta do teto (Q8, 0.7, decidida em 2026-12-22; A15, N9)
+
+Medido em produção em 2026-12-22 (só leitura, 30 dias): ~US$ 0,037 por análise (US$ 0,0357 da rota
+`complex` mais a fatia da `simple`); ~US$ 0,13/atleta/mês na meta da Q9 e ~US$ 0,67 no pior caso.
+Amostra de 8. **Teto: US$ 1,00 por atleta por mês, só alerta.**
+
+O que já existe: o `CostTrackingAdvisor` publica `llm.cost.estimated.usd` (Micrometer, tags `model`,
+`route`, `tenant`, exposto em `/actuator/prometheus`) e grava cada chamada em `tb_llm_call` pelo
+`LlmCallLedger`. Não há regra de alerta (Alertmanager ou equivalente) no backend nem no
+`menthoros-infra`; o padrão de sinal em uso é counter Micrometer + log WARN (o próprio listener já
+publica `atleta_analise_remete_coach_total`). `tb_llm_call.atleta_id` só é preenchido na rota `plano`.
+
+**Atribuição ao atleta: pela análise, não pelo ledger.** A análise pertence a um atleta por
+`tb_analise_workout.treino_realizado_id → tb_treino_realizado.atleta_id`. Preencher `atleta_id` na
+rota `complex` exigiria abrir `LlmCallScope` com requisição e tentativa, cujo contexto
+(`LlmCallContext`) exige versão e hash do prompt e versão de schema da rota `plano`, e cobrir as
+chamadas `simple` da mesma análise (gerador, classificador, tradução), que o ledger não liga a
+análise nenhuma. É mudança maior no contrato do ledger para o mesmo número. Por isso: contagem de
+análises do atleta no mês × custo de referência.
+
+**Alerta:** no `WorkoutAnalysisListener`, depois de `createPending` e antes da chamada `COMPLEX`
+(`:125-132`), uma consulta conta as análises do atleta no mês civil corrente (tenant do evento,
+índice `idx_realizado_atleta_data` existente). Se `contagem × custo-referencia-usd >
+teto-atleta-mes-usd`, incrementa `atleta_analise_teto_custo_excedido_total` (tag `tenant`; sem
+`atleta`, para não abrir cardinalidade) e loga WARN com `tenantId` e `atletaId`. A análise segue
+sempre (N9); erro na contagem é logado e ignorado. Propriedades em `WorkoutAnalysisProperties`:
+`custo.referencia-usd` (0,037) e `custo.teto-atleta-mes-usd` (1,00). Com os padrões, o alerta dispara a
+partir da 28ª análise do atleta no mês.
+
+Limite declarado: o custo de referência é estimado, não o real da chamada. A 5.1 confere o custo
+unitário real pelo ledger por mês e, se divergir, a referência é ajustada na configuração. Sem
+mudança no ledger nem no `CostTrackingAdvisor`.
 
 ## D4. Falha de tradução
 
