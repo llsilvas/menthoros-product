@@ -19,6 +19,10 @@
 > **2026-12-22, DoR:** Q11, Q12 e Q13 decididas pelo fundador, todas opção (a) — ver D1 e D4.
 > **2026-12-22, DoR rodada 1:** D-STATUS (fundador) — `PENDENTE` declarado vira `PERDIDO` na hora,
 > sem recalcular o plano; contrato do endpoint (E5) em D1; N7 e R7 ajustados em D1/D2.
+> **2026-12-22, passada Codex do DoR (sobre `0d04c798`, NOT READY, 4 Major e 2 Minor, todos
+> confirmados no código):** quarto escritor de `REALIZADO` (D2), "hoje" do servidor (E6, D1), R7
+> restrito a `hoje >= semanaFim` (D1), "sem registro" de hoje renderizado (E7, D5); Q14 (semana
+> corrente com a próxima aprovada) e Q15 (precedência no painel do treinador) abertas para o fundador.
 
 ## D1. Escrita da declaração retroativa (Q1)
 
@@ -52,7 +56,16 @@ Contrato (E5, padrão do `pularHoje`, `AtletaTreinoController.java:103-122`):
   `VISIVEL_AO_ATLETA` e `TREINO_VISIVEL_AO_ATLETA`, os mesmos fragmentos de
   `findVisiveisParaAtletaNoPeriodo` (`:82-85`).
 - `pularHoje` continua com rota e contrato próprios; passa a ter a guarda de `PARCIAL` (E3) e a manter
-  o primeiro `pulado_em` (task 2.9).
+  o primeiro `pulado_em` (task 2.9). Declarar pelo endpoint novo o treino `PENDENTE` de hoje tem
+  resultado idêntico ao `pularHoje`: `PERDIDO`, `pulado_em` e motivo, plano intacto.
+- Data do treino depois de `hoje(atleta)`: 422, sem gravar (spec, cenário "treino futuro").
+- **Fonte do "hoje" (E6, passada Codex do DoR, C4):** a janela é sempre
+  `hojeResolver.hojeDe(atleta)` no servidor. O front não decide a fronteira pela data do aparelho
+  (`buildWeekAgenda.ts:101`): `PlanoSemanalOutputDto` ganha o campo aditivo `hoje` (hoje do atleta),
+  preenchido em `buscarPlanoPorAtleta` quando `apenasAprovados` (`PlanoServiceImpl.java:358-376`), e a
+  agenda chama `buildWeekAgenda(plano, plano.hoje)`, com a data do aparelho só quando o campo falta
+  (API antiga). A entrada é oferecida quando `data < hoje <= semanaFim` no `hoje` do servidor; o 422
+  continua sendo a palavra final, e o front, ao recebê-lo, mostra o erro e recarrega o plano.
 
 Hoje só existe `pularHoje` (`AtletaTreinoHojeServiceImpl.java:61-83`), que busca o planejado de hoje
 visível ao atleta (`planejadoDeHoje`, `:85`, via `findVisiveisParaAtletaNoPeriodo`) e recusa só
@@ -91,8 +104,13 @@ versionado pelo `@Version` (`TreinoPlanejado.java:33`) e a transação que commi
   transação do plano volta. Sob demanda de um plano, 409 ao treinador (handler existente); lote e
   fallback automático registram a falha do plano e o reprocessam na próxima execução. No reprocesso o
   treino não é selecionado (`findPendentesAteHojeDoPlano` e o filtro em memória de
-  `EncerramentoSemanaServiceImpl.java:193` só passam `PENDENTE`), e o plano fecha normalmente com a
-  declaração intacta (N7). Nada muda no encerramento.
+  `EncerramentoSemanaServiceImpl.java:193` só passam `PENDENTE`) e a declaração fica intacta (N7).
+  O plano só fecha se o reprocesso roda com `hoje >= semanaFim` (`semanaTerminou`, `:259-261`).
+  Antes disso o status do plano não muda (passada Codex do DoR, C6): com o último `PENDENTE` já
+  declarado, `marcarTreinosPerdidos` recebe lista vazia e retorna sem `atualizarStatusDoPlano`
+  (`TreinoServiceImpl.java:497-499`), e o plano pode seguir `EM_ANDAMENTO` com todos os treinos
+  finalizados até o encerramento depois do `semanaFim` — coerente com D-STATUS. Nada muda no
+  encerramento.
 - Encerramento commita primeiro: a declaração falha no commit. O serviço da declaração retenta **uma
   vez em transação nova** (orquestração fora do método `@Transactional`, com `TransactionTemplate`:
   a exceção sai no commit e o contexto da tentativa falha não serve mais), relê o treino — agora
@@ -119,7 +137,11 @@ Marcador: `pulado_em is not null`, não `motivo_pulo` — o motivo é opcional e
 motivo sumiria (R6). **Definição única (rodada 1 do DoR): declarado = `pulado_em` não nulo**, em todo
 leitor (resposta, tela, fila, contagem da aderência, métrica 5.1), sem combinar com o status: todo
 caminho de declaração grava `PERDIDO` junto (D-STATUS) e todo caminho para `REALIZADO` chama
-`limparPulo` (task 1.15).
+`limparPulo` (task 1.15). São **quatro** escritores de `REALIZADO` no planejado (conferido em backend
+`develop` `621e6fd`, passada Codex do DoR, C1): `ManualReconciliationServiceImpl.java:90-91`,
+`ReconciliationDecisionExecutor.java:127-128` e `TreinoServiceImpl.java:664-665` já limpam;
+`TreinoServiceImpl.finalizarTreinoPlanejadoSeAplicavel` (`:177-181`, chamado por `addTreino` em `:163`,
+o registro de realizado com `treinoPlanejadoId`) **não limpa** e passa a chamar `limparPulo` (task 2.13).
 
 Fechamento sobre treino declarado (N7, reescrito na rodada 1 do DoR): com D-STATUS a declaração já
 deixa o treino `PERDIDO`, e `finalizarPendentes` só seleciona `PENDENTE`
@@ -180,6 +202,27 @@ Pre-mortem de 2026-12-22: treino passado sem etapas e sem realizado só expande 
 (`WeekAgendaRow.tsx:60-66`), então a ação precisa existir na linha expandida e no drawer (R14). O
 hero lê `AtletaHomeDto.ProximoTreino`, que ganha `puladoEm` (R12). A contagem de pulos da Q6 vai em
 `AderenciasSemanalDto` e aparece no `AdherenceBlock` do atleta (R15).
+
+Passada Codex do DoR (2026-12-22, sobre `0d04c798`):
+
+- **Renderização do "sem registro" de hoje (C3, E7).** O treino de hoje pode ficar `PERDIDO` sem
+  declaração (encerramento no próprio `semanaFim` marca o `PENDENTE` de hoje,
+  `EncerramentoSemanaServiceImpl.java:193-197`; `marcarTreinoPerdido`). A Home só renderiza os estados
+  que conhece (`AthleteHomePage.tsx:310-323`) e `AthleteWorkoutPage.tsx:65-71` mostra
+  `TodaySkippedCard` ("Hoje você pulou") para todo `PERDIDO`. `selectTodayState` ganha o estado
+  `SEM_REGISTRO` (`PERDIDO` sem `puladoEm`), e as duas páginas o renderizam com o `TodaySkippedCard`
+  em variante "sem registro" (sem linha de motivo, mesmo CTA "Registrar treino"); `'PULADO'` e "Hoje
+  você pulou" só com `puladoEm`. Nenhum texto novo além de "sem registro" (E4, Q8).
+- **Semana corrente com a próxima aprovada (C2, Q14 aberta).** `buscarPlanoPorAtleta` devolve só o
+  plano visível de `semanaInicio` mais recente (`PlanoServiceImpl.java:366-371`); o
+  `selectAthletePlan` do front prefere a semana que contém hoje, mas recebe um plano só
+  (`useAthletePlan.ts:29`). Aprovada a semana seguinte antes do domingo, a agenda mostra a próxima e
+  os treinos da semana corrente saem da entrada de declaração com a janela aberta. A forma de
+  garantir o acesso muda o que o atleta vê e é a Q14 do `proposal.md`.
+- **Precedência no painel do treinador (C5, Q15 aberta).** `resolvePrimaryAction`
+  (`coachInboxHelpers.ts:99-107`) dá "Aprovar plano" a todo plano `AGUARDANDO_REVISAO` antes dos
+  motivos de conversa — hoje também para `DOR_RECORRENTE`. Com a Q13 (a), plano reaberto + `PULO_DOR`
+  é possível. Qual ação vence é a Q15.
 
 ## Fora deste design
 

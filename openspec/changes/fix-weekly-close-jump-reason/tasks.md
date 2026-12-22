@@ -83,6 +83,20 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `pularHoje` (E3; 1.14, 2.12), `limparPulo` nos três vínculos (1.15), contrato do endpoint (E5,
       design D1; 1.16), E2E agenda → declaração → fila (3.10), gate de rebase (4.3), A10 documental.
       Pendente: passada do Codex.
+- [x] 0.12 DoR 2026-12-22: re-revisão spec-reviewer READY sobre 0d04c798; Codex NOT READY sobre
+      0d04c798 (4 Major, 2 Minor) — correções aplicadas. Cada achado conferido no código (backend
+      `621e6fd`, front `85eb2ab`), os 6 confirmados, C1 a C6 em Riscos do `proposal.md`. Engenharia:
+      C1 (quarto escritor de `REALIZADO`, 1.15/2.13), C3 (E7, 3.11), C4 (E6, 1.17/2.14/3.12), C6 (R7
+      restrito a `hoje >= semanaFim`, 1.11). Minors do spec-reviewer: cenário 422 de data futura,
+      prova do R7 (2) na 1.11 (c) em PostgreSQL, endpoint novo sobre `PENDENTE` de hoje idêntico ao
+      `pularHoje` (spec, design D1, 1.16). Produto: C2 → Q14 (0.13), C5 → Q15 (0.14).
+- [ ] 0.13 Decisão do fundador — Q14: como a semana corrente segue alcançável com a próxima já
+      aprovada (C2). Opções no `proposal.md`; recomendação (a). Sem ela o DoR não passa.
+      verify: Q14 registrada no `proposal.md`, cenário A6 "semana corrente" da spec sem "pendente" e
+      tasks 1.18/3.13 reescritas conforme a opção
+- [ ] 0.14 Decisão do fundador — Q15: ação primária do painel com plano `AGUARDANDO_REVISAO` e
+      `PULO_DOR` (C5). Opções no `proposal.md`; recomendação (a). Sem ela o DoR não passa.
+      verify: Q15 registrada no `proposal.md` e o caso na task 3.8 com a ação decidida
 
 ## 1. RED — backend
 
@@ -137,8 +151,9 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       lê `PERDIDO` sem `pulado_em` e grava só `pulado_em` e motivo, o treino termina `PERDIDO` com a
       declaração, e o spy no serviço mostra 2 tentativas; (b) declaração commita primeiro: o
       `encerrarSemana` lança `ObjectOptimisticLockingFailureException` (409), o treino segue `PERDIDO`
-      com `pulado_em` e o plano sem mudança; um segundo `encerrarSemana` não seleciona o treino
-      (mesma `versao`) e fecha o plano; (c) conflito forçado nas duas tentativas da declaração (spy
+      com `pulado_em` e o plano sem mudança; um segundo `encerrarSemana` com `hoje = semanaFim` não
+      seleciona o treino (mesma `versao`) e fecha o plano, e com `hoje < semanaFim` não seleciona o
+      treino e deixa o status do plano igual (C6); (c) conflito forçado nas duas tentativas da declaração (spy
       no save): 409 e, no banco, o treino como o fechamento o deixou (`PERDIDO`, `pulado_em` nulo)
 - [ ] 1.12 Teste: `GET` da home do atleta expõe `puladoEm` em `proximoTreino` para `PERDIDO` declarado
       sem motivo e omite para `PERDIDO` sem declaração (R12, R6).
@@ -148,16 +163,27 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       de lá (1.11/N8) cobre e este só confere que a guarda é a mesma da retroativa.
       verify: mesmo resultado no `pularHoje` e no endpoint retroativo para `PARCIAL`
 - [ ] 1.15 Teste: depois de uma declaração retroativa, o vínculo de um realizado limpa
-      `pulado_em` e `motivo_pulo` nos três pontos — `ManualReconciliationServiceImpl.java:91`,
-      `ReconciliationDecisionExecutor.java:128`, `TreinoServiceImpl.java:665` (A9, definição única).
+      `pulado_em` e `motivo_pulo` nos quatro pontos — `ManualReconciliationServiceImpl.java:91`,
+      `ReconciliationDecisionExecutor.java:128`, `TreinoServiceImpl.java:665` e
+      `TreinoServiceImpl.finalizarTreinoPlanejadoSeAplicavel` (`:177-181`, via `addTreino`,
+      `marcar-realizado`; hoje sem `limparPulo`, C1) (A9, definição única).
       verify: um caso por ponto; o treino termina `REALIZADO` com os dois campos nulos e sai da
-      contagem de declarados
+      contagem de declarados; o caso `marcar-realizado` (declaração → `POST
+      .../{treinoPlanejadoId}/marcar-realizado`) falha antes da 2.13
 - [ ] 1.16 Teste de controller do endpoint novo (E5, design D1):
       `POST /api/v1/atletas/me/treinos/{treinoPlanejadoId}/pular`.
       verify: 200 com e sem corpo; 400 motivo fora da lista; 403 sem papel `ATLETA`/`ADMIN`; 404 para
       treino de outro atleta, de plano não visível e congelado; 422 fora da janela, data futura e
       `REALIZADO`/`CONCLUIDO`/`PARCIAL`; 409 na segunda perda do conflito; OpenAPI com os mesmos
-      códigos
+      códigos; treino `PENDENTE` de hoje pelo endpoint novo termina igual ao `pularHoje` (`PERDIDO`,
+      `pulado_em`, motivo, plano intacto)
+- [ ] 1.17 Teste: `GET /api/v1/planos/{atletaId}` como atleta devolve `hoje` = `hojeResolver.hojeDe(atleta)`
+      (E6, C4).
+      verify: `Clock` fixo em segunda 01:00 UTC com atleta em `America/Sao_Paulo`: `hoje` é o
+      domingo; campo aditivo, demais campos do plano inalterados; leitura do treinador sem regressão
+- [ ] 1.18 Teste da Q14 (C2), conforme a opção decidida na 0.13. Bloqueada pela 0.13.
+      verify: com a semana seguinte aprovada e o "hoje" do atleta no sábado, o treino de quinta da
+      semana corrente é alcançável pela leitura que a agenda usa
 
 ## 2. GREEN — backend
 
@@ -204,6 +230,12 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 2.12 Guarda de `PARCIAL` também no `pularHoje`, no mesmo ponto da guarda retroativa (E3, R5);
       reaproveitar a de `fix-athlete-partial-execution` (2.6 de lá) se já estiver em `develop`.
       verify: 1.14 verde
+- [ ] 2.13 `limparPulo` em `finalizarTreinoPlanejadoSeAplicavel` (`TreinoServiceImpl.java:177-181`),
+      o quarto escritor de `REALIZADO` (C1, design D2).
+      verify: 1.15 verde nos quatro pontos
+- [ ] 2.14 Campo `hoje` em `PlanoSemanalOutputDto`, preenchido com `hojeResolver.hojeDe(atleta)` em
+      `buscarPlanoPorAtleta` quando `apenasAprovados` (E6, C4).
+      verify: 1.17 verde; OpenAPI só ganha o campo
 
 ## 3. Front (RED → GREEN)
 
@@ -233,10 +265,11 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `buildProgressReadings.ts` e em `AdherenceBlock.tsx` (R15).
       verify: 3.6 verde
 - [ ] 3.8 Teste: a fila do treinador mostra o motivo novo com rótulo e texto próprios, sem
-      `undefined`, no item, no painel e no rascunho de contato; a ação primária é "Contatar atleta"
-      (A8, Q11).
-      verify: `REASON_LABEL`, `MOTIVO_TEXTO` e `resolvePrimaryAction` com o motivo novo; `tsc` acusa
-      `Record` incompleto se faltar a chave
+      `undefined`, no item, no painel e no rascunho de contato; sem plano em revisão a ação primária é
+      "Contatar atleta" (A8, Q11); com plano `AGUARDANDO_REVISAO` (reaberto, Q13) + `PULO_DOR`, a ação
+      decidida na Q15 (0.14; hoje o código dá "Aprovar plano", `coachInboxHelpers.ts:99-107`).
+      verify: `REASON_LABEL`, `MOTIVO_TEXTO` e `resolvePrimaryAction` com o motivo novo, com e sem
+      plano em revisão; `tsc` acusa `Record` incompleto se faltar a chave
 - [ ] 3.9 Motivo novo na union de `types/Coach.ts` (`:140-149`), em `REASON_LABEL` e `MOTIVO_TEXTO`
       (`coachInboxHelpers.ts:135`, `:148`) e em `MOTIVOS_DE_ENGAJAMENTO` (`:87`) (A8, Q11, R9). O PR do
       front vai a `main` junto ou antes do PR do backend.
@@ -248,6 +281,21 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `tests/e2e/coach/`, a fila com um item `PULO_DOR` mostra rótulo e texto próprios, sem
       `undefined` (A6, A7, A8).
       verify: os dois specs verdes no job `E2E (Playwright)` do CI
+- [ ] 3.11 Teste e implementação: estado `SEM_REGISTRO` em `selectTodayState` (`PERDIDO` de hoje sem
+      `puladoEm`) renderizado em `AthleteHomePage.tsx` (`:310-323`) e `AthleteWorkoutPage.tsx`
+      (`:65-71`) com o `TodaySkippedCard` em variante "sem registro"; "Hoje você pulou" só com
+      `puladoEm` (E7, C3, A7).
+      verify: Home → treino de hoje `PERDIDO` sem `puladoEm` após o encerramento de domingo: hero
+      mostra "sem registro" (não vazio) e a página do treino também; com `puladoEm`, as duas seguem
+      "Hoje você pulou"
+- [ ] 3.12 Teste e implementação: a agenda usa `plano.hoje` em `buildWeekAgenda` (data do aparelho só
+      sem o campo) para status do dia e para oferecer a entrada (`data < hoje <= semanaFim`); 422 na
+      declaração mostra erro e recarrega o plano (E6, C4). Campo `hoje` no tipo `PlanoSemanal`.
+      verify: aparelho na segunda e `plano.hoje` no domingo → entrada oferecida; aparelho no domingo e
+      `plano.hoje` na segunda → não oferecida; sem `plano.hoje`, comportamento de hoje
+- [ ] 3.13 Front da Q14 (C2), conforme a opção decidida na 0.13. Bloqueada pela 0.13.
+      verify: teste de componente com a semana seguinte aprovada e o "hoje" no sábado: o treino de
+      quinta da semana corrente oferece a entrada de declaração
 
 ## 4. Verificação
 

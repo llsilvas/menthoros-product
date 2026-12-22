@@ -65,6 +65,11 @@ FRAGMENTED · HIGH · TWO_ROUTES.
   o primeiro `pulado_em`). Alinhados A1, A2, A3, A6, A7, A8, A10, N7, R7, os dois cenários R7, design
   D1/D2 e tasks; minors com destino (E3 a E5, tasks 1.14 a 1.16, 2.12, 3.10, 4.3).
   `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED` até a nova rodada do DoR.
+- 2026-12-22 (DoR, sobre `0d04c798`): re-revisão do spec-reviewer READY (3 Minors, incorporados);
+  passada cross-model do Codex NOT READY (4 Major, 2 Minor), cada achado conferido no código (backend
+  `621e6fd`, front `85eb2ab`): os 6 confirmados (C1 a C6, em Riscos). Engenharia aplicada: C1, C3, C4
+  e C6 (E6, E7). Decisão de produto aberta: **Q14** (C2) e **Q15** (C5). O DoR não fecha sem elas.
+  `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.
 - Gap **não** fecha no merge (Q4, confirmado pelo fundador em 2026-12-21).
 
 ## Problema
@@ -240,7 +245,9 @@ o A3 acima; os demais foram renumerados para não colidir:
 - **A6** (HND A1). O atleta declara pulo de dia passado dentro da janela, com motivo, a partir de uma
   entrada que existe na spec (linha da agenda da semana ou detalhe do dia). Verifica-se com a
   declaração de um dia anterior pela agenda: a linha passa a "pulado" logo depois da resposta,
-  sem esperar o fechamento (D-STATUS).
+  sem esperar o fechamento (D-STATUS). A entrada segue alcançável enquanto a janela está aberta,
+  inclusive com a semana seguinte já aprovada (forma pela Q14), e a fronteira usa o "hoje" do servidor
+  (E6).
 - **A7** (HND A2). A agenda, a "Sua semana" e o hero deixam de chamar de "pulado" o dia não executado
   sem declaração; feito, pulado declarado e não executado são distinguíveis. Verifica-se com dois
   `PERDIDO`, um declarado (`pulado_em` preenchido, com ou sem motivo) e um sem declaração. O rótulo do
@@ -434,6 +441,24 @@ HND-decisoes-onda-atleta-20261221 (seção 6).
   **Decidida em 2026-12-22 (fundador): (a).** Em plano reaberto pelo treinador, a declaração segue o
   predicado de visibilidade do atleta: aceita nos treinos não congelados (`revisaoPendente = false`),
   recusa nos congelados. Levada a N4, cenário N4 da spec, design D1 e tasks 1.6 e 2.1.
+- **Q14. Semana corrente com a próxima já aprovada** (passada Codex do DoR, C2). A agenda recebe só o
+  plano visível mais recente (`PlanoServiceImpl.java:366-371`, `useAthletePlan.ts:29`): aprovada a
+  semana seguinte no sábado, os treinos da semana corrente somem da entrada de declaração com a janela
+  aberta até domingo. Opções: (a) a agenda mostra a semana que contém o "hoje" do atleta enquanto ela
+  durar — o backend prefere esse plano e cai no mais recente só sem ele (a regra que
+  `selectAthletePlan.ts` já documenta e não consegue aplicar); a próxima semana aparece na agenda na
+  segunda; (b) a agenda segue abrindo na semana mais recente e ganha navegação para a semana anterior
+  (contrato de leitura por semana e controle novo na tela). Recomendação: (a) — menor mudança, sem
+  controle novo, e o pulo de domingo continua a um toque; custo: no fim de semana a agenda não mostra o
+  plano novo (a Home segue mostrando o próximo treino). Muda A6, o cenário A6 da spec e as tasks 0.13,
+  1.18 e 3.13.
+- **Q15. Plano em revisão + `PULO_DOR`: qual ação primária?** (passada Codex do DoR, C5).
+  `resolvePrimaryAction` (`coachInboxHelpers.ts:99-107`) põe "Aprovar plano" à frente dos motivos de
+  conversa quando o plano está `AGUARDANDO_REVISAO`; com a Q13 (a), plano reaberto + `PULO_DOR` existe.
+  Opções: (a) mantém a precedência de hoje (aprovar vence, como já vale para `DOR_RECORRENTE`);
+  "Contatar atleta" é a primária só sem plano em revisão; (b) `PULO_DOR` vence a aprovação. Recomendação:
+  (a) — coerente com o `DOR_RECORRENTE` e sem mudar uma regra de painel que vale para todos os motivos;
+  custo: no plano reaberto a conversa sobre a dor fica atrás da aprovação. Muda a task 3.8.
 
 Decisões de engenharia (tomadas no refine de 2026-12-22, sem objeção do fundador):
 
@@ -457,6 +482,12 @@ Decisões de engenharia da rodada 1 do DoR (2026-12-22), para os minors dos revi
   (`AtletaTreinoController.java:103-122`); detalhado no design D1. Busca o treino por id já com os
   dois predicados de visibilidade, e treino de outro atleta, invisível ou congelado responde 404
   (não revela existência); as recusas de regra respondem 422 como hoje.
+- **E6** (passada Codex do DoR, C4). O "hoje" da janela é o do servidor (`hojeResolver.hojeDe`), também
+  na tela: `PlanoSemanalOutputDto` ganha o campo aditivo `hoje` na leitura do atleta e a agenda o usa
+  no lugar da data do aparelho (design D1). Tasks 1.17, 2.14, 3.12.
+- **E7** (passada Codex do DoR, C3). Treino de hoje `PERDIDO` sem declaração tem estado próprio no hero
+  e na página do treino ("sem registro"), em vez de cair fora da Home ou virar "Hoje você pulou"
+  (design D5). Task 3.11.
 - **Destino dos demais minors:** `limparPulo` nos três pontos de vínculo ganha teste de regressão
   (task 1.15); gate de rebase sobre `fix-athlete-partial-execution` (task 4.3); A10 é verificação
   documental (A10); fluxo agenda → declaração → fila coberto por E2E Playwright (task 3.10).
@@ -511,7 +542,10 @@ Premissas:
   plano), o plano entra em `falhas`/log e é reprocessado na próxima execução (cron diário 03:30). No
   reprocesso o treino já é `PERDIDO`: `findPendentesAteHojeDoPlano` não o devolve e o filtro em
   memória (`EncerramentoSemanaServiceImpl.java:193`) só passa `PENDENTE`, então o encerramento não o
-  toca e fecha o plano normalmente (N7, preservação simples). (2) **encerramento commita primeiro** —
+  toca (N7, preservação simples); o plano fecha pela data só se o reprocesso roda com
+  `hoje >= semanaFim`. Antes disso o status do plano não muda (C6): sem `PENDENTE` elegível,
+  `marcarTreinosPerdidos` retorna sem recalcular (`TreinoServiceImpl.java:497-499`) e o plano pode
+  seguir `EM_ANDAMENTO` até o encerramento depois do `semanaFim`. (2) **encerramento commita primeiro** —
   o treino fica `PERDIDO` sem `pulado_em`; a declaração falha no commit. O serviço relê o treino em
   **transação nova** (o contexto de persistência da tentativa falha está sujo e a exceção só sai no
   commit, então a retentativa fica fora do método `@Transactional`, num `TransactionTemplate`) e
@@ -576,6 +610,29 @@ conferido no código nas mesmas versões:
   (`features/coach`) ficam como estão: o treinador vê o pulo pela fila (A8).
 
 Achados refutados: nenhum.
+
+Passada cross-model do Codex no DoR (2026-12-22, sobre `0d04c798`, NOT READY), conferida em backend
+`621e6fd` e front `85eb2ab`:
+
+- **C1** (Major, confirmado). `addTreino` (`POST .../{treinoPlanejadoId}/marcar-realizado`,
+  `TreinoRealizadoController.java:61-67`) chega a `finalizarTreinoPlanejadoSeAplicavel`
+  (`TreinoServiceImpl.java:163`, `:177-181`), que grava `REALIZADO` sem `limparPulo`: o declarado
+  ficaria `REALIZADO` com `pulado_em`, e a definição única o contaria como pulo. Mitigação: quarto
+  escritor com `limparPulo` (design D2; tasks 1.15, 2.13).
+- **C2** (Major, confirmado). A leitura do atleta devolve um plano só, o de `semanaInicio` mais recente
+  (`PlanoServiceImpl.java:366-371`); o `selectAthletePlan` do front não tem o que escolher. Mitigação:
+  decisão de produto, Q14.
+- **C3** (Major, confirmado). A Home só renderiza estados conhecidos (`AthleteHomePage.tsx:310-323`) e
+  `AthleteWorkoutPage.tsx:65-71` chama de "Hoje você pulou" todo `PERDIDO`. Mitigação: E7, task 3.11.
+- **C4** (Major, confirmado). Servidor mede a janela no fuso do atleta; a agenda, na data do aparelho
+  (`buildWeekAgenda.ts:96-101`, comentário "Hoje é a data local do aparelho"). Mitigação: E6.
+- **C5** (Minor, confirmado). Precedência "Aprovar plano" × "Contatar atleta"
+  (`coachInboxHelpers.ts:99-107`). Mitigação: decisão de produto, Q15.
+- **C6** (Minor, confirmado). R7 (1) prometia o fechamento do plano no reprocesso também antes do
+  `semanaFim`; `marcarTreinosPerdidos` retorna sem recalcular com lista vazia
+  (`TreinoServiceImpl.java:497-499`) e o encerramento só conclui pela data
+  (`EncerramentoSemanaServiceImpl.java:140-142`). Mitigação: promessa restrita a `hoje >= semanaFim`
+  (R7, design D1, spec, task 1.11).
 
 ## Rollback
 

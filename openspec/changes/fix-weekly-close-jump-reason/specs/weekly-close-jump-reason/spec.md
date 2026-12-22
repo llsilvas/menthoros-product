@@ -56,6 +56,27 @@ visibilidade do atleta: plano visível (`VISIVEL_AO_ATLETA`) e treino não conge
   estado pendente) para "pulado" seguido do motivo ("pulado · dor"); sem motivo, só "pulado". Não
   navega para `workout/today` nem espera o fechamento
 
+#### Scenario: A6 — semana corrente com a próxima já aprovada (Q14, pendente)
+- **Given** o sábado da semana corrente, com a semana seguinte já aprovada e um treino de quinta da
+  semana corrente não executado
+- **When** o atleta abre o Plano
+- **Then** o treino de quinta continua alcançável pela entrada de declaração até o fim do domingo
+  (forma conforme a Q14 do `proposal.md`, ainda não decidida)
+
+#### Scenario: A6 — fronteira no "hoje" do servidor (E6)
+- **Given** o "hoje" do atleta no servidor diferente da data do aparelho (fuso do aparelho à frente
+  ou atrás do fuso do atleta) na virada de domingo para segunda
+- **When** a agenda decide se oferece a entrada de declaração para um treino da semana
+- **Then** a decisão usa o `hoje` devolvido pelo servidor com o plano: oferece enquanto
+  `hoje(atleta) <= semanaFim` e deixa de oferecer na segunda do atleta, qualquer que seja a data do
+  aparelho; se o servidor recusar (422), a tela mostra o erro e recarrega o plano
+
+#### Scenario: Treino de data futura
+- **Given** um treino planejado `PENDENTE` com data depois do "hoje" do atleta, na semana corrente
+- **When** o atleta tenta declarar o pulo dele pelo endpoint por treino
+- **Then** a resposta é 422 sem gravar; o treino `PENDENTE` de hoje declarado por esse endpoint tem
+  resultado idêntico ao do pulo de hoje (`PERDIDO`, `pulado_em` e motivo, plano intacto)
+
 #### Scenario: N1 — fora da janela
 - **Given** um treino fora da janela de declaração (hoje do atleta depois do `semanaFim` do plano,
   com o plano `CONCLUIDO` ou ainda não encerrado)
@@ -98,16 +119,18 @@ visibilidade do atleta: plano visível (`VISIVEL_AO_ATLETA`) e treino não conge
 - **Then** o serviço relê o treino em transação nova e reaplica a declaração uma única vez; vê
   `PERDIDO` sem `pulado_em`, que a janela por data aceita, e grava só `pulado_em` e o motivo, com o
   status `PERDIDO` mantido (A1); se a segunda tentativa também perder o conflito, a resposta é 409 sem
-  gravar e o atleta pode repetir
+  gravar e o atleta pode repetir. A prova da segunda perda é a task 1.11 (c), em PostgreSQL
+  (Testcontainers), não em H2 nem com mock do repositório
 
 #### Scenario: R7 — declaração grava antes do fechamento
 - **Given** o mesmo treino, e a declaração commita primeiro (treino `PERDIDO` com `pulado_em`)
 - **When** o fechamento, que leu o treino ainda `PENDENTE`, perde o conflito otimista ao marcar `PERDIDO`
 - **Then** a declaração fica gravada; o fechamento daquele plano falha e volta sem alterar nada (409 no
   fechamento sob demanda de um plano; falha registrada do plano no lote e no automático) e, ao rodar de
-  novo, não seleciona o treino (só lê `PENDENTE`) e fecha o plano com status, `pulado_em` e motivo do
-  treino intactos (N7). Em nenhuma ordem a declaração é perdida em silêncio nem o treino fica com
-  estado e declaração incoerentes
+  novo, não seleciona o treino (só lê `PENDENTE`) e deixa status, `pulado_em` e motivo do treino
+  intactos (N7). O plano fecha nesse reprocesso só se `hoje(atleta) >= semanaFim`; antes disso o status
+  do plano não muda e ele fecha no encerramento depois do `semanaFim`. Em nenhuma ordem a declaração é
+  perdida em silêncio nem o treino fica com estado e declaração incoerentes
 
 ## Requirement: Pulo declarado é distinto de não executado
 
@@ -130,6 +153,13 @@ declarado é **"pulado"**, seguido do motivo quando houver (E4). A representaç�
 - **Then** o feito, o pulado declarado e o não executado têm rótulos distintos; o treino sem
   declaração aparece como "sem registro" e não é chamado de "pulado"; o declarado aparece como
   "pulado" (com o motivo, se houver)
+
+#### Scenario: A7 — treino de hoje sem registro após o encerramento (E7)
+- **Given** o domingo do atleta, com o treino de hoje marcado `PERDIDO` pelo encerramento, sem
+  declaração
+- **When** o atleta abre a Home e depois a página do treino de hoje
+- **Then** as duas mostram o treino como "sem registro", com a ação de registrar; nenhuma diz "Hoje você
+  pulou" nem deixa o hero vazio
 
 #### Scenario: A8 — fila do treinador separa pulo de falta
 - **Given** na janela da fila de atenção um treino `PERDIDO` declarado e um sem declaração
@@ -190,7 +220,8 @@ do número, fora do numerador e do denominador (Q6).
 #### Scenario: A9 — vínculo posterior limpa a declaração
 - **Given** um treino declarado pela declaração retroativa
 - **When** um realizado é vinculado a ele pelo vínculo manual do treinador, pela conciliação
-  automática ou pelo registro manual do atleta
+  automática, pelo registro manual do atleta ou pelo registro com o planejado informado
+  (`marcar-realizado`)
 - **Then** o treino vira `REALIZADO` com `pulado_em` e `motivo_pulo` nulos, e deixa de ser lido como
   pulo declarado
 
