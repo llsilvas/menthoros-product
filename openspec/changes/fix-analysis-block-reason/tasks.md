@@ -1,6 +1,6 @@
 # Tasks: fix-analysis-block-reason
 
-`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (não fecha com a Q6 em conflito). O gap não fecha no merge.
+`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (2026-12-22: Q6 decidida e pre-mortem feito; seguram o DoR a 0.9, a 0.10, a 0.11, a 0.4, a 0.6 e a 0.7). O gap não fecha no merge.
 
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 `src/features/athlete` e `src/features/coach` (Q2 decidida: sim).
@@ -24,20 +24,33 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       Gate 3 (T2), sem change aberta. Q6 em conflito com o código (ver 0.8). Tamanho reavaliado para M.
 - [x] 0.2 Respostas do fundador às Q1, Q2, Q3 e Q5 e reescrita dos trechos "conforme Q<n>" da spec. —
       2026-12-21. Fica pendente o treino sem RPE fora da janela (ver Q5 do `proposal.md`).
-- [ ] 0.5 Respostas do fundador às Q6 a Q9. — 2026-12-21: Q7, Q8 e Q9 registradas (3.4 fica; Q8 vira
-      0.7; Q9 entra na 5.1). **Q6 em conflito**: fica aberta até a 0.8.
+- [x] 0.5 Respostas do fundador às Q6 a Q9. — 2026-12-21: Q7, Q8 e Q9 registradas (3.4 fica; Q8 vira
+      0.7; Q9 entra na 5.1). Q6 fechada pela 0.8 em 2026-12-22.
 - [ ] 0.7 Custo real por análise medido (Sonnet da análise + gerador do bloco + classificador +
       tradução, por relato) e teto fixado (Q8). O envelope de R$1,10 por atleta não foi localizado e
       não serve de referência.
-- [ ] 0.8 Nova decisão do fundador para a Q6 reformulada (o treinador vê que a mensagem ao atleta foi
+- [x] 0.8 Nova decisão do fundador para a Q6 reformulada (o treinador vê que a mensagem ao atleta foi
       retida por sugerir mudança de plano?). A resposta de 2026-12-21 supõe pedido do atleta, e
       `AthleteMessageClassifier.java:40-50` classifica o texto da IA. Decide se 1.11, 2.4 e 3.5 ficam.
+      — 2026-12-22: **sim**, o treinador vê, na leitura existente, que a mensagem da IA foi retida por
+      sugerir mudança de plano (→ A13). 1.11, 2.4 e 3.5 ficam. Mostra o fato, não o texto retido (não é
+      persistido, `WorkoutAnalysisListener.java:240,258-259`).
 - [ ] 0.9 Confirmar o estado público do treino sem RPE e fora da janela (a Q5 decidiu o caso com
       relato) e o estado do treinador para "fora da janela" (Q3 não tem um).
+- [ ] 0.10 Decisão do fundador (Q10 do `proposal.md`, pre-mortem R-1): realizado avulso de dia passado
+      entra no A6 (dar entrada no app) ou fica fora do A6 e do denominador da 5.1. Recomendação: fora,
+      com derivada. Muda o texto do A6 e a consulta de cobertura da 5.1.
+- [ ] 0.11 Decisão do fundador (Q11 do `proposal.md`, pre-mortem R-4): análise pronta de treino com mais
+      de 30 dias continua visível ao atleta? Recomendação: sim (a janela corta só o disparo). Se sim,
+      entra task de engenharia: buscar a análise antes de cortar pela janela
+      (`AtletaWorkoutAnalysisServiceImpl.java:79-84`), com teste.
 - [ ] 0.6 Ordem de merge com `fix-weekly-close-jump-reason` (mesmo `WorkoutDetailDrawer`; ver
       "Dependências" do `proposal.md`).
-- [ ] 0.3 Pre-mortem (trilha Full). — 2026-12-21: **NÃO FEITO**; o `codex exec` parou no limite de uso
-      antes de devolver achados. Rodar de novo quando a cota voltar; nada foi simulado.
+- [x] 0.3 Pre-mortem (trilha Full). — 2026-12-21: **NÃO FEITO**; o `codex exec` parou no limite de uso
+      antes de devolver achados. — 2026-12-22: feito (Codex, backend `621e6fd`, front `85eb2ab`,
+      veredito NO-GO). Achados conferidos no código: R-1 parcial (avulso do dia tem caminho; passado
+      não), R-2 a R-6 confirmados, nenhum refutado. Viraram os riscos R5 a R10 do `proposal.md`, as
+      tasks 2.5, 2.6 e 3.6, o ajuste da 5.1 e as decisões 0.10 (Q10) e 0.11 (Q11).
 - [ ] 0.4 Confirmar a forma de gravar o desfecho (design D1) e a necessidade de migration aditiva.
 
 ## 1. RED — backend
@@ -55,8 +68,9 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 1.9 Teste: recurso desligado mantém o comportamento atual (N5).
 - [ ] 1.10 Teste: a leitura do treinador distingue `FAILED`, bloqueado e vazio, com o motivo na
       bloqueada (A8; Q2 decidida).
-- [ ] 1.11 *Suspensa (Q6 em conflito, 0.8).* Teste: a leitura do treinador sinaliza a mensagem retida
-      por sugerir mudança de plano (`PRESCRICAO_CLASSIFICADOR`), sem fila nova.
+- [ ] 1.11 Teste: a leitura do treinador sinaliza a mensagem da IA retida por sugerir mudança de plano
+      (`PRESCRICAO_CLASSIFICADOR`), distinta do bloqueio do validador, sem o texto retido e sem fila
+      nova (A13; Q6 decidida em 2026-12-22).
 - [ ] 1.12 Teste: a leitura (atleta e treinador) não chama LLM (A12, Q8).
 
 ## 2. GREEN — backend
@@ -65,7 +79,19 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 2.2 Exposição do estado na leitura do atleta: elegibilidade com motivo (sem RPE vs. fora da
       janela) e os três estados públicos da Q3 (design D2).
 - [ ] 2.3 Desfecho e motivo no DTO da leitura do treinador (A8; design D3).
-- [ ] 2.4 *Suspensa (Q6 em conflito, 0.8).* Sinal da mensagem retida na leitura do treinador (1.11).
+- [ ] 2.4 Sinal da mensagem retida na leitura do treinador (1.11; A13).
+- [ ] 2.5 Re-sync do Strava que preenche o RPE de treino já existente publica `TreinoRegistradoEvent`,
+      como o `enriquecerTreinoComStrava` já faz (`StravaActivityServiceImpl.java:414-425`); hoje
+      `mergeActivityIntoTreino` (`:672-674`) preenche e `registrar` não publica em UPDATE
+      (`IngestaoTreinoRealizadoServiceImpl.java:86-88`). Pre-mortem R-2, risco R6.
+      verify: teste em `StravaActivityServiceImplSyncTest` — treino existente sem RPE + atividade com
+      `perceivedExertion` → evento publicado uma vez; treino que já tinha RPE → `never()`.
+- [ ] 2.6 Falha do gerador do bloco gravada como falha de geração, distinta de bloco incompleto
+      (`AthleteMessageGenerator.java:73-76` hoje devolve `Optional.empty()` e o listener grava vazio,
+      `WorkoutAnalysisListener.java:242-243`); a análise do treinador continua `COMPLETED`. Forma no
+      D1 (0.4). Pre-mortem R-5, risco R9; A3.
+      verify: teste em `WorkoutAnalysisListenerTest` — gerador lança → desfecho de falha; gerador
+      devolve bloco incompleto → desfecho vazio; os dois com `status = COMPLETED`.
 
 ## 3. GREEN — front
 
@@ -78,8 +104,13 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 3.4 Teste de componente (RED) e implementação: o estado "aguardando relato" abre o "Como foi?"
       existente (`POST /api/v1/atletas/me/realizados/{id}/feedback`), sem pedido ativo do relato (A11;
       Q1 e Q7 decididas; D5 fora).
-- [ ] 3.5 *Suspensa (Q6 em conflito, 0.8).* Teste de componente e implementação do sinal da mensagem
-      retida na tela do treinador.
+- [ ] 3.5 Teste de componente e implementação do sinal da mensagem retida no `ExecucaoAnaliseBanner`
+      ("mensagem ao atleta retida por sugerir mudança de plano"; A13).
+- [ ] 3.6 Depois do envio do "Como foi?" aberto a partir do estado "aguardando relato", a leitura da
+      análise recomeça (hoje `useAthleteWorkoutAnalysis.ts:76` só reconsulta com ID novo e
+      `useAthleteFeedback.ts:10-22` só faz o POST). Pre-mortem R-3, risco R7; A11.
+      verify: teste de componente do drawer — POST de feedback com sucesso → nova chamada a
+      `AthleteAnalysisService.getByRealizado` com o mesmo ID e o card passa a "em análise".
 
 ## 4. Verificação
 
@@ -99,7 +130,9 @@ Leitura do GAP-153 (A10, handoff HND-bloco-analise-20261220 A5). O gap não fech
       distinguível, e fração com relato (`percepcao_esforco` preenchido) ≥ 20% em 30 dias após o
       deploy (baseline 9/71 = 12,7%). Consultas de leitura:
       - com análise: em `tb_treino_realizado` com `data_treino` desde o deploy, quantos têm linha em
-        `tb_analise_workout` ÷ total; com RPE: `count(percepcao_esforco)` ÷ total;
+        `tb_analise_workout` com `status = 'COMPLETED'` ÷ total (linha `FAILED` ou `PENDING` não conta;
+        pre-mortem R-6); com bloco publicado: dessas, `atleta_como_foi` não nulo; com RPE:
+        `count(percepcao_esforco)` ÷ total. O denominador depende da 0.10 (avulso passado);
       - por estado: em `tb_analise_workout` dessas linhas, contagem por desfecho gravado (bloqueado,
         vazio, falha), mais os realizados sem RPE (sem relato);
       - número de análises no recorte, para a Q8 (custo, contra o teto fixado na 0.7);

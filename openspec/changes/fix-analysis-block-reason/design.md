@@ -8,6 +8,9 @@
 > **2026-12-21:** respostas do fundador (HND-decisoes-onda-atleta-20261221) aplicadas abaixo onde
 > decidem uma opção de produto: Q1, Q2, Q3, Q5, Q7 e Q8. A Q6 está em conflito com o código (ver
 > `proposal.md`). As escolhas de engenharia (forma do D1, forma do D2) continuam para o DoR (0.4).
+>
+> **2026-12-22:** Q6 decidida (D3) e pre-mortem incorporado: D1 (falha do gerador), D2 (Q10 e Q11 do
+> `proposal.md` em aberto: avulso passado e análise pronta fora da janela).
 
 ## D1. Gravar o desfecho do bloco
 
@@ -25,8 +28,11 @@ desfecho é da análise, não da execução: um tipo próprio na opção A não 
 deriva é o vazio, porque hoje ele é indistinguível de análise anterior à change. Isso pesa a favor de
 gravar só o que falta, e o DoR decide entre A e B com esse critério.
 
-Em qualquer opção, separar dentro do vazio "o gerador falhou" (`:150-153`) de "bloco incompleto"
-(`:242`) é opcional; o handoff pede só vazio distinguível de bloqueado e de falha. Análise anterior à
+Em qualquer opção, separar "o gerador falhou" (`:150-153`; `AthleteMessageGenerator.java:73-76`
+engole a exceção em `Optional.empty()`) de "bloco incompleto" (`:242`) **deixa de ser opcional**
+(pre-mortem de 2026-12-22, R-5): o A3 pede falha de geração distinguível de vazio, e hoje a
+indisponibilidade do gerador grava vazio numa análise `COMPLETED` (task 2.6). O gerador precisa
+devolver a falha de forma distinguível da resposta vazia. Análise anterior à
 change (sem o campo) cai no comportamento atual (N2).
 
 ## D2. Leitura do atleta (A6, Q1/Q3/Q5/Q7 decididas)
@@ -44,7 +50,10 @@ O ponto único é `AtletaWorkoutAnalysisServiceImpl.buscarAnalise`: os retornos 
 
 "Sem relato" sai de `WorkoutAnalysisEligibility.elegivel` (`:35`); para isso a elegibilidade precisa
 dizer **por que** não é elegível (sem RPE vs. fora da janela, Q5), não só `false`. O `200 PENDING`
-(`:86-88`) não muda (A5). O front troca o balde `empty` (`useAthleteWorkoutAnalysis.ts:10`, `:49-52`)
+(`:86-88`) não muda (A5). Pre-mortem de 2026-12-22: a janela é checada antes de buscar a análise
+existente (`:79` antes de `:83`), então a análise pronta some no 31º dia — a ordem depende da Q11
+(0.11). O re-sync do Strava que preenche RPE não dispara análise e o treino fica em "em análise"
+(R6, task 2.5). Avulso passado não tem entrada no app (Q10, 0.10). O front troca o balde `empty` (`useAthleteWorkoutAnalysis.ts:10`, `:49-52`)
 pelos estados e o `WorkoutDetailDrawer.tsx:80` deixa de esconder o card; o texto público segue a Q3 e
 nunca mostra o motivo interno (A7, A9, N4). "Aguardando relato" abre o "Como foi?" existente (Q7,
 A11): o componente `TodayFeedbackCard` e o hook `useAthleteFeedback` já chamam
@@ -68,10 +77,11 @@ mapeia `FAILED` para `erro`, `useAnaliseTreinoRealizado.ts:70-71`, e o banner de
 junta bloqueado e vazio em "Nenhum retorno foi enviado ao atleta" (`:83-86`). Vocabulário de
 treinador e suporte (Q3): bloqueado, vazio, falha, sem relato.
 
-Q6 (sinal próprio de mensagem retida por sugerir mudança de plano): **suspensa por conflito** — a
-resposta do fundador supõe pedido do atleta, e o `PRESCRICAO_CLASSIFICADOR` marca o texto da IA
-(`AthleteMessageClassifier.java:40-50`). Sem nova decisão, o treinador vê "bloqueado" com o motivo
-pelo A8 e nada além.
+Q6 (sinal próprio de mensagem retida por sugerir mudança de plano): **decidida em 2026-12-22** — sim,
+sobre a pergunta reformulada (o `PRESCRICAO_CLASSIFICADOR` marca o texto da IA,
+`AthleteMessageClassifier.java:40-50`, não pedido do atleta). O DTO e o banner distinguem a retenção
+pelo classificador da do validador (A13). Só o fato: o texto retido não é persistido
+(`WorkoutAnalysisListener.java:240,258-259`).
 
 ## D4. Falha de tradução
 

@@ -36,6 +36,12 @@ HIGH · TWO_ROUTES.
   as 23h20) antes de devolver achados; nada foi simulado. A change aguarda o DoR
   (`/menthoros-workflow:implement init`), que **não fecha** enquanto a Q6 estiver em conflito e o
   pre-mortem (trilha Full) não for feito. `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.
+- 2026-12-22: **Q6 decidida** pelo fundador sobre a pergunta reformulada: sim, o treinador vê, na
+  leitura existente, que a mensagem da IA ao atleta foi retida por sugerir mudança de plano (→ A13;
+  1.11, 2.4 e 3.5 deixam de estar suspensas). **Pre-mortem feito** (Codex, backend `621e6fd`, front
+  `85eb2ab`, veredito NO-GO), achados conferidos no código: 6 confirmados (um parcial), 0 refutados;
+  viraram os riscos R5 a R10, as tasks 2.5, 2.6 e 3.6, o ajuste da 5.1, e duas perguntas novas ao
+  fundador (Q10 e Q11), que seguram o DoR com a 0.9. `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.
 - Gap **não** fecha no merge.
 
 ## Problema
@@ -153,12 +159,15 @@ renumerados aqui para não colidir):
   - **"sem análise"**: bloqueado (validador ou classificador), vazio, falha, ou com relato fora da
     janela de idade (`WorkoutAnalysisEligibility.java:43-44`; Q5).
   O treino sem RPE e fora da janela está pendente (ver a Q5).
+  Pendentes do pre-mortem de 2026-12-22: o realizado avulso de dia passado (Q10) e a análise pronta
+  depois da janela de 30 dias (Q11).
   Os quatro casos diagnósticos (bloqueado, vazio, falha, sem relato) se distinguem do lado do
   treinador e do suporte (A8), não no texto do atleta (Q3). Verifica-se com um cenário por estado.
 - **A7** (HND A2). O guardrail não aparece ao atleta como "bloqueado": é a regra que impede a
   mensagem de pedir troca de plano. Ao atleta, cai em "sem análise" (Q3). O texto público pode
-  remeter ao treinador, mas **não promete que o treinador foi avisado** (a Q6 está em conflito; ver
-  R3). Verifica-se por revisão de texto.
+  remeter ao treinador, mas **não promete que o treinador foi avisado**: pela Q6 (decidida em
+  2026-12-22) o treinador **vê** a retenção na leitura que já tem (A13), sem notificação nem fila, então
+  ele só fica sabendo quando abre a execução (R3). Verifica-se por revisão de texto.
 - **A8** (HND A3; Q2 decidida em 2026-12-21). O estado diagnóstico é legível por quem pode agir: a
   leitura que o treinador já tem (`GET /api/v1/analises/treino/{id}` e o `ExecucaoAnaliseBanner`)
   distingue bloqueado, vazio, falha e sem relato, com o motivo na bloqueada, no vocabulário de
@@ -172,6 +181,14 @@ renumerados aqui para não colidir):
   com teste de componente.
 - **A12** (Q8, decidida em 2026-12-21). Calcular e devolver o estado não chama LLM: só o relato
   dispara a análise, como hoje. Verifica-se por teste (nenhuma chamada a `ModelRouter` na leitura).
+- **A13** (Q6, decidida em 2026-12-22). Na leitura que o treinador já tem
+  (`GET /api/v1/analises/treino/{id}` e o `ExecucaoAnaliseBanner`), a análise com
+  `atleta_bloqueado_motivo = 'PRESCRICAO_CLASSIFICADOR'` aparece como **mensagem ao atleta retida por
+  sugerir mudança de plano**, distinta do bloqueio do validador. É o **fato**, não o texto retido: o
+  texto gerado não é persistido quando o bloco é bloqueado (`WorkoutAnalysisListener.java:240`
+  limpa o bloco e `:258-259` grava só o motivo). A mensagem é da IA, não pedido do atleta
+  (`AthleteMessageClassifier.java:40-50`). Sem fila nova e sem notificação. Verifica-se com um cenário
+  do treinador.
 - **A10** (HND A5). A spec registra a leitura pós-deploy com a contagem por estado e o total de
   treinos com análise. *Ajustado na revisão de 2026-12-21:* a leitura recorta só treinos realizados
   **a partir do deploy em `main`**, porque as 4 análises bloqueadas existentes não terão o campo novo
@@ -286,6 +303,12 @@ aceite):
   mensagem ao atleta foi retida porque sugeria mudança de plano** (e, se sim, com o texto retido ou
   só o fato)? Note que, com a Q2 decidida, o A8 já mostra "bloqueado" com o motivo na leitura do
   treinador; a nova decisão diz se isso basta ou se há sinal próprio.
+  **Decidida em 2026-12-22 (fundador), sobre a pergunta reformulada:** sim, o treinador vê, na leitura
+  existente, que **a mensagem da IA ao atleta foi retida porque sugeria mudança de plano**. Não é
+  pedido do atleta. → A13; 1.11, 2.4, 3.5 e o cenário da spec deixam de estar suspensos. A resposta
+  não escolheu entre "texto retido" e "só o fato": o A13 fica com o fato, porque o texto não é
+  persistido (`WorkoutAnalysisListener.java:240,258-259`); mostrar o texto exigiria gravá-lo, o que
+  amplia o escopo e pediria nova decisão.
 - **Q7. O estado "aguardando relato" mostra o caminho para relatar, ou só texto?** Acrescentada na
   revisão de 2026-12-21. Para 62 de 71 treinos o estado convida ao relato, e o caminho já existe (o
   "Como foi?", `POST /api/v1/atletas/me/realizados/{id}/feedback`, `AtletaTreinoController.java:124`).
@@ -313,6 +336,30 @@ aceite):
   estado distinguível a partir do deploy; fração com relato ≥ 20% em 30 dias (baseline 9/71 =
   12,7%). → A10, Métrica, 5.1.
 
+Acrescentadas pelo pre-mortem de 2026-12-22 (do fundador; nenhuma vira critério até a resposta):
+
+- **Q10. Realizado avulso (sem treino planejado) entra no A6?** O A6 diz "nenhum treino realizado fica
+  sem estado", e o backend devolve o estado de qualquer realizado do atleta. Mas no app só há caminho
+  até a análise para o realizado de **hoje** (Home: `AtletaProgressServiceImpl.java:232-238` escolhe o
+  realizado do dia sem olhar vínculo; `AthleteHomePage.tsx:91,301`) e logo após o registro manual ou
+  FIT (`ManualTrainingFormPage.tsx:41`). Um avulso de dia passado não abre em lugar nenhum: a agenda
+  monta só dos planejados (`buildWeekAgenda.ts:103,116`), o drawer exige o planejado
+  (`WorkoutDetailDrawer.tsx:32,44`) e a lista de recentes não é clicável (`RecentTrainingsList.tsx:45`).
+  Opções: (a) avulso passado fora do A6 e fora do denominador da 5.1 (escopo atual, texto do A6
+  corrigido); (b) dar entrada ao avulso (lista de recentes abre o detalhe com o estado), o que amplia
+  o escopo do front. Recomendação: (a) nesta change, com (b) como derivada; a 5.1 passa a medir os
+  realizados vinculados a planejado mais o avulso do dia. → task 0.10, R5.
+- **Q11. Análise pronta de treino que saiu da janela de 30 dias continua visível ao atleta?** Hoje
+  some: a elegibilidade (`maxIdadeDias = 30`, `WorkoutAnalysisProperties.java:28`;
+  `WorkoutAnalysisEligibility.java:43-44`) é checada antes de buscar a análise existente
+  (`AtletaWorkoutAnalysisServiceImpl.java:79` antes de `:83`), então um treino analisado vira `204`
+  no 31º dia. A Q5 ("relato fora da janela = sem análise") foi feita para o treino que **nunca** teve
+  análise; aplicada ao pé da letra, também esconderia a pronta. Opções: (a) a análise pronta segue
+  visível para sempre e "sem análise" vale só para quem não tem análise COMPLETED com bloco (a janela
+  passa a cortar só o disparo); (b) manter como hoje (some no 31º dia, cai em "sem análise").
+  Recomendação: (a); a análise já foi paga e o atleta pode reabrir o treino. Não contradiz a Q5 se a Q5
+  for lida como "sem análise gerada". → task 0.11, R8.
+
 Premissas:
 
 - **P1:** o desfecho do bloco cabe em coluna aditiva em `tb_analise_workout`; "sem relato" é derivado
@@ -330,15 +377,57 @@ Premissas:
   técnico fica no lado do treinador e do suporte (Q3).
 - **R2.** Chamar o guardrail de "bloqueado" ou "falha" para o atleta transforma uma regra de segurança
   em defeito percebido. Mitigação: A7 e revisão de texto.
-- **R3.** *Acrescentado na revisão de 2026-12-21; corrigido em 2026-12-21.* O guardrail vira beco sem
-  saída: a mensagem da IA ao atleta foi retida porque sugeria mudar o plano (4 de 9 análises; não é
-  pedido do atleta, ver a Q6), e o treinador só vê isso se abrir a análise. Mitigação: o A8 já mostra
-  "bloqueado" com o motivo na leitura do treinador; o sinal próprio depende da nova decisão da Q6.
-  Enquanto isso, A7 não promete que o treinador foi avisado.
+- **R3.** *Acrescentado na revisão de 2026-12-21; corrigido em 2026-12-21 e 2026-12-22.* O guardrail
+  vira beco sem saída: a mensagem da IA ao atleta foi retida porque sugeria mudar o plano (4 de 9
+  análises; não é pedido do atleta, ver a Q6), e o treinador só vê isso se abrir a execução.
+  Mitigação: Q6 decidida em 2026-12-22 — o A13 mostra a retenção, com rótulo próprio, na leitura que o
+  treinador já tem. Sem notificação (fora de escopo), por isso o A7 continua sem prometer aviso.
 - **R4.** *Acrescentado na revisão de 2026-12-21.* Custo de LLM cresce com o sucesso: mais relatos,
   mais análises (Sonnet da análise, gerador do bloco, classificador e tradução por relato,
   `WorkoutAnalysisListener.java:132-153,255`). Mitigação (Q8): o estado não chama LLM; custo real por
   análise medido e teto fixado no DoR (0.7); a 5.1 registra o número de análises no recorte.
+
+Do pre-mortem de 2026-12-22 (Codex, backend `621e6fd`, front `85eb2ab`, NO-GO), cada achado conferido
+no código; o `R-n` entre parênteses é a numeração do Codex:
+
+- **R5.** (R-1, Major, **parcial**.) Realizado avulso de dia passado não tem caminho até a análise nem
+  até o "Como foi?": a agenda e o drawer partem do planejado (`buildWeekAgenda.ts:103,116`,
+  `WorkoutDetailDrawer.tsx:44`) e a lista de recentes não abre detalhe (`RecentTrainingsList.tsx:45`).
+  Parcial porque o avulso **do dia** tem caminho (Home, `AtletaProgressServiceImpl.java:232-238`;
+  registro manual/FIT, `ManualTrainingFormPage.tsx:41`). Mitigação: decisão de escopo (Q10, 0.10); até
+  lá, o A6 e a cobertura de 100% da 5.1 não valem para avulso passado.
+- **R6.** (R-2, Major, confirmado.) "Em análise" sem processamento iniciado. O re-sync do Strava
+  (webhook e varreduras, `StravaActivityServiceImpl.java:143,277,532`) preenche o RPE em
+  `mergeActivityIntoTreino` (`:672-674`), mas o treino já existe e `registrar` só publica o evento em
+  inserção nova (`IngestaoTreinoRealizadoServiceImpl.java:86-88`; comentário em
+  `StravaActivityServiceImpl.java:279-281`). O primeiro evento, sem RPE, foi descartado pela
+  elegibilidade (`WorkoutAnalysisListener.java:119-122`) sem criar linha. O treino fica elegível e sem
+  análise, e a leitura devolve `200 PENDING` (`AtletaWorkoutAnalysisServiceImpl.java:86-88`) até sair
+  da janela. O `enriquecerTreinoComStrava` já publica quando preenche o RPE (`:414-425`); o caminho de
+  sync não. Mitigação (engenharia): task 2.5. Resíduo aceito: evento perdido por outra causa (reinício
+  com o `@Async` pendente) também fica em "em análise"; o polling do front para em 3 min
+  (`useAthleteWorkoutAnalysis.ts:13-15`).
+- **R7.** (R-3, Major, confirmado — risco da task 3.4, ainda não do código.) Depois do POST do relato
+  aberto no drawer, a leitura não recomeça: `useAthleteFeedback.enviar` só faz o POST
+  (`useAthleteFeedback.ts:10-22`) e `useAthleteWorkoutAnalysis` só reconsulta quando o ID muda
+  (`useAthleteWorkoutAnalysis.ts:76`); o ID é o mesmo, então o card fica em "aguardando relato" e o A11
+  ("depois do envio, passa a em análise") falha. Mitigação (engenharia): task 3.6.
+- **R8.** (R-4, Major, confirmado.) Análise pronta some quando o treino passa de 30 dias
+  (`WorkoutAnalysisProperties.java:28`; `WorkoutAnalysisEligibility.java:43-44` checada em
+  `AtletaWorkoutAnalysisServiceImpl.java:79`, antes da busca em `:83`). Mitigação: decisão de produto
+  (Q11, 0.11); a correção de engenharia (buscar a análise antes de cortar pela janela) depende dela.
+- **R9.** (R-5, Major, confirmado.) Indisponibilidade do gerador do bloco vira "vazio": a exceção é
+  engolida em `Optional.empty()` (`AthleteMessageGenerator.java:73-76`), a análise fica `COMPLETED`
+  (`WorkoutAnalysisListener.java:214`) e `aplicarBlocoAtleta` não grava motivo (`:242-243`). O design
+  D1 tratava separar essa falha do bloco incompleto como opcional, mas o A3 pede "falha de geração"
+  distinguível de vazio. Mitigação (engenharia): task 2.6; o D1 deixa de tratar a separação como
+  opcional.
+- **R10.** (R-6, Minor, confirmado.) A consulta "com análise" da 5.1 conta qualquer linha de
+  `tb_analise_workout`, inclusive `FAILED` (gravada em `WorkoutAnalysisListener.java:171,183`) e
+  `PENDING` (`:125`, `:199-200`). Mitigação: a 5.1 passa a contar só `COMPLETED` e separa "com bloco
+  publicado" (`atleta_como_foi` não nulo); ajustada no `tasks.md`.
+
+Refutados: nenhum.
 
 ## Dependências
 

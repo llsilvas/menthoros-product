@@ -7,8 +7,9 @@
 > **Gap:** GAP-153. **Change:** `fix-analysis-block-reason`. Critérios A6 a A9 vêm do handoff
 > HND-bloco-analise-20261220 (lá A1 a A4). O A10 (lá A5) é leitura pós-deploy e vive na
 > `## Validação pós-deploy` do `tasks.md`, não aqui. Respostas do fundador de 2026-12-21
-> (HND-decisoes-onda-atleta-20261221) aplicadas: Q1, Q2, Q3, Q5, Q7 e Q8. A Q6 está em conflito com o
-> código (ver `proposal.md`) e o cenário dela fica suspenso. Nada novo no enum de execução.
+> (HND-decisoes-onda-atleta-20261221) aplicadas: Q1, Q2, Q3, Q5, Q7 e Q8. Q6 decidida em 2026-12-22
+> sobre a pergunta reformulada (mensagem da IA retida, não pedido do atleta): cenário A13. Nada novo no
+> enum de execução.
 
 ## Requirement: O desfecho do bloco é persistido e legível
 
@@ -67,7 +68,7 @@ público da Q3: "aguardando relato", "em análise" ou "sem análise".
 - **Given** uma análise com `atleta_bloqueado_motivo = 'PRESCRICAO_CLASSIFICADOR'`
 - **When** o atleta lê o estado
 - **Then** o estado público é "sem análise"; o texto não diz "bloqueado" nem "falha" e não promete
-  que o treinador foi avisado
+  que o treinador foi avisado (ele vê a retenção na leitura que já tem, A13, sem notificação)
 
 #### Scenario: A9 / N4 — motivo interno não vaza
 - **Given** uma análise bloqueada pelo validador ou pelo classificador
@@ -102,12 +103,13 @@ DEVE distinguir bloqueado, vazio, falha e sem relato (vocabulário de treinador 
 fila nova. É a exceção declarada ao "não muda o fluxo do coach" do `proposal.md` (Q2 decidida em
 2026-12-21).
 
-#### Scenario: Sinal de mensagem retida por sugerir mudança de plano (SUSPENSO — Q6 em conflito)
-- **Given** uma análise com `atleta_bloqueado_motivo = 'PRESCRICAO_CLASSIFICADOR'`
-- **When** o treinador consulta a leitura que já tem
-- **Then** *suspenso:* a resposta do fundador ("o treinador vê o pedido de mudança de plano") supõe um
-  pedido do atleta; o classificador marca o texto da IA que sugeria mudar o plano
-  (`AthleteMessageClassifier.java:40-50`). Aguarda nova decisão; não é critério de aceite
+#### Scenario: A13 — mensagem da IA retida por sugerir mudança de plano (Q6, decidida em 2026-12-22)
+- **Given** uma análise com `atleta_bloqueado_motivo = 'PRESCRICAO_CLASSIFICADOR'` (o classificador
+  reteve o texto gerado pela IA para o atleta, `AthleteMessageClassifier.java:40-50`; não é pedido do
+  atleta) e outra bloqueada pelo validador
+- **When** o treinador consulta `GET /api/v1/analises/treino/{id}` e abre o `ExecucaoAnaliseBanner`
+- **Then** a primeira aparece como mensagem ao atleta retida por sugerir mudança de plano, distinta da
+  bloqueada pelo validador; sem o texto retido (não é persistido), sem fila nova e sem notificação
 
 #### Scenario: A8 — treinador distingue o desfecho
 - **Given** três análises do mesmo atleta: uma `FAILED`, uma bloqueada e uma com bloco vazio
