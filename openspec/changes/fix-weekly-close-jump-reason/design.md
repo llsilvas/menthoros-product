@@ -17,8 +17,42 @@
 > (R8). Q10 confirmada. Pre-mortem do Codex incorporado no `proposal.md` (R9 a R15); Q11 (DOR abaixo
 > do corte da fila, D4), Q12 (plano `CONCLUIDO` antes do domingo, D1) e Q13 (plano reaberto, D1) abertas.
 > **2026-12-22, DoR:** Q11, Q12 e Q13 decididas pelo fundador, todas opção (a) — ver D1 e D4.
+> **2026-12-22, DoR rodada 1:** D-STATUS (fundador) — `PENDENTE` declarado vira `PERDIDO` na hora,
+> sem recalcular o plano; contrato do endpoint (E5) em D1; N7 e R7 ajustados em D1/D2.
 
 ## D1. Escrita da declaração retroativa (Q1)
+
+**Rodada 1 do DoR (2026-12-22) — status e contrato decididos; prevalecem sobre o texto de opções
+abaixo.**
+
+Status (D-STATUS, fundador): `PENDENTE` → `PERDIDO` na hora, gravando `pulado_em` e motivo, como
+`pularHoje` (`AtletaTreinoHojeServiceImpl.java:72-74`). `PERDIDO` sem declaração → continua `PERDIDO`,
+grava `pulado_em` e motivo. `PERDIDO` já declarado → só o motivo muda, o primeiro `pulado_em` fica
+(Q10). Em nenhum caso a declaração chama `marcarTreinosPerdidos` ou `atualizarStatusDoPlano`
+(`TreinoServiceImpl.java:244-265`, `:504`): grava só o treino (`treinoPlanejadoRepository.save`), e o
+status e a versão do plano não mudam (Q12).
+
+Contrato (E5, padrão do `pularHoje`, `AtletaTreinoController.java:103-122`):
+
+- `POST /api/v1/atletas/me/treinos/{treinoPlanejadoId}/pular`, no mesmo controller;
+  `@PreAuthorize("hasAnyRole('ATLETA','ADMIN')")`; atleta resolvido por
+  `atletaProgressService.resolverAtletaIdAtual()` (nunca por parâmetro).
+- Corpo: `PularTreinoInputDto` reaproveitado, opcional (`@RequestBody(required = false)`), `motivo`
+  opcional.
+- Resposta 200: `TreinoPlanejadoOutputDto` do treino gravado (o tipo que a agenda já consome; o front
+  troca a linha sem refetch). Se o mapeamento custar mais que um refetch, 204 e o front invalida o
+  plano — escolha do implementador, desde que o 3.3 passe.
+- Erros: 400 motivo fora da lista; 401; 403 sem papel; 404 atleta não encontrado, ou treino
+  inexistente, de outro atleta/tenant, de plano não visível (`VISIVEL_AO_ATLETA`) ou congelado
+  (`TREINO_VISIVEL_AO_ATLETA`) — a busca por id já aplica os predicados, como `planejadoDeHoje`, e não
+  revela existência; 422 (`DomainRuleViolationException`) fora da janela (`hoje(atleta) >
+  semanaFim`), data do treino depois de hoje, ou estado `REALIZADO`/`CONCLUIDO`/`PARCIAL`; 409 segunda
+  perda do conflito otimista (R7).
+- Busca: método novo em `TreinoPlanejadoRepository` por id + atleta + tenant com
+  `VISIVEL_AO_ATLETA` e `TREINO_VISIVEL_AO_ATLETA`, os mesmos fragmentos de
+  `findVisiveisParaAtletaNoPeriodo` (`:82-85`).
+- `pularHoje` continua com rota e contrato próprios; passa a ter a guarda de `PARCIAL` (E3) e a manter
+  o primeiro `pulado_em` (task 2.9).
 
 Hoje só existe `pularHoje` (`AtletaTreinoHojeServiceImpl.java:61-83`), que busca o planejado de hoje
 visível ao atleta (`planejadoDeHoje`, `:85`, via `findVisiveisParaAtletaNoPeriodo`) e recusa só
@@ -46,20 +80,24 @@ sobrescreve o motivo ou é ignorada depende da Q10 (a versão anterior deste tex
 como fato). O vínculo posterior de um realizado já limpa o pulo (`TreinoPlanejado.limparPulo`,
 `:107-110`).
 
-Disputa com o fechamento (R7, decidida em 2026-12-22, task 0.10): **a declaração prevalece dentro da
-janela.** O encerramento grava o treino pela entidade (`marcarTreinosPerdidos` → `saveAll`), não por
-update em lote, então o UPDATE é versionado pelo `@Version` (`TreinoPlanejado.java:33`) e a transação
-que commita depois falha com `ObjectOptimisticLockingFailureException`.
+Disputa com o fechamento (R7, decidida em 2026-12-22, task 0.10; ajustada na rodada 1 do DoR com
+D-STATUS): **a declaração prevalece dentro da janela.** A disputa é declaração `PENDENTE`→`PERDIDO` ×
+encerramento `PENDENTE`→`PERDIDO`. As duas gravam o treino pela entidade (a declaração com `save`; o
+encerramento com `marcarTreinosPerdidos` → `saveAll`), não por update em lote, então o UPDATE é
+versionado pelo `@Version` (`TreinoPlanejado.java:33`) e a transação que commita depois falha com
+`ObjectOptimisticLockingFailureException`.
 
-- Declaração commita primeiro: o encerramento falha e a declaração fica. Sob demanda de um plano, 409
-  ao treinador (handler existente); lote e fallback automático registram a falha do plano e o
-  reprocessam na próxima execução, quando o treino vira `PERDIDO` com `pulado_em`/motivo preservados
-  (N7). Nada muda no encerramento.
+- Declaração commita primeiro: o treino fica `PERDIDO` com `pulado_em`; o encerramento falha e a
+  transação do plano volta. Sob demanda de um plano, 409 ao treinador (handler existente); lote e
+  fallback automático registram a falha do plano e o reprocessam na próxima execução. No reprocesso o
+  treino não é selecionado (`findPendentesAteHojeDoPlano` e o filtro em memória de
+  `EncerramentoSemanaServiceImpl.java:193` só passam `PENDENTE`), e o plano fecha normalmente com a
+  declaração intacta (N7). Nada muda no encerramento.
 - Encerramento commita primeiro: a declaração falha no commit. O serviço da declaração retenta **uma
   vez em transação nova** (orquestração fora do método `@Transactional`, com `TransactionTemplate`:
   a exceção sai no commit e o contexto da tentativa falha não serve mais), relê o treino — agora
   `PERDIDO` sem declaração — e reaplica as mesmas validações; pela janela em data (Q1, Q12) e pelo A1,
-  grava `pulado_em` e motivo e mantém `PERDIDO`. Segunda perda: 409, o atleta repete.
+  grava só `pulado_em` e motivo e mantém `PERDIDO`. Segunda perda: 409, o atleta repete.
 - A retentativa reaplica a validação inteira (janela, estado, visibilidade): se nesse intervalo o
   treino virou `REALIZADO`/`PARCIAL` ou saiu da janela, a recusa é a de sempre, não um 409.
 
@@ -78,13 +116,15 @@ predicados de visibilidade, `VISIVEL_AO_ATLETA` (plano) e `TREINO_VISIVEL_AO_ATL
 | B. Valor `PULADO` no enum | `TreinoExecucaoStatus` e todo leitor de `status_treino` | migration de dado/constraint; colide com as outras changes da onda |
 
 Marcador: `pulado_em is not null`, não `motivo_pulo` — o motivo é opcional e uma declaração sem
-motivo sumiria (R6).
+motivo sumiria (R6). **Definição única (rodada 1 do DoR): declarado = `pulado_em` não nulo**, em todo
+leitor (resposta, tela, fila, contagem da aderência, métrica 5.1), sem combinar com o status: todo
+caminho de declaração grava `PERDIDO` junto (D-STATUS) e todo caminho para `REALIZADO` chama
+`limparPulo` (task 1.15).
 
-Declarado e ainda `PENDENTE` no fechamento (N7): na opção A, `finalizarPendentes` o marca `PERDIDO`
-e `marcarTreinosPerdidos` (`TreinoServiceImpl.java:500`) só troca o estado, então `pulado_em` e
-`motivo_pulo` sobrevivem — o teste prende isso; na opção B, o fechamento não pode rebaixar o valor
-próprio a `PERDIDO`. Com o fluxo atual de `pularHoje` (grava `PERDIDO` na hora) o caso não ocorre; ele
-aparece se a declaração retroativa não mudar o estado.
+Fechamento sobre treino declarado (N7, reescrito na rodada 1 do DoR): com D-STATUS a declaração já
+deixa o treino `PERDIDO`, e `finalizarPendentes` só seleciona `PENDENTE`
+(`EncerramentoSemanaServiceImpl.java:190-193`); o fechamento não toca o treino declarado, que sai com
+status, `pulado_em` e motivo iguais. O caso "declarado e ainda `PENDENTE`" não ocorre mais.
 
 Leitores a ajustar em qualquer opção: `dayStatus.ts:25` (e o tipo `TreinoPlanejado` do front, que
 ainda não tem `motivoPulo` nem `puladoEm`; o DTO já tem, `TreinoPlanejadoOutputDto.java:117` e `:120`), `selectTodayState.ts:23`,
@@ -131,7 +171,10 @@ A agenda do plano já abre o detalhe do dia (`AthletePlanPage.tsx:117-121`, `Wor
 entrada natural é uma ação "Pulei este treino" no detalhe (ou na linha) para dia passado dentro da
 janela, reaproveitando o `SkipWorkoutDialog` do pulo de hoje. O rótulo do não executado sem
 declaração sai de `'pulado'` para um status próprio no `DayStatus` (texto conforme Q2 e Q8; a Q8
-pesa o caso do dia com atividade sem vínculo, em que o atleta treinou).
+pesa o caso do dia com atividade sem vínculo, em que o atleta treinou). Rodada 1 do DoR (E4): o
+declarado fica com o `'pulado'` existente, rótulo "pulado" seguido do motivo de
+`MOTIVO_PULO_LABELS` ("pulado · dor"); sem motivo, só "pulado". O não declarado ganha o status novo
+com o texto "sem registro" (Q8).
 
 Pre-mortem de 2026-12-22: treino passado sem etapas e sem realizado só expande a linha
 (`WeekAgendaRow.tsx:60-66`), então a ação precisa existir na linha expandida e no drawer (R14). O
