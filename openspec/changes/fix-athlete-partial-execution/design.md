@@ -24,6 +24,10 @@
 > (sem correção da fração pelo atleta; fração 0 recusada; "Concluí" com duração e distância
 > prescritas), alterou uma (o treinador pode marcar `PERDIDO` um `PARCIAL`; D16, D17) e decidiu o R5
 > ("Concluí" vincula o avulso do dia; D22).
+>
+> **2026-12-22 (DoR, resíduo R5 e auditoria da fração):** a ordem concluir → importar fica limite
+> declarado, com change derivada sugerida `dedup-concluir-importar-reconciliacao` (D22); a fração
+> anterior do `PARCIAL` marcado `PERDIDO` pelo treinador fica em log estruturado, sem schema novo (D16).
 
 ## D1. Conclusão fecha o planejado
 
@@ -286,10 +290,11 @@ passa a dizer isso. Ficar só no vínculo exigiria criar realizado no parcial, o
 **Onde fica a fração anterior quando o treinador marca perdido.** No vínculo manual ela vai para o
 `reasonText` do `TreinoReconciliacao`, que exige `treino_realizado_id` (`TreinoReconciliacao.java:63`,
 `nullable = false`). No `marcarTreinoPerdido` não há realizado (D11), e o `TreinoPlanejado` não tem
-tabela de auditoria (`TreinoBase` não estende `AuditableEntity`). Escolha da engenharia, sem schema
-novo: log estruturado no mesmo método, `log.info("Treino {} PARCIAL -> PERDIDO pelo treinador {}:
+tabela de auditoria (`TreinoBase` não estende `AuditableEntity`). Proposta da engenharia, **confirmada pelo
+fundador (DoR 2026-12-22, auditoria da fração)**, sem schema novo: log estruturado no mesmo método, `log.info("Treino {} PARCIAL -> PERDIDO pelo treinador {}:
 fracao_execucao anterior {}", ...)`, ao lado do log que o método já emite (`TreinoServiceImpl.java:471`).
-Se o fundador quiser a fração consultável por SQL, é coluna ou tabela nova e fica para outra change.
+O log leva `atletaId`, `treinoId`, a fração anterior e o ator (id do treinador). A fração não fica
+consultável por SQL: isso pediria coluna ou tabela nova e fica fora desta change.
 
 **Por que fração nula ao promover ou marcar perdido, e não zero nem mantida:** os leitores só leem a fração quando o
 status é `PARCIAL` (D9, D15), então um valor mantido seria dado morto que sugere parcial; zero se lê
@@ -370,7 +375,7 @@ declarada (correção = o treinador promove ou marca perdido, D16, ou nada).
 | Para | Atleta | Treinador | Automático |
 |---|---|---|---|
 | `REALIZADO` | 422 (`concluir`, `marcar-realizado`); re-match não casa (D7) | `linkManually` ou `marcar-realizado`: promove, fração nula, fração anterior no `reasonText` | nunca (`CandidateSelector` descarta) |
-| `PERDIDO` | 422 (`pularHoje`, `marcar-perdido`) | `marcar-perdido`: marca, fração nula, fração anterior em log (D16) | nunca (lote e fechamento filtram `PENDENTE`) |
+| `PERDIDO` | 422 (`pularHoje`, `marcar-perdido`) | `marcar-perdido`: marca, fração nula, fração anterior em log estruturado com `atletaId`, `treinoId`, fração e ator (D16; confirmado pelo fundador em 2026-12-22) | nunca (lote e fechamento filtram `PENDENTE`) |
 | `PARCIAL` com outra fração | 422 | sem endpoint | nunca |
 
 ### D18. Idempotência, concorrência e transação (N2, N5, R6)
@@ -472,7 +477,10 @@ ator atleta; `ingestaoTreinoRealizadoService.reprocessar`; `atualizarPlanoSemana
 `provaResultadoSyncer.aoVincular`. Duração, distância, FC e fonte do avulso **não** mudam: os dados do
 relógio valem mais que o prescrito (a escolha (4) só vale quando `concluir` cria o realizado). Reusar
 `VINCULADO_MANUAL` em vez de valor novo no enum evita migration; o `reasonCode` distingue o atleta do
-treinador. O avulso sai da lista de pendentes do treinador (`ReconciliacaoPendentesServiceImpl.java:55`
+treinador. A descrição do enum (`"Manually linked by coach"`, `ReconciliationStatus.java:19`) não tem leitor: nenhum
+código chama `getDescription()` desse enum, nenhuma query filtra por `VINCULADO_MANUAL` e o front não a
+exibe (rótulo próprio "Vinculado (manual)", `AtividadePendenteCard.tsx:44`); o reuso fica como decisão
+de engenharia, e a descrição pode virar "Manually linked" na implementação. O avulso sai da lista de pendentes do treinador (`ReconciliacaoPendentesServiceImpl.java:55`
 lista só `AMBIGUO` e `NAO_PLANEJADO`).
 
 **"Como foi?":** o `TreinoHojeDto.treinoRealizadoId` devolve o id do avulso vinculado, e o passo de
@@ -495,7 +503,9 @@ e devolve 200 idempotente com o id dele.
 
 **Fora do D22 (R5 residual):** a ordem inversa, `concluir` → importar. O realizado do "Concluí" ocupa o
 planejado, a importação o descarta (`descartarOcupados`) e grava a atividade avulsa: dois realizados e
-volume dobrado, como hoje. O fundador decidiu só a ordem importar → `concluir`; esta fica aberta.
+volume dobrado, como hoje. **Limite declarado (fundador, DoR 2026-12-22, resíduo R5)**, com change
+derivada sugerida `dedup-concluir-importar-reconciliacao` (deduplicação concluir → importar na
+reconciliação automática). A task 1.5 não testa essa ordem.
 
 ## Fora deste design
 

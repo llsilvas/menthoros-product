@@ -11,7 +11,12 @@ reescritas).
 DoR 2026-12-22, confirmações e R5 (fundador): confirmados sem correção da fração pelo atleta, fração 0
 recusada e "Concluí" com prescrito; alterado: o treinador pode marcar `PERDIDO` um `PARCIAL` (1.23 e
 2.11 reescritas); R5: "Concluí" vincula o avulso do dia (design D22; tasks 1.29 a 1.31, 2.15; 1.5
-reescrita). Residual do R5 (concluir → importar) aberto, sem decisão.
+reescrita). Residual do R5 (concluir → importar) aberto nesta rodada; decidido abaixo.
+
+DoR 2026-12-22, resíduo R5 e auditoria da fração (fundador): concluir → importar fica limite declarado
+com change derivada sugerida `dedup-concluir-importar-reconciliacao` (1.5 não testa essa ordem); a
+fração anterior do `PARCIAL` marcado `PERDIDO` pelo treinador fica em log estruturado, sem schema novo
+(1.23 e 2.11 detalhadas).
 
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 `src/features/athlete`.
@@ -89,8 +94,8 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       importação vinculada ou avulsa, e com falha da conciliação Garmin (N4, R5, D22).
       verify: importação vinculou → `concluir` 200 idempotente com o id dela (D17); importação avulsa
       (inclusive FIT `PENDENTE` com listener falho) → 1.29; nos dois, um único `TreinoRealizado` do
-      atleta na data. A ordem concluir → importar é o residual aberto do R5 e não tem teste aqui
-      até haver decisão
+      atleta na data. A ordem concluir → importar **não é testada aqui**: é limite declarado
+      (resíduo do R5, DoR 2026-12-22) e vai para a change derivada `dedup-concluir-importar-reconciliacao`
 - [ ] 1.6 Teste: divergência aderência × fila = 0 para um `PARCIAL` (A7, design D19).
       verify: `PARCIAL` 0,5, único do dia, nenhum `PERDIDO` em 14 dias → aderência diária do dia 50%,
       `AdherenceCalculator` soma 0,5 (quatro semanas, semanal, progressão) e
@@ -151,8 +156,8 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       422, nenhum realizado criado, planejado intacto
 - [ ] 1.23 Teste: `marcarTreinoPerdido` sobre `PARCIAL` por papel (D16, D17, N12b; DoR 2026-12-22).
       verify: atleta → 422, planejado `PARCIAL` com `fracao_execucao` 0.500; treinador → planejado
-      `PERDIDO`, `fracao_execucao` nula, log capturado (`OutputCaptureExtension`) com o id do planejado
-      e "0.500"; na fila, "Treinos perdidos (14d)" = 1 depois da marcação do treinador; `PENDENTE`
+      `PERDIDO`, `fracao_execucao` nula, log estruturado capturado (`OutputCaptureExtension`) com
+      `atletaId`, `treinoId` (id do planejado), fração anterior "0.500" e ator (id do treinador); na fila, "Treinos perdidos (14d)" = 1 depois da marcação do treinador; `PENDENTE`
       continua virando `PERDIDO` para os dois
 - [ ] 1.24 Teste de controller: contrato de `concluir` e `parcial` (D17, C1 a C5).
       verify: `@WebMvcTest` (ou IT) com JWT de atleta: cada linha da tabela de transições do D17
@@ -237,7 +242,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 2.11 Escritores manuais diante do `PARCIAL` (D16): `linkManually` e `addTreino` (treinador)
       promovem com `fracao_execucao = null` e a fração anterior no `reasonText`; `marcarTreinoPerdido`
       (treinador, `atletaResolver.atuaComoTreinador()`) grava `PERDIDO`, `fracao_execucao = null` e loga
-      a fração anterior; `addTreino` e `marcarTreinoPerdido` do atleta recusam `PARCIAL` com
+      (log estruturado, sem schema novo) `atletaId`, `treinoId`, a fração anterior e o ator; `addTreino` e `marcarTreinoPerdido` do atleta recusam `PARCIAL` com
       `DomainRuleViolationException`.
       verify: 1.22 e 1.23 verdes
 - [ ] 2.15 `concluir` vincula o avulso elegível do dia (D22): consulta nova em

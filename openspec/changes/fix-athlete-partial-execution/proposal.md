@@ -18,7 +18,9 @@ proposto pela engenharia e aceito pelo fundador; ver Status); DoR 2026-12-22 0.2
 DoR 2026-12-22 C1 e decomposição (app do treinador só formata; limite declarado de `calcularSemana` e
 da visão da assessoria; change única L com deploy coordenado); DoR 2026-12-22 confirmações e R5
 (atleta não corrige a fração, fração 0 recusada e "Concluí" com prescrito: confirmados; treinador pode
-marcar `PERDIDO` um `PARCIAL`: alterado; "Concluí" vincula o avulso do dia: R5; design D16, D17, D22)
+marcar `PERDIDO` um `PARCIAL`: alterado; "Concluí" vincula o avulso do dia: R5; design D16, D17, D22); DoR 2026-12-22 resíduo R5 e auditoria
+da fração (concluir → importar: limite declarado + change derivada; fração anterior do `PARCIAL`
+marcado `PERDIDO` pelo treinador: log estruturado, sem schema novo; design D16, D17, D22)
 INI-04 = predicado único de visibilidade e publicação ao atleta (fatia nova). GAP-148 = P1 · CONFIRMED
 · FRAGMENTED · HIGH · TWO_ROUTES.
 **Fonte canônica do gap:** `menthoros-brain` ›
@@ -259,6 +261,11 @@ tem o que mostrar. Consequência: **deploy coordenado** — backend e front vão
   (`getAdesaoDiariaAssessoria`) contam realizados do dia sem ler status: com um `PARCIAL` sem avulso,
   mostram 0 para o treino e divergem da aderência diária do atleta. Ficam como estão; alinhá-los é
   candidata a change derivada, sem change aberta.
+- **Limite declarado** (resíduo do R5, decidido em 2026-12-22): na ordem concluir → importar, o
+  realizado do "Concluí" ocupa o planejado, a conciliação automática descarta o planejado e grava a
+  atividade do relógio avulsa: dois realizados no dia e volume dobrado, como hoje. Só a ordem
+  importar → concluir é tratada (D22). Change derivada sugerida: `dedup-concluir-importar-reconciliacao`
+  — deduplicação concluir → importar na reconciliação automática (sem change aberta).
 
 ## Critérios de aceite
 
@@ -458,9 +465,11 @@ Pre-mortem (Codex, 2026-12-20, conferido no código em `4596100`):
   2026-12-22; design D22):** "Concluí" vincula o avulso elegível do dia (mesmo atleta e tenant, mesma
   data no fuso do atleta, sem vínculo, tipo compatível, não cancelado, não triado por humano; mais de
   um, maior score do `MatchingScoreCalculator`, depois `criadoEm` e `id`) em vez de criar outro; a
-  importação que vinculou antes já era coberta pela linha idempotente do D17. **Residual aberto:**
-  concluir → importar continua gerando dois realizados (o planejado ocupado é descartado e a
-  atividade fica avulsa); sem decisão do fundador.
+  importação que vinculou antes já era coberta pela linha idempotente do D17. **Resíduo: limite declarado
+  (fundador, DoR 2026-12-22, resíduo R5):** concluir → importar continua gerando dois realizados e
+  dobrando o volume, como hoje (o planejado ocupado é descartado e a atividade fica avulsa). A
+  deduplicação vai para a change derivada sugerida `dedup-concluir-importar-reconciliacao` (ver "Fora
+  de escopo"); a task 1.5 não testa essa ordem.
 - **R6. N2 não vem de graça.** O `save` sem `externalId` não deduplica, e o `@Version` do planejado dá
   rollback/409, não "devolve a conclusão existente". Mitigação: idempotência por planejado, devolvendo
   o realizado vencedor; testar duas transações reais e o retry após resposta perdida.
