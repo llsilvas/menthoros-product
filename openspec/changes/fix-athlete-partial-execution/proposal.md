@@ -58,6 +58,12 @@ INI-04 = predicado único de visibilidade e publicação ao atleta (fatia nova).
   contagens decimais (task 3.9: "1,5"; inteiro sem casa), sem UI nova de fração; a leitura da fração
   pelo treinador segue adiada (Q8). `calcularSemana` e a visão da assessoria ficam como limite
   declarado (ver "Fora de escopo"). O tamanho L fica numa change só (ver "Decomposição").
+- 2026-12-22 (DoR rodada 1): dois spec-reviewers deram NOT READY sobre `b7186c17`. M1 (escritores
+  que sobrescrevem o `PARCIAL`) resolvido com a decisão do fundador "automático evita, treinador
+  promove" (design D16); M2 (fila observável, contrato da escrita) e os Minors resolvidos por decisão
+  de engenharia dentro de Q1-Q8 e (a)-(f) (design D17 a D21). Premissas corrigidas: o vínculo
+  automático da importação já existe, e o match manual já grava `REALIZADO`. Codex não rodou (limite
+  de uso); passada pendente.
 - Gap **não** fecha no merge.
 
 ## Problema
@@ -70,8 +76,9 @@ fecha o treino planejado: navega para o registro manual pré-preenchido
 (`AthleteWorkoutPage.test.tsx:69`), que cria `TreinoRealizado` por `registrarTreinoManualAtleta`
 (`TreinoServiceImpl.java:618`). O match desse caminho (`findFirstForManualMatch`,
 `TreinoPlanejadoRepository.java:158`) **vincula** ao planejado quando data, tipo e visibilidade batem
-(`TreinoServiceImpl.java:654`), mas não muda o estado do planejado, e qualquer diferença de tipo
-deixa o realizado sem vínculo. *Correção do refine de 2026-12-20:* a versão anterior desta proposal
+(`TreinoServiceImpl.java:654`) e, ao casar, grava `REALIZADO` no planejado (`:663-672`; *corrigido na
+rodada 1 do DoR, 2026-12-22*: a versão anterior dizia que não mudava o estado); qualquer diferença de
+tipo deixa o realizado sem vínculo. *Correção do refine de 2026-12-20:* a versão anterior desta proposal
 dizia que o match não vinculava; o pre-mortem mostrou o contrário. A causa exata dos 46/48 sem
 vínculo (tipo divergente, importação, plano não visível) não está medida.
 
@@ -129,8 +136,19 @@ no `develop` atual — o botão existe; o defeito é o destino dele.
   em `tb_treino_planejado.fracao_execucao NUMERIC(4,3)`, nula, por migration aditiva V126 (DoR
   2026-12-22 (d)); nada novo no enum `TreinoExecucaoStatus`. Registrar parcial grava estado e fração
   no planejado e **não** cria `TreinoRealizado` vinculado (DoR (e)).
-- Importação: não grava `PARCIAL`, só vincula (Q3). A importação passa a gravar o vínculo ao
-  planejado visível da data: isso é escrita nova e está nas tasks.
+- Importação: não grava `PARCIAL`, só vincula (Q3). *Corrigido na rodada 1 do DoR (2026-12-22):* o
+  vínculo automático **já existe** (`CandidateSelector` → `ReconciliationDecisionExecutor.java:124-135`,
+  nos três caminhos de importação) e não é escrita nova; a visibilidade dele é do GAP-159, fora daqui.
+  O que falta é a conciliação automática não escolher planejado `PARCIAL` como candidato: a atividade
+  vira avulsa e o dia continua valendo a fração (design D16).
+- Escritores do status diante do `PARCIAL` (decisão do fundador, rodada 1 do DoR: "automático evita,
+  treinador promove"; tabela no design D16): a conciliação automática evita; o vínculo manual do
+  treinador e o "marcar realizado" do treinador promovem a `REALIZADO` com `fracao_execucao` nula; o
+  atleta não promove (re-match, "Concluí" e "marcar realizado" recusam `PARCIAL`); `pularHoje` e
+  `marcarTreinoPerdido` recusam `PARCIAL`.
+- Contrato da escrita do atleta (design D17): `POST /api/v1/atletas/me/treinos/hoje/concluir` e
+  `POST /api/v1/atletas/me/treinos/hoje/parcial` (`etapasConcluidas` ou `duracaoFeitaMin`), no padrão
+  do pulo de hoje; idempotência por lock pessimista no planejado (D18).
 - Leitor que manda (Q2): aderência diária (`MetricasAdesaoService`) e `AdherenceCalculator` (quatro
   semanas, semanal, progressão) leem a fração; a fila de atenção conta `PERDIDO` e `PARCIAL` separados
   na mesma razão, e o `PARCIAL` sai do "não cumprido" (A7). `PARCIAL` sozinho na janela não dispara
@@ -142,6 +160,7 @@ no `develop` atual — o botão existe; o defeito é o destino dele.
   decimais (ver "Impacto de contrato").
 - O match manual (`findFirstForManualMatch`) mantém `PARCIAL` fora dos elegíveis (DoR (a), R11): o
   registro manual posterior não casa com o planejado parcial.
+- A especificação vive numa capability nova, `athlete-workout-execution` (design D20).
 - O "Como foi?" (`FeedbackTreinoInputDto`) passa a aceitar os cinco sinais: RPE, dor, fadiga, sono e
   recuperação (Q4). As colunas já existem em `TreinoRealizado` (`:93-107`); o DTO hoje leva só RPE,
   sensações e comentário.
@@ -161,6 +180,11 @@ Mudança de contrato da API, declarada: três campos de contagem passam de intei
 | `Aderencia4SemanasDto.realizado` | perfil do atleta no app do treinador (`AtletaPerfilCoachOutputDto.aderencia4Semanas`) | `int` | `BigDecimal` escala 1 |
 | `AderenciasSemanalDto.totalRealizado` | `AtletaProgressController.java:207` e `AtletaPerfilCoachOutputDto.aderenciaSemanal` | `int` | `BigDecimal` escala 1 |
 | `DiaAdesaoDto.treinosRealizados` | `MetricasController.java:65` (aderência diária) | `Integer` | `BigDecimal` escala 1 |
+
+Contrato novo e aditivo (rodada 1 do DoR, design D17): rotas `POST .../me/treinos/hoje/concluir` e
+`POST .../me/treinos/hoje/parcial`; `TreinoHojeDto` ganha `fracaoExecucao` e `treinoRealizadoId`;
+`FeedbackTreinoInputDto` ganha `nivelDor`, `nivelFadiga`, `qualidadeSonoNoiteAnterior` e
+`nivelRecuperacao` (opcionais, 1 a 10). Nenhum consumidor quebra: são campos e rotas novos.
 
 Exemplo: 1 cumprido + 1 `PARCIAL` 0,5 sai como `"realizado": 1.5`; sem parcial, `"realizado": 2.0`.
 `percentual` continua inteiro. O tipo segue o padrão do código para quantidade decimal somada e
@@ -197,6 +221,15 @@ Decidido pelo fundador em 2026-12-22: tamanho L mantido como **uma change**, sem
 acopladas: a fração sem o contrato decimal não tem como chegar à tela, e o contrato sem a fração não
 tem o que mostrar. Consequência: **deploy coordenado** — backend e front vão para `main` juntos (ver
 "Rollback").
+
+## Dependências
+
+- `fix-weekly-close-jump-reason`: mexe nas mesmas linhas da fila (`avaliarAderencia`,
+  `contarNaoCumpridos`), em `AderenciasSemanalDto`, em `pularHoje` e nos mesmos componentes do front.
+  **Esta change entra primeiro**; a outra rebaseia (registrado nas duas proposals; design D21; gate na
+  task 0.5).
+- `fix-athlete-activity-link-visibility` (GAP-159): dona da visibilidade do vínculo automático; esta
+  change só exclui o `PARCIAL` dos candidatos, sem tocar a regra de visibilidade.
 
 ## Fora de escopo
 
@@ -249,7 +282,11 @@ renumerados aqui para não colidir):
   progressão) contam o `PARCIAL` pela fração; a fila conta `PARCIAL` separado de `PERDIDO` na mesma
   razão, fora do "não cumprido". Verifica-se com um treino parcial de fração 0,5, único planejado do
   dia, conferido nas três saídas: aderência do dia = 50%; `AdherenceCalculator` soma 0,5 cumprido
-  nesse treino; na fila, o treino aparece como parcial, não como não cumprido. **Decidido no DoR
+  nesse treino; a fila, que só emite sinal agregado por atleta (`CoachAttentionSignalEvaluator.java:137-147`),
+  não conta o treino em "Treinos perdidos (14d)" e não emite `ADERENCIA` por ele; com um `PERDIDO` na
+  janela, o sinal traz a evidência "Treinos parciais (14d)" separada (*reescrito na rodada 1 do DoR*:
+  a versão anterior dizia que a fila "lista o treino", o que a fila não faz; definição de divergência
+  no design D19). **Decidido no DoR
   (2026-12-22, (b)):** `PARCIAL` sem nenhum `PERDIDO` na janela não dispara o sinal `ADERENCIA` e não
   pesa na severidade (`CoachAttentionSignalEvaluator.java:137-147`): severidade e disparo contam só
   `PERDIDO`; o `PARCIAL` aparece na razão apenas quando o sinal já disparou por `PERDIDO`. **DoR (f),
@@ -260,10 +297,12 @@ renumerados aqui para não colidir):
   `DiaAdesaoDto.treinosRealizados`) passam a decimais ("1,5 de 4"), mudança de contrato declarada em
   "Impacto de contrato". `AderenciaJanela.aderencia` recebe a fração sem arredondamento. **DoR 0.2c:**
   na aderência diária, um dia com `PARCIAL` vale a fração (ou 0,5), mesmo com realizado avulso no
-  mesmo dia; o avulso não completa o parcial (divergência aderência × fila = 0 também nesse caso).
-- **A8** (HND A2). A importação do relógio não grava `PARCIAL`: continua `REALIZADO` e só ganha o
-  vínculo ao planejado visível da data (Q3). Verifica-se com atividade importada no dia de treino
-  planejado.
+  mesmo dia; o avulso não completa o parcial, e a fila continua sem contá-lo como perdido
+  (divergência aderência × fila = 0 também nesse caso, no sentido do D19).
+- **A8** (HND A2). A importação do relógio não grava `PARCIAL`: continua `REALIZADO` e o vínculo
+  segue a conciliação automática que já existe (Q3). Planejado em `PARCIAL` não é candidato: a
+  atividade importada no dia dele fica sem vínculo a ele e o planejado mantém estado e fração (D16).
+  Verifica-se com atividade importada no dia de treino planejado e no dia de um `PARCIAL`.
 - **A9** (HND A3). "Concluí o treino" em um toque mantém, na mesma tela, o passo de RPE e wellness
   (dor, fadiga, sono, recuperação), opcional e sem bloquear a conclusão (Q4); o "Como foi?" existente
   passa a aceitar os cinco sinais, então o realizado criado por conclusão direta não fica sem chance de
@@ -271,8 +310,9 @@ renumerados aqui para não colidir):
   mostra o fator como ausente, não como zero.
 - **A10** (HND A4). Leitura de verificação pós-deploy do GAP-148 e limiar que fecha o gap (Q6,
   decidida): realizados em dia com treino planejado visível com vínculo ≥ 80% em 30 dias após o deploy
-  (baseline 8/12 = 67%); divergência entre aderência e fila em dia com parcial = 0; taxa semanal de
-  `PARCIAL` > 0. A leitura e as consultas ficam na `## Validação pós-deploy` do `tasks.md`. O
+  (baseline 8/12 = 67%); divergência entre aderência e fila em dia com parcial = 0 (definição no design
+  D19: aderência do dia conta a fração e a fila não conta o `PARCIAL` como perdido; conferida pela
+  task 5.1); taxa semanal de `PARCIAL` > 0. A leitura e as consultas ficam na `## Validação pós-deploy` do `tasks.md`. O
   denominador conta só realizados com `data_treino` a partir do deploy em `main` **e em dia com
   treino planejado visível ao atleta**: sem backfill, o histórico não muda e diluiria a taxa; e
   atividade em dia sem plano não tem com o que vincular (59 de 63 sem vínculo em 90 dias, medido pelo
@@ -282,7 +322,8 @@ renumerados aqui para não colidir):
 
 - **N1.** Plano fora da regra de visibilidade na data: "Concluí o treino" não vincula nem altera o
   plano. Cobrir nunca aprovado, rejeitado e reaberto (com treino editado e não editado).
-- **N2.** Dois cliques em "Concluí o treino": um único `TreinoRealizado` e um único vínculo.
+- **N2.** Dois cliques em "Concluí o treino": um único `TreinoRealizado` e um único vínculo; a
+  segunda chamada devolve 200 com o realizado existente (lock pessimista, design D18).
 - **N3.** Treino já pulado: não oferece concluir.
 - **N4.** Atividade importada do relógio no mesmo dia do planejado: não duplica vínculo nem realizado.
 - **N5.** Falha no meio da escrita: nenhum estado parcial persistido.
@@ -296,6 +337,13 @@ renumerados aqui para não colidir):
 - **N10.** Planejado com duração prescrita zero e sem etapas declarado parcial: grava `PARCIAL` sem
   fração (`fracao_execucao` nula). Nos leitores (aderência diária e `AdherenceCalculator`) esse treino
   vale 0,5 (DoR 2026-12-22 (c)).
+- **N11.** Atividade importada no dia de um planejado em `PARCIAL`: a conciliação automática não o
+  escolhe; ele continua `PARCIAL` com a fração, e o dia vale a fração (D16, D15).
+- **N12.** Treinador vincula à mão uma atividade a um planejado em `PARCIAL`: o planejado vira
+  `REALIZADO`, `fracao_execucao` fica nula e a auditoria guarda a fração anterior (D16).
+- **N13.** Escrita do atleta fora das transições permitidas (`PARCIAL` → "Concluí", parcial depois de
+  `REALIZADO`, treino `PERDIDO`, fração fora de (0, 1), etapas concluídas ≥ planejadas): 422 sem
+  mudar estado (D17).
 
 ## Métrica de sucesso
 

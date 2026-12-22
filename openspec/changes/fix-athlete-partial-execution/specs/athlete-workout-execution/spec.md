@@ -12,8 +12,14 @@
 > D12) e os cenários abaixo já trazem as regras. A task 0.2c foi decidida no mesmo dia (design D13 a
 > D15): contagens de feitos decimais (mudança de contrato), `AderenciaJanela` com a fração e dia com
 > `PARCIAL` valendo a fração mesmo com avulso (A7c, A7d, A7e).
+>
+> **Capability nova** (DoR rodada 1, 2026-12-22, design D20): `athlete-workout-execution` não existe
+> em `openspec/specs`; os requisitos abaixo entram como `ADDED`. Rodada 1 também acrescentou os
+> escritores do `PARCIAL` (D16), o contrato da escrita (D17, D18) e a fila observável (D19).
 
-## Requirement: Concluir o treino fecha o planejado
+## ADDED Requirements
+
+### Requirement: Concluir o treino fecha o planejado
 
 Com o treino planejado de hoje aprovado, o botão "Concluí o treino" DEVE gravar `REALIZADO` no
 treino planejado e criar o vínculo ao `TreinoRealizado` da conclusão, em vez de navegar ao registro
@@ -31,7 +37,7 @@ manual.
 - **When** o atleta registra a execução
 - **Then** nenhum vínculo é criado e o plano não muda de estado
 
-## Requirement: Execução parcial é representável
+### Requirement: Execução parcial é representável
 
 O sistema DEVE gravar `PARCIAL` + fração quando o atleta declara na tela que concluiu parte do
 treino. O sistema NÃO DEVE inferir o parcial. Fração = etapas concluídas ÷ etapas planejadas; sem
@@ -59,10 +65,11 @@ valor novo em `TreinoExecucaoStatus`. A fração vive em `tb_treino_planejado.fr
 #### Scenario: A7 — aderência e fila não se contradizem no parcial
 - **Given** um treino planejado aprovado registrado como `PARCIAL`
 - **When** a aderência diária e a fila de atenção do treinador são lidas para o atleta
-- **Then** as duas dão a mesma leitura do treino: com fração 0,5 e um único planejado no dia, a
-  aderência do dia é 50%, o `AdherenceCalculator` (quatro semanas, semanal, progressão) conta 0,5
-  cumprido nesse treino, e a fila lista o treino como parcial, separado de `PERDIDO` na mesma razão e
-  fora do "não cumprido"
+- **Then** com fração 0,5, um único planejado no dia e nenhum `PERDIDO` em 14 dias, a aderência do
+  dia é 50%, o `AdherenceCalculator` (quatro semanas, semanal, progressão) conta 0,5 cumprido nesse
+  treino, e a fila não gera sinal `ADERENCIA` para o atleta
+- **And** com um `PERDIDO` a mais na janela, o sinal sai `MEDIA` com as evidências "Treinos perdidos
+  (14d)" = 1 e "Treinos parciais (14d)" = 1: o `PARCIAL` nunca entra na contagem de perdidos
 
 > Exceção declarada ao "não altera fórmula de aderência": `MetricasAdesaoService` (aderência diária) e
 > `AdherenceCalculator` leem a fração.
@@ -98,10 +105,17 @@ valor novo em `TreinoExecucaoStatus`. A fração vive em `tb_treino_planejado.fr
 - **And** um registro manual avulso no mesmo dia (pelo N9, não casa com o planejado)
 - **When** a aderência diária do atleta é lida
 - **Then** o dia vale 0,5: `treinosRealizados` = 0.5 e `percentual` = 50
-- **And** a fila lista o mesmo treino como parcial, fora do "não cumprido": divergência aderência ×
-  fila = 0
+- **And** a fila não conta o treino em "Treinos perdidos (14d)" nem gera sinal por ele: divergência
+  aderência × fila = 0 (aderência pela fração, fila fora dos perdidos; design D19)
 
-## Requirement: Importação declara o que faz com o parcial
+#### Scenario: A7f — dia com mais de um planejado e um parcial
+- **Given** dois planejados no dia: um `PARCIAL` 0,5 e um com realizado vinculado
+- **And** um registro manual avulso no mesmo dia
+- **When** a aderência diária é lida
+- **Then** o dia vale 1,5 de 2 (`treinosRealizados` = 1.5, `percentual` = 75): os realizados contam
+  só até o número de planejados não parciais
+
+### Requirement: Importação declara o que faz com o parcial
 
 A importação do relógio NÃO DEVE gravar `PARCIAL`: continua `REALIZADO` e só vincula ao planejado
 visível da data.
@@ -111,13 +125,88 @@ visível da data.
 - **When** a importação processa a atividade
 - **Then** o realizado importado fica `REALIZADO` e nunca `PARCIAL`
 
-#### Scenario: A8b — só vínculo
-- **Given** um treino planejado aprovado e uma atividade importada na mesma data, casando com ele
+#### Scenario: A8b — o vínculo automático existente continua
+- **Given** um treino planejado `PENDENTE` e uma atividade importada na mesma data, casando com ele
 - **When** a importação processa a atividade
-- **Then** o realizado importado fica `REALIZADO` com `treino_planejado_id` apontando para o planejado,
-  e reprocessar a mesma atividade não cria segundo realizado nem segundo vínculo
+- **Then** o realizado importado fica `REALIZADO` com `treino_planejado_id` apontando para o planejado
+  (conciliação automática que já existe, sem regra nova), e reprocessar a mesma atividade não cria
+  segundo realizado nem segundo vínculo
 
-## Requirement: Conclusão direta preserva o relato do atleta
+#### Scenario: N11 — atividade importada no dia de um `PARCIAL`
+- **Given** um treino planejado em `PARCIAL` com fração 0,5, único compatível na janela
+- **When** a importação (intervals.icu, FIT ou scheduler) processa uma atividade compatível da mesma
+  data
+- **Then** o `PARCIAL` não é candidato: a atividade fica sem vínculo a ele (`NAO_PLANEJADO` se não
+  houver outro candidato)
+- **And** o planejado continua `PARCIAL` com a mesma fração, e a aderência do dia continua 50%
+
+### Requirement: Só o treinador promove um parcial
+
+Escrita automática NÃO DEVE alterar um planejado em `PARCIAL`. O treinador, ao escolher o planejado à
+mão, DEVE promovê-lo a `REALIZADO` com `fracao_execucao` nula. O atleta NÃO DEVE promover nem rebaixar
+o próprio `PARCIAL`.
+
+#### Scenario: N12 — treinador vincula a um `PARCIAL`
+- **Given** um treino planejado em `PARCIAL` com fração 0,5 e uma atividade realizada do atleta
+- **When** o treinador vincula a atividade ao planejado (vínculo manual da conciliação, ou "marcar
+  realizado" com o planejado)
+- **Then** o planejado fica `REALIZADO`, com o vínculo, e `fracao_execucao` nula
+- **And** a auditoria do vínculo registra a fração anterior
+- **And** a aderência passa a contar o treino como cumprido inteiro
+
+#### Scenario: N12b — `PARCIAL` não vira `PERDIDO` por nenhum caminho
+- **Given** um treino planejado em `PARCIAL`
+- **When** o atleta pula o treino de hoje, ou atleta ou treinador chamam "marcar perdido" nele
+- **Then** a chamada responde 422 e o planejado continua `PARCIAL` com a fração
+
+#### Scenario: N12c — atleta não promove pelo "marcar realizado"
+- **Given** um treino planejado em `PARCIAL`
+- **When** o atleta chama `POST /api/v1/treinos/{id}/marcar-realizado` nele
+- **Then** a chamada responde 422 e nenhum realizado é criado
+
+### Requirement: Contrato da escrita do atleta
+
+`POST /api/v1/atletas/me/treinos/hoje/concluir` (sem corpo) e
+`POST /api/v1/atletas/me/treinos/hoje/parcial` (`etapasConcluidas` ou `duracaoFeitaMin`) DEVEM exigir
+papel `ATLETA` ou `ADMIN`, agir só sobre o planejado de hoje visível ao atleta e responder pela tabela
+de transições do design D17.
+
+#### Scenario: C1 — concluir devolve o estado
+- **Given** um planejado de hoje `PENDENTE` e visível
+- **When** o atleta chama `concluir`
+- **Then** 200 com `TreinoHojeDto` em `REALIZADO` e `treinoRealizadoId` preenchido
+
+#### Scenario: C2 — parcial por etapas
+- **Given** um planejado de hoje `PENDENTE` com 4 etapas
+- **When** o atleta chama `parcial` com `etapasConcluidas` = 2
+- **Then** 200 com `statusTreino` = `PARCIAL`, `fracaoExecucao` = 0.5 e `treinoRealizadoId` nulo
+
+#### Scenario: C3 — transições recusadas
+- **Given** um planejado de hoje em cada estado abaixo
+- **When** o atleta chama a escrita indicada
+- **Then** a resposta é 422 e o estado não muda: `concluir` em `PARCIAL`; `concluir` ou `parcial` em
+  `PERDIDO`; `parcial` em `REALIZADO`; `parcial` em `PARCIAL` com outra fração; `parcial` com
+  `etapasConcluidas` ≥ etapas planejadas, com 0, ou sem o campo aplicável; `parcial` com
+  `duracaoFeitaMin` ≥ prescrita
+- **And** `etapasConcluidas` ou `duracaoFeitaMin` negativos dão 400
+
+#### Scenario: C4 — fora da visibilidade
+- **Given** o treino de hoje está em plano não visível ou com `revisaoPendente = true`
+- **When** o atleta chama `concluir` ou `parcial`
+- **Then** 422 "Não há treino planejado para hoje", sem vínculo nem mudança de estado
+
+#### Scenario: C5 — parcial repetido idêntico é idempotente
+- **Given** um planejado de hoje em `PARCIAL` com fração 0,5 por 2 de 4 etapas
+- **When** o atleta chama `parcial` de novo com `etapasConcluidas` = 2
+- **Then** 200 com o mesmo estado e a mesma fração
+
+#### Scenario: C6 — "Como foi?" com os cinco sinais
+- **Given** um realizado do atleta
+- **When** o atleta envia o "Como foi?" com RPE, dor, fadiga, sono e recuperação
+- **Then** os cinco ficam gravados no realizado; sem RPE a resposta é 400, como hoje; dor, fadiga,
+  sono e recuperação são opcionais, de 1 a 10
+
+### Requirement: Conclusão direta preserva o relato do atleta
 
 A conclusão em um toque DEVE manter, na mesma tela, um passo opcional para o atleta informar RPE e
 dor, fadiga, sono e recuperação, que NÃO DEVE bloquear a conclusão. O "Como foi?" existente DEVE
@@ -136,7 +225,7 @@ direta NÃO DEVE ficar sem chance de receber RPE.
 - **When** o readiness do dia seguinte é calculado
 - **Then** o fator RPE aparece como ausente, não como zero
 
-## Requirement: Registro manual avulso preservado
+### Requirement: Registro manual avulso preservado
 
 O registro manual DEVE continuar funcionando para treino sem planejado correspondente.
 
@@ -147,8 +236,9 @@ O registro manual DEVE continuar funcionando para treino sem planejado correspon
 
 #### Scenario: N2 — clique duplo
 - **Given** a tela de conclusão
-- **When** o atleta toca o botão duas vezes
-- **Then** existe um único `TreinoRealizado` e um único vínculo
+- **When** o atleta toca o botão duas vezes, inclusive com as duas chamadas simultâneas
+- **Then** existe um único `TreinoRealizado` e um único vínculo, e as duas chamadas respondem 200 com o
+  mesmo `treinoRealizadoId`
 
 #### Scenario: N4 — atividade importada no mesmo dia
 - **Given** uma atividade importada do relógio no mesmo dia do planejado

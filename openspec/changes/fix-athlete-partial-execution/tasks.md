@@ -3,6 +3,11 @@
 `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (decisões técnicas (a)-(f) e 0.2c
 registradas em 2026-12-22; conflito C1 e decomposição decididos em 2026-12-22). O gap não fecha no merge.
 
+DoR 2026-12-22 rodada 1: spec-reviewer x2 NOT READY sobre b7186c17 (M1, M2); Codex não rodou (limite
+de uso), passada pendente; correções aplicadas (design D16 a D21; spec com capability nova e cenários
+N11, N12, N12b, N12c, C1 a C6, A7f; tasks 0.5, 1.21 a 1.28, 2.11 a 2.14; 1.6, 1.9, 1.19, 2.5 e 5.1
+reescritas).
+
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 `src/features/athlete`.
 
@@ -57,6 +62,15 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       proposal (o match manual já vincula). Revisão de produto (product-reviewer): Refine leve,
       incorporada (A8b, A9b, N3, N5, N7, Q7, Q8, consultas da 5.1).
 
+- [ ] 0.5 Gate de ordem com `fix-weekly-close-jump-reason` (design D21): esta change entra em
+      `develop` primeiro.
+      verify: antes do `/implement init`, `fix-weekly-close-jump-reason` não está mergeada em
+      `develop` (`git log origin/develop` sem o merge dela); se estiver, rebasear esta sobre ela e
+      conciliar `avaliarAderencia`, `AderenciasSemanalDto` e a guarda de `PARCIAL` em `pularHoje`
+      antes de seguir
+- [ ] 0.6 Passada do Codex no DoR (não rodou na rodada 1 por limite de uso).
+      verify: parecer registrado aqui, com os achados levados à spec ou descartados com motivo
+
 ## 1. RED — backend
 
 - [ ] 1.1 Teste: concluir treino planejado grava `REALIZADO` e vínculo ao realizado (A1, A6).
@@ -68,15 +82,21 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       R6).
 - [ ] 1.5 Teste: atividade importada no mesmo dia não duplica, nas duas ordens (concluir → importar e
       importar → concluir) e com falha da conciliação Garmin (N4, R5).
-- [ ] 1.6 Teste: um treino `PARCIAL` de fração 0,5, único do dia, dá 50% na aderência diária, 0,5
-      cumprido no `AdherenceCalculator` (quatro semanas, semanal, progressão) e aparece como parcial,
-      fora do "não cumprido", na razão da fila (A7).
+- [ ] 1.6 Teste: divergência aderência × fila = 0 para um `PARCIAL` (A7, design D19).
+      verify: `PARCIAL` 0,5, único do dia, nenhum `PERDIDO` em 14 dias → aderência diária do dia 50%,
+      `AdherenceCalculator` soma 0,5 (quatro semanas, semanal, progressão) e
+      `CoachAttentionQueueService` não devolve sinal `ADERENCIA` para o atleta; com +1 `PERDIDO` →
+      `MEDIA`, evidência "Treinos perdidos (14d)" = 1 e "Treinos parciais (14d)" = 1, `sourceRules`
+      sem `PARCIAL`
 - [ ] 1.7 Teste: atividade importada em dia de treino planejado fica `REALIZADO`, nunca `PARCIAL` (A8).
 - [ ] 1.8 Teste: o "Como foi?" aceita os cinco sinais (RPE, dor, fadiga, sono, recuperação) e o
       realizado de conclusão direta aceita o relato; o readiness lê o RPE (A9); sem RPE, o fator vem
       ausente, não zero (A9b).
-- [ ] 1.9 Teste: importação casando com o planejado visível grava o vínculo e não duplica ao
-      reprocessar (A8b).
+- [ ] 1.9 Teste de regressão: a conciliação automática existente continua vinculando planejado
+      `PENDENTE` e não duplica ao reprocessar (A8b). Não é escrita nova.
+      verify: atividade importada compatível com planejado `PENDENTE` → `VINCULADO_AUTOMATICO`,
+      planejado `REALIZADO`; reprocessar a mesma atividade (mesmo `externalId`) não cria segundo
+      realizado nem segundo vínculo
 - [ ] 1.13 Teste: registro manual na data e tipo de um planejado em `PARCIAL` não casa com ele (DoR (a),
       D7, N9, R11).
       verify: realizado manual gravado com `treino_planejado_id` nulo; planejado segue `PARCIAL` com a
@@ -102,13 +122,43 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 1.19 Teste: dia com `PARCIAL` 0,5 e avulso manual no mesmo dia vale 0,5 na aderência diária
       (DoR 0.2c, D15, A7e).
       verify: único planejado do dia em `PARCIAL` 0,5 + registro manual avulso na mesma data e tipo →
-      `treinosRealizados` 0.5 e `percentual` 50.0 no dia; a fila lista o treino como parcial, fora do
-      "não cumprido" (divergência aderência × fila = 0); dia sem `PARCIAL` com 1 planejado e 2
-      realizados continua como hoje
+      `treinosRealizados` 0.5 e `percentual` 50.0 no dia; a fila não conta o treino em "Treinos
+      perdidos (14d)" e não gera `ADERENCIA` (divergência = 0, D19); dia sem `PARCIAL` com 1 planejado
+      e 2 realizados continua como hoje
 - [ ] 1.20 Teste: `AderenciaJanela` com fração sem arredondamento (DoR 0.2c, D14).
       verify: janela fechada com 2 cumpridos, 1 `PARCIAL` 0,5 e 1 falta → `cumpridos` 2.5 e
       `aderencia` = 2,5 ÷ 3,5 (0,714…, sem arredondar); `ProgressaoHistoricoResumo.treinosCumpridos`
       2.5; asserções existentes de `ProgressaoTreinoServiceImplTest` ajustadas só no tipo (3 → 3.0)
+- [ ] 1.21 Teste: conciliação automática não escolhe `PARCIAL` (D16, N11).
+      verify: `CandidateSelector.buscarCandidatos` com um `PARCIAL` compatível na janela não o devolve;
+      pelos três caminhos (`IntervalsIcuActivityPersister`, `FitWorkoutReconciler`,
+      `DailyActivitySyncSchedulerImpl`), atividade no dia de um `PARCIAL` 0,5 único → realizado
+      `NAO_PLANEJADO` sem vínculo, planejado `PARCIAL` com `fracao_execucao` 0.500, aderência do dia 50%;
+      com um `PENDENTE` compatível ao lado, o `PENDENTE` continua candidato
+- [ ] 1.22 Teste: treinador promove `PARCIAL` (D16, N12).
+      verify: `ManualReconciliationServiceImpl.linkManually` sobre `PARCIAL` 0,5 → planejado
+      `REALIZADO`, vínculo gravado, `fracao_execucao` nula, `reasonText` da auditoria com "0.500";
+      `addTreino` (`marcar-realizado`) como treinador sobre `PARCIAL` → mesmo resultado; como atleta →
+      422, nenhum realizado criado, planejado intacto
+- [ ] 1.23 Teste: `marcarTreinoPerdido` recusa `PARCIAL` (D16, N12b).
+      verify: atleta e treinador → 422, planejado `PARCIAL` com a fração; `PENDENTE` continua virando
+      `PERDIDO`
+- [ ] 1.24 Teste de controller: contrato de `concluir` e `parcial` (D17, C1 a C5).
+      verify: `@WebMvcTest` (ou IT) com JWT de atleta: cada linha da tabela de transições do D17
+      responde o código e a mensagem dela; papel `TECNICO` → 403; sem token → 401; `etapasConcluidas`
+      -1 → 400; `TreinoHojeDto` com `fracaoExecucao` e `treinoRealizadoId`; estado inalterado em todo
+      422
+- [ ] 1.25 Teste: idempotência sob concorrência real (N2, R6, D18).
+      verify: IT em PostgreSQL (`TestcontainersConfiguration`), duas threads chamam `concluir` no mesmo
+      planejado → um único `TreinoRealizado` do atleta na data, um vínculo, as duas respostas 200 com o
+      mesmo `treinoRealizadoId`; terceira chamada depois (retry) → 200 igual
+- [ ] 1.26 Teste: "Como foi?" com os cinco sinais (D17, C6, A9).
+      verify: `FeedbackTreinoInputDto` com dor, fadiga, sono e recuperação grava as quatro colunas;
+      valor 0 ou 11 → 400; sem RPE → 400 como hoje; segundo envio sem os quatro os limpa (substitui
+      tudo)
+- [ ] 1.27 Teste: aderência diária com mais de um planejado e um `PARCIAL` (D15, A7f).
+      verify: dois planejados no dia (`PARCIAL` 0,5 + um com realizado vinculado) e um avulso →
+      `treinosRealizados` 1.5, `percentual` 75.0; sem o avulso, o mesmo valor
 - [ ] 1.10 Teste: falha no meio da conclusão não deixa estado nem realizado (N5); prova concluída
       mantém os campos de prova (N7).
 - [ ] 1.11 Teste: pulo do dia recusado em `PARCIAL` (N8, R9); conclusão concorrente com o fechamento
@@ -144,24 +194,49 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `BigDecimal.ZERO`; `SemanaAdesaoDto` não muda.
       verify: 1.18 verde; `CoachDashboardServiceImpl` e `CoachAthleteProfileServiceImpl` compilam sem
       mudança de regra; `clean verify` verde
-- [ ] 2.5 Importação grava o vínculo ao planejado visível da data (A8b).
+- [ ] 2.5 `CandidateSelector.buscarCandidatos` descarta planejado em `PARCIAL`, depois do filtro de
+      ocupação; o comentário "Critério é o vínculo" passa a dizer por que o `PARCIAL` é a exceção
+      (D16). O vínculo automático já existe e não muda; visibilidade é do GAP-159.
+      verify: 1.7, 1.9 e 1.21 verdes
 - [ ] 2.7 `FeedbackTreinoInputDto` e `AtletaTreinoFeedbackServiceImpl` aceitam dor, fadiga, sono e
-      recuperação além do RPE (A9).
+      recuperação além do RPE (A9; contrato no D17).
+      verify: 1.8 e 1.26 verdes
 - [ ] 2.8 Re-match manual mantém `PARCIAL` fora de `statusesElegiveis` (`TreinoServiceImpl.java:632-633`),
       com a regra declarada em comentário curto (DoR (a), N9, R11).
       verify: 1.13 verde
 - [ ] 2.6 Pulo do dia recusa `PARCIAL` (N8).
+      verify: 1.11 verde
+- [ ] 2.11 Escritores manuais diante do `PARCIAL` (D16): `linkManually` e `addTreino` (treinador)
+      promovem com `fracao_execucao = null` e a fração anterior no `reasonText`; `addTreino` (atleta) e
+      `marcarTreinoPerdido` recusam `PARCIAL` com `DomainRuleViolationException`.
+      verify: 1.22 e 1.23 verdes
+- [ ] 2.12 Endpoints `POST /api/v1/atletas/me/treinos/hoje/concluir` e `.../hoje/parcial` em
+      `AtletaTreinoController`, no padrão de `pularTreinoHoje` (`@PreAuthorize("hasAnyRole('ATLETA','ADMIN')")`,
+      `@ApiResponses` 200/400/401/403/404/409/422); `ExecucaoParcialInputDto`; `TreinoHojeDto` com
+      `fracaoExecucao` e `treinoRealizadoId`; serviço em `AtletaTreinoHojeServiceImpl` com um
+      `@Transactional` só, reaproveitando o bloco de vínculo de `TreinoServiceImpl.java:663-672`
+      extraído (D17, D18).
+      verify: 1.1, 1.2, 1.3, 1.16, 1.24 verdes
+- [ ] 2.13 `TreinoPlanejadoRepository.findByIdForUpdate` com `@Lock(PESSIMISTIC_WRITE)`; `concluir` e
+      `parcial` reavaliam o estado depois do lock (D18).
+      verify: 1.25 verde; `clean verify` verde
+- [ ] 2.14 Fila: `contarNaoCumpridos` conta só `PERDIDO`, contagem separada de `PARCIAL`,
+      `avaliarAderencia(long perdidos, long parciais)` com razão, evidências e `sourceRules` do D19.
+      verify: 1.6, 1.14 e 1.19 verdes; testes existentes de `CoachAttentionSignalEvaluator` ajustados
+      só na assinatura
 
 ## 3. GREEN — front
 
-- [ ] 3.1 "Concluí o treino" chama a conclusão em vez de navegar ao log manual (A1).
+- [ ] 3.1 "Concluí o treino" chama `POST /api/v1/atletas/me/treinos/hoje/concluir` em vez de navegar
+      ao log manual (A1); 422 mostra a mensagem do backend; o botão some em `PARCIAL` e `PERDIDO`.
 - [ ] 3.2 Estado parcial visível na tela do treino (A3).
 - [ ] 3.3 Teste existente que assere a navegação para o registro manual é atualizado (A4 preservado
       para treino avulso).
 - [ ] 3.4 Passo de relato na conclusão direta, na mesma tela, opcional (A9), com teste de componente
       que assere que o passo aparece depois do toque e que pular não bloqueia a conclusão.
 - [ ] 3.6 Declaração de parcial na tela (etapas concluídas, ou duração feita sem etapas), sem custar
-      mais passos que declarar completo (A3).
+      mais passos que declarar completo (A3), via `POST .../me/treinos/hoje/parcial` com
+      `etapasConcluidas` (contagem) ou `duracaoFeitaMin` (D17).
 - [ ] 3.5 Teste de componente: treino já pulado não oferece "Concluí o treino" (N3).
 - [ ] 3.7 Formatador de contagem PT-BR em `src/utils/` (DoR 0.2c, D13):
       `toLocaleString('pt-BR', { maximumFractionDigits: 1 })`.
@@ -204,8 +279,14 @@ Leitura do GAP-148 (A10, handoff HND-parcial-execucao-20261220 A4). O gap não f
         o histórico (sem backfill) e as atividades em dia sem plano (nada a vincular);
       - parcial: em `tb_treino_planejado` com `data_treino` na semana, linhas com
         `status_treino = 'PARCIAL'` ÷ total da semana;
-      - divergência: para cada planejado `PARCIAL`, comparar o valor da aderência diária do dia com a
-        classificação da fila do atleta; listar os casos que divergem.
+      - divergência (definição no design D19): para cada planejado `PARCIAL` da semana, (i) a
+        aderência diária do dia (`GET` de `MetricasController.java:65`) traz o treino pela fração (ou
+        0,5), nem 0 nem 1; e (ii) na fila do treinador (`GET /attention-queue`), a evidência
+        "Treinos perdidos (14d)" do atleta é igual à contagem SQL de `status_treino = 'PERDIDO'` na
+        mesma janela, e não há sinal `ADERENCIA` quando essa contagem é 0. Diverge o caso que falha em
+        (i) ou (ii); listar;
+      - invariante: `select count(*) from tb_treino_planejado where fracao_execucao is not null and
+        status_treino <> 'PARCIAL'` = 0 (promoção pelo treinador zera a fração, D16).
   - responsável: fundador · limiar de fechamento (Q6, decidido em 2026-12-21): vínculo ≥ 80% em 30
     dias após o deploy, só realizados em dia com treino planejado visível (baseline 8/12 = 67%);
     divergência aderência × fila em dia com parcial = 0; taxa semanal de `PARCIAL` > 0 · evidência:

@@ -15,6 +15,10 @@
 > **2026-12-22 (0.2c):** o fundador decidiu os três itens que estavam "Em aberto" no D12; viraram D13
 > a D15. O D13 emenda a parte "DTOs inteiros" do D12. Linhas conferidas em backend `develop` `621e6fd`
 > e front `develop` `85eb2ab`.
+>
+> **2026-12-22 (DoR rodada 1):** dois spec-reviewers deram NOT READY sobre `b7186c17` (M1 escritores
+> que sobrescrevem o `PARCIAL`; M2 fila observável e contrato da escrita). Correções em D16 a D21; D1,
+> D4 e D15 tiveram premissas corrigidas.
 
 ## D1. Conclusão fecha o planejado
 
@@ -23,9 +27,12 @@
 `TreinoPlanejado` e cria o `TreinoRealizado` com `treino_planejado_id`. A escrita é idempotente por
 planejado (N2) e respeita a regra de visibilidade canônica `PlanoSemanalRepository.VISIVEL_AO_ATLETA` (A5, A5b, N1). O match
 manual (`findFirstForManualMatch`, `TreinoPlanejadoRepository.java:158`) já vincula sob essa regra
-(`TreinoServiceImpl.java:654`); o que falta nele é atualizar o estado do planejado. A idempotência
+e já grava `REALIZADO` no planejado (`TreinoServiceImpl.java:663-672`). *Correção da rodada 1 do DoR
+(2026-12-22):* a versão anterior dizia que faltava atualizar o estado; o código atual já o faz. O que
+falta é o botão chegar a uma escrita que feche o planejado sem depender de tipo igual. A idempotência
 (N2) não vem do `save` atual nem do `@Version` do planejado: precisa ser por planejado, devolvendo o
-realizado existente (R6). A fusão com a importação do mesmo treino é a parte de maior risco (R5).
+realizado existente (R6); mecanismo em D18. Contrato em D17. A fusão com a importação do mesmo treino
+é a parte de maior risco (R5).
 
 ## D2. Representação do parcial (Q1)
 
@@ -79,7 +86,14 @@ janela: D8. Soma da fração e arredondamento: D12.
 
 - **Cortar (recomendação do CPO; decidido na Q3, 2026-12-21):** a importação continua `REALIZADO` e só
   ganha o vínculo quando casar com o planejado da data. A8 cumprido pela declaração. Sem regra nova de
-  classificação.
+  classificação. *Correção da rodada 1 do DoR (2026-12-22):* o vínculo automático **já existe** e não
+  é escrita nova: `CandidateSelector.buscarCandidatos` (janela de data −1 a +1, tipo compatível,
+  tenant, planejado não ocupado) alimenta o `ReconciliationDecisionExecutor`, que em
+  `VINCULADO_AUTOMATICO` grava `REALIZADO` e o vínculo (`ReconciliationDecisionExecutor.java:124-135`),
+  nos três caminhos de importação (`IntervalsIcuActivityPersister.java:75-76`,
+  `FitWorkoutReconciler.java:55-56`, `DailyActivitySyncSchedulerImpl.java:156-158`). A seleção não
+  aplica a regra de visibilidade: isso é do GAP-159 (`fix-athlete-activity-link-visibility`), fora
+  daqui. O que falta nesta change é só proteger o `PARCIAL` (D16).
 - **Critério de parcial:** precisa de um limiar declarado (ex.: duração importada abaixo de X% da
   planejada) e de testes por fonte. Abre perguntas de calibração que esta change não tem.
 
@@ -225,10 +239,167 @@ deixa de ser só a contagem de realizados (`:118-120`). Para cada dia:
 - dia sem `PARCIAL` segue exatamente como hoje.
 
 Exemplo do fundador: único planejado do dia em `PARCIAL` 0,5 + registro manual avulso no mesmo dia
-(que pelo D7 não casa) → `treinosRealizados = 0.5`, `percentual = 50.0`. A fila (D8) lista o mesmo
-treino como parcial: divergência aderência × fila = 0 (A7, A10). Mantém D7 (a) e D11 (e). O limite do
+(que pelo D7 não casa) → `treinosRealizados = 0.5`, `percentual = 50.0`. A fila (D8) não conta o
+treino como perdido e não emite sinal por ele: divergência aderência × fila = 0 no sentido do D19
+(A7, A10). Mantém D7 (a) e D11 (e). O limite do
 segundo item é generalização da engenharia para dias com mais de um planejado; o fundador decidiu o
-caso de um planejado.
+caso de um planejado. Com dois planejados no dia, um `PARCIAL` 0,5 e um `PENDENTE` com realizado
+vinculado: feito = 0,5 + min(1 realizado, 1 não parcial) = 1,5 de 2, 75%; um avulso a mais no mesmo
+dia não muda o valor (task 1.27).
+
+## Decisões do DoR, rodada 1 (2026-12-22)
+
+Correções dos dois spec-reviewers (NOT READY sobre `b7186c17`, M1 e M2). Linhas conferidas em
+backend `develop` `621e6fd`. D16 aplica a decisão do fundador "automático evita, treinador promove";
+o resto é decisão de engenharia coerente com Q1-Q8 e (a)-(f), sem produto novo.
+
+### D16. Escritores do status do planejado diante do `PARCIAL` (M1)
+
+Regra: **escrita automática nunca toca um `PARCIAL`; o treinador, quando escolhe o planejado à mão,
+promove; o atleta não promove.** Promover = `PARCIAL → REALIZADO` com vínculo, e `fracao_execucao`
+volta a **nula**.
+
+| Escritor | Onde | Hoje com `PARCIAL` | Regra nesta change |
+|---|---|---|---|
+| Conciliação automática da importação (intervals.icu inline, FIT/Garmin, scheduler diário) | `CandidateSelector.java:42-85` → `ReconciliationDecisionExecutor.java:124-135` | o `PARCIAL` não tem vinculado (D11), então `descartarOcupados` não o vê e ele concorre; ao casar vira `REALIZADO` e a fração some | **Evita:** `buscarCandidatos` descarta planejado em `PARCIAL`. A atividade segue a decisão com os outros candidatos (ou `NAO_PLANEJADO`, avulsa); o dia continua valendo a fração (D15) |
+| Vínculo manual do treinador | `ManualReconciliationServiceImpl.java:89-93` | promove sem saber | **Promove:** `REALIZADO`, vínculo e `fracao_execucao = null`; a fração anterior vai para o `reasonText` da auditoria (`TreinoReconciliacao`), não se perde |
+| "Marcar realizado" com planejado explícito | `TreinoServiceImpl.java:120-169` (`addTreino`; vínculo em `:205`, status em `:177-181`), `POST /api/v1/treinos/{id}/marcar-realizado`, usado pela tela de planos do treinador (`TreinoRealizadoDialog.tsx:278`) | promove sem saber | Treinador (`atletaResolver.atuaComoTreinador()`): **promove**, igual ao vínculo manual. Atleta: **recusa** com 422 em `PARCIAL` (mesma regra do "Concluí", D17) |
+| Registro manual do atleta (re-match) | `TreinoServiceImpl.java:632-635` e `:663-672` | `PARCIAL` fora de `statusesElegiveis` | **Sem mudança de código:** já exclui (D7, (a)); passa a ser declarado e testado |
+| Pulo de hoje | `AtletaTreinoHojeServiceImpl.java:67-72` | `PARCIAL → PERDIDO` | **Recusa** 422 (N8, já no escopo) |
+| Marcar perdido com planejado explícito | `TreinoServiceImpl.java:452-472` (`marcarTreinoPerdido`, `POST .../marcar-perdido`) | recusa só `REALIZADO`; `PARCIAL → PERDIDO` passa | **Recusa** 422 em `PARCIAL`, para atleta e treinador: a transição `PARCIAL → PERDIDO` já é proibida pelo escopo (N8); este é o segundo caminho dela |
+| Marcação em lote e fechamento semanal | `TreinoServiceImpl.java:493-500`, `EncerramentoSemanaServiceImpl.java:190` | filtram `PENDENTE` | Sem mudança |
+| Criação de treino pelo treinador | `TreinoPlanejadoServiceImpl.java:390` | grava `PENDENTE` em treino novo | Não é sobrescrita; sem mudança |
+
+**Por que contrariar o comentário do `CandidateSelector`** ("Critério é o vínculo, não
+status_treino", `:64`): o critério existe porque o status é efeito colateral do vínculo e pode
+divergir dele. O `PARCIAL` é a exceção por construção: pelo D11 ele é o único status que **não** tem
+vínculo e mesmo assim está ocupado pelo relato do atleta. O critério do vínculo continua valendo para
+todos os outros; o filtro de `PARCIAL` é um segundo critério, explícito e só para ele, e o comentário
+passa a dizer isso. Ficar só no vínculo exigiria criar realizado no parcial, o que contraria (e).
+
+**Por que fração nula ao promover, e não zero nem mantida:** os leitores só leem a fração quando o
+status é `PARCIAL` (D9, D15), então um valor mantido seria dado morto que sugere parcial; zero se lê
+como "fez nada". Nula preserva o invariante `fracao_execucao IS NOT NULL ⇒ status_treino = 'PARCIAL'`,
+que a validação pós-deploy confere por SQL (5.1).
+
+### D17. Contrato da escrita do atleta (M2-b)
+
+Segue o padrão do pulo de hoje (`AtletaTreinoController.java:103-122`): rota sob
+`/api/v1/atletas/me/treinos/hoje`, `@PreAuthorize("hasAnyRole('ATLETA','ADMIN')")`, atleta resolvido
+do JWT por `atletaProgressService.resolverAtletaIdAtual()`, planejado resolvido por
+`planejadoDeHoje` (`AtletaTreinoHojeServiceImpl.java:85-90`, já com `VISIVEL_AO_ATLETA` e
+`TREINO_VISIVEL_AO_ATLETA`), resposta `200` com `TreinoHojeDto`, regra de domínio como
+`DomainRuleViolationException` → 422 (`GlobalExceptionHandler.java:430-438`).
+
+**`POST /api/v1/atletas/me/treinos/hoje/concluir`** — sem corpo. Cria o `TreinoRealizado`
+(`fonteDados = MANUAL`, `criadoPor` atleta, data de hoje no fuso do atleta, tipo, duração e distância
+prescritas: os mesmos valores com que o botão hoje pré-preenche o log manual,
+`AthleteWorkoutPage.tsx:27`) pelo seam `ingestaoTreinoRealizadoService.registrar`, e fecha o planejado
+com o bloco de vínculo que o registro manual já usa (`TreinoServiceImpl.java:663-672`, extraído para
+método compartilhado: `REALIZADO`, `limparPulo`, vínculo, `atualizarPlanoSemanalSeAplicavel`,
+`provaResultadoSyncer.aoVincular`). O relato vem depois, pelo "Como foi?" (abaixo).
+
+**`POST /api/v1/atletas/me/treinos/hoje/parcial`** — corpo `ExecucaoParcialInputDto`:
+
+```json
+{ "etapasConcluidas": 2, "duracaoFeitaMin": null }
+```
+
+- `etapasConcluidas` (`Integer`, `@Min(0)`): **contagem**, não índices. A fração da Q1 depende só de
+  quantas, e nenhuma coluna guarda conclusão por etapa (`EtapaTreino`, P2); índices pediriam schema
+  novo sem leitor. Obrigatório quando o planejado tem etapas.
+- `duracaoFeitaMin` (`Integer`, `@Min(0)`): obrigatório quando o planejado não tem etapas e tem
+  duração prescrita (não `Duration.ZERO`).
+- Sem etapas e prescrito zero: corpo pode vir vazio; grava `PARCIAL` com fração nula (N10).
+- O campo que não se aplica ao planejado é ignorado.
+- Fração calculada no backend (`etapasConcluidas ÷ etapas`, ou `duracaoFeitaMin ÷ prescrita`), em
+  `BigDecimal` escala 3 `HALF_UP`, e precisa ficar em **(0, 1) aberto**: 0 é treino não feito (o
+  caminho é "Não vou conseguir hoje", senão um não feito escaparia da fila, D19) e 1 é treino
+  completo (o caminho é "Concluí", que cria o realizado).
+
+**Delta do `TreinoHojeDto`** (aditivo): `fracaoExecucao` (`BigDecimal`, nulo fora de `PARCIAL`) e
+`treinoRealizadoId` (`UUID`, nulo sem vínculo), para a tela mostrar o parcial (A3) e o passo de relato
+saber para qual realizado enviar.
+
+**Delta do "Como foi?"** (`POST /api/v1/atletas/me/realizados/{id}/feedback`,
+`FeedbackTreinoInputDto`): ganha `nivelDor`, `nivelFadiga`, `qualidadeSonoNoiteAnterior` e
+`nivelRecuperacao`, `Integer` opcionais, `@Min(1) @Max(10)`, as mesmas validações e colunas do registro
+manual (`TreinoManualInputDto.java:47-64`, `TreinoRealizado.java:93-107`). `percepcaoEsforco` continua
+obrigatório e "um segundo envio substitui tudo" continua valendo para os cinco
+(`AtletaTreinoFeedbackServiceImpl.java:59-62`). O passo de relato da tela (A9) é este endpoint; pular o
+passo não chama nada.
+
+**Respostas e transições** (estado do planejado de hoje antes da chamada):
+
+| Estado | `concluir` | `parcial` |
+|---|---|---|
+| Sem planejado hoje, ou fora da visibilidade (plano não visível, `revisaoPendente`) | 422 "Não há treino planejado para hoje" (como o pulo: invisível responde como inexistente) | 422, idem |
+| `PENDENTE` | 200; → `REALIZADO` + realizado vinculado | 200; → `PARCIAL` + fração, sem realizado (D11) |
+| `PERDIDO` (pulado ou fechado) | 422 "Treino marcado como não feito" (N3; o registro manual continua revertendo o pulo, como hoje) | 422, idem |
+| `REALIZADO`/`CONCLUIDO` com vínculo | 200 idempotente: devolve o estado e o `treinoRealizadoId` existentes, sem criar nada (N2; cobre importar → concluir quando a importação vinculou) | 422 "Treino já realizado" |
+| `REALIZADO` sem vínculo (legado) | 422 "Treino já realizado" | 422, idem |
+| `PARCIAL` | 422 "Execução parcial já declarada": o atleta não promove o próprio parcial; só o treinador (D16) | mesma fração calculada: 200 idempotente; outra fração: 422 "Execução parcial já declarada" |
+| Corpo inválido (`@Min`) | — | 400 (`MethodArgumentNotValidException`) |
+| Campo aplicável ausente, `etapasConcluidas` ≥ etapas, `duracaoFeitaMin` ≥ prescrita, ou 0 | — | 422 "Fração fora de (0, 1)" / "Informe etapas concluídas" / "Informe a duração feita" |
+| Papel errado / sem token / atleta fora do tenant | 403 / 401 / 404, como o pulo | idem |
+| Concorrência com outro escritor fora do lock (D18) | 409 (`OptimisticLockingFailureException`, `GlobalExceptionHandler.java:114-122`) | 409 |
+
+Limite declarado: o atleta não corrige uma fração já declarada (correção = treinador promove, ou nada).
+
+### D18. Idempotência, concorrência e transação (N2, N5, R6)
+
+- **Mecanismo: lock pessimista na linha do planejado**, não `@Version` + retentativa. Método novo
+  `TreinoPlanejadoRepository.findByIdForUpdate` com `@Lock(LockModeType.PESSIMISTIC_WRITE)`, como
+  `PlanoSemanalRepository.java:148` e `:252` e `AtletaRepository.java:111`. `concluir` e `parcial`
+  resolvem o planejado de hoje, travam a linha e **reavaliam o estado depois do lock**: a segunda de
+  duas chamadas simultâneas espera a primeira commitar e cai na linha "`REALIZADO` com vínculo → 200
+  idempotente" da tabela do D17. Isso devolve o realizado vencedor, que o `@Version` sozinho não faz
+  (R6). O `@Version` do planejado (`TreinoPlanejado.java:33`) continua como guarda contra escritores
+  que não usam o lock (conciliação automática): o perdedor recebe 409, sem estado parcial.
+- **Fronteira transacional:** um único `@Transactional` no método de serviço
+  (`AtletaTreinoHojeServiceImpl`), que inclui lock, `ingestaoTreinoRealizadoService.registrar`
+  (participa da mesma transação; o evento publicado por ele, `IngestaoTreinoRealizadoServiceImpl.java:87`,
+  segue a regra atual do seam), vínculo, atualização do plano semanal e da prova. Qualquer exceção
+  desfaz tudo (N5). Nada é chamado fora da transação.
+- **Teste em PostgreSQL real** (`TestcontainersConfiguration`): duas threads chamam `concluir` no
+  mesmo planejado; o lock não é simulável com H2/mocks.
+- **Limite declarado:** retry depois de resposta perdida é coberto pela linha idempotente; não há
+  chave de idempotência por requisição (não precisa: o planejado do dia é a chave).
+
+### D19. Fila de atenção: o que é observável (M2-a)
+
+A fila não lista treinos: emite um sinal agregado por atleta (`CoachAttentionSignalEvaluator.java:137-147`,
+chamado em `CoachAttentionQueueServiceImpl.java:180-195`). "A fila lista o treino como parcial" não é
+verificável; o observável, coerente com (b), é:
+
+- `contarNaoCumpridos` (`CoachAttentionQueueServiceImpl.java:286-291`) passa a contar só `PERDIDO`;
+  uma contagem separada de `PARCIAL` acompanha. `avaliarAderencia(long perdidos, long parciais)`:
+  disparo e severidade só por `perdidos` (≥3 `ALTA`, 1-2 `MEDIA`, 0 → sem sinal, mesmo com
+  `parciais > 0`).
+- Com sinal, a razão diz "N treino(s) perdido(s) nos últimos 14 dias" e, se `parciais > 0`, "; M
+  parcial(is), fora da contagem"; as evidências passam a ser duas: "Treinos perdidos (14d)" e
+  "Treinos parciais (14d)"; `sourceRules` troca `PERDIDO|PARCIAL` por `PERDIDO`.
+- **Definição de divergência aderência × fila** para um `PARCIAL`: (i) a aderência diária daquele dia
+  conta o treino pela fração (ou 0,5), nunca 0 nem 1; **e** (ii) a fila não o conta em
+  "Treinos perdidos (14d)" nem gera sinal por ele. Divergência = 0 quando os dois valem. Teste: task
+  1.6 (fixture com um `PARCIAL` 0,5 e nenhum `PERDIDO` → dia 50% e nenhum `ADERENCIA`; mais um
+  `PERDIDO` → `MEDIA` com "Treinos perdidos (14d)" = 1 e "Treinos parciais (14d)" = 1).
+- Contrato com `fix-weekly-close-jump-reason`, que também muda `avaliarAderencia(long)`: a assinatura
+  de contagens separadas nasce aqui; a outra rebaseia (D21).
+
+### D20. Capability da spec
+
+`athlete-workout-execution` não existe em `openspec/specs`. Escolha do menor: a spec desta change
+declara **capability nova** (`## ADDED Requirements`), arquivada como spec canônica nova. Mover os
+cenários de aderência para `athlete-adherence` exigiria `MODIFIED` sobre requisitos que esta change
+não reescreve inteiros; fica como candidata de consolidação no arquivamento, sem bloquear.
+
+### D21. Ordem com `fix-weekly-close-jump-reason`
+
+As duas mexem em `avaliarAderencia`/`contarNaoCumpridos`, `AderenciasSemanalDto`, `pularHoje` (lá a
+mesma guarda de `PARCIAL`, por coerência) e, no front, `AdherenceBlock.tsx`/`buildProgressReadings.ts`.
+Ordem acordada nas duas proposals: **esta entra primeiro**; a outra rebaseia e ajusta o teste de
+contrato (1.18 daqui) no rebase dela. Gate na task 0.5.
 
 ## Fora deste design
 
