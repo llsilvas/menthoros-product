@@ -11,6 +11,10 @@
 >
 > **2026-12-22:** o fundador aceitou o pacote técnico do DoR (a)-(f), registrado como D7 a D12 no fim
 > deste design. Os pendentes acima ficam resolvidos ali; aberta só a task 0.2c (ver D12).
+>
+> **2026-12-22 (0.2c):** o fundador decidiu os três itens que estavam "Em aberto" no D12; viraram D13
+> a D15. O D13 emenda a parte "DTOs inteiros" do D12. Linhas conferidas em backend `develop` `621e6fd`
+> e front `develop` `85eb2ab`.
 
 ## D1. Conclusão fecha o planejado
 
@@ -148,26 +152,81 @@ pelo realizado vinculado (`:72`, `:106`, `:153-158`); os dois passam a ler o sta
 fração do planejado, antes do teste de vínculo. Na janela fechada, sem isso, um `PARCIAL` sem
 vinculado cairia em `faltas` ou `pendentes` (`:162-167`).
 
-### D12. Soma da fração com DTOs inteiros (f)
+### D12. Soma da fração com percentual inteiro (f, emendado pelo D13)
 
 O `AdherenceCalculator` soma a fração do `PARCIAL` (ou 0,5, D9) no cumprido. O percentual é calculado
 com a soma fracionária e arredondado pela regra que o código já aplica,
 `(int) Math.round(x * 100.0 / total)` (`AdherenceCalculator.java:75` e `:109`; o meio arredonda para
-cima, igual a HALF_UP em valores positivos). `Aderencia4SemanasDto` e `AderenciasSemanalDto` mantêm
-os campos `int` e o JSON consumido pelo front não muda; teste de contrato prova os tipos.
+cima, igual a HALF_UP em valores positivos), e continua `int` no JSON. *Texto original do pacote:*
+"`Aderencia4SemanasDto` e `AderenciasSemanalDto` mantêm os campos `int` e o JSON consumido pelo front
+não muda". Vale para `percentual` e para `planejado`/`totalPlanejado`; para as contagens de feitos, o
+D13 substitui.
 
-**Em aberto (task 0.2c, não decidido):**
+## Decisões do DoR, task 0.2c (2026-12-22, fundador)
 
-1. Os DTOs têm campos de contagem além do percentual: `Aderencia4SemanasDto.realizado`,
-   `AderenciasSemanalDto.totalRealizado` e `AderenciaJanela.cumpridos`, todos `int`. Com fração 0,5,
-   o pacote não diz o que eles mostram (arredondar a soma, truncar, ou contar só cumpridos inteiros).
-2. `AderenciaJanela` (`AdherenceCalculator.java:217`) não é DTO de saída nem é inteiro: é record
-   interno consumido por `ProgressaoTreinoServiceImpl.java:111-130`, e `aderencia` é `Double` (razão
-   0 a 1, sem arredondamento, `:214`). A regra "percentual arredondado" não se aplica a ele como
-   escrita.
-3. Com D7 e D11, um registro manual no dia de um `PARCIAL` vira avulso, e a aderência diária conta
-   todo realizado do dia, vinculado ou não (`MetricasAdesaoService.java:118-120`): o dia daria 100%
-   em vez da fração, e a divergência aderência × fila (A7, A10) deixaria de ser 0.
+### D13. Contagens de feitos passam a decimais (mudança de contrato)
+
+O fundador decidiu "contagem com decimal": o atleta e o treinador veem "1,5 de 4". Mudam de tipo:
+
+- `Aderencia4SemanasDto.realizado` (`int` → `BigDecimal`), `AdherenceCalculator.java:72-76`;
+- `AderenciasSemanalDto.totalRealizado` (`int` → `BigDecimal`), `:106-110`;
+- `DiaAdesaoDto.treinosRealizados` (`Integer` → `BigDecimal`), `MetricasAdesaoService.java:145-151`.
+  Na visão da assessoria (`getAdesaoDiariaAssessoria`, que grava `0` nesse campo) vira
+  `BigDecimal.ZERO`, sem outra mudança.
+
+**Tipo.** `BigDecimal` com escala 1, arredondado `HALF_UP` só na saída: a soma é feita sobre as
+frações cheias (`NUMERIC(4,3)`, D10) e o `setScale(1, RoundingMode.HALF_UP)` vem no fim, como no volume
+semanal (`SeasonPlanServiceImpl.java:393-397`: soma `BigDecimal` por semana e escala 1 na saída). O
+código usa `Double` para razões e percentuais (`DiaAdesaoDto.percentual`,
+`SemanaAdesaoDiariaDto.percentualGeral`, `AderenciaJanela.aderencia`) e `BigDecimal` para quantidade
+somada e exposta (`CoachAtletaResumoDto.weeklyVolume`, `DistanceSummaryDto`); a contagem é do
+segundo tipo. Com `BigDecimal` escala 1 o JSON sai `1.5` e `2.0`, sem ruído de ponto flutuante
+(`1.3330000000000002`) quando a fração é 1/3. O percentual usa a soma sem escala
+(`soma.doubleValue() * 100.0 / total`), para que a escala 1 da contagem não mude o percentual.
+
+**Contrato.** Mudança de contrato declarada no proposal ("Impacto de contrato"). Para o front o campo
+continua `number`; o que muda é poder vir fracionário. Teste de contrato assere o JSON `1.5`.
+
+**Front.** Um formatador de contagem PT-BR em `src/utils/` (o app do atleta não importa
+`features/coach/adapters/format.ts`): `v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })`, que
+dá "1,5" e "2" (inteiro sem casa). Usado em `AdherenceBlock.tsx:17` e `:30` (atleta) e em
+`diagnosisChartsAdapters.ts:245` e `:285` (treinador; ver conflito C1 no proposal). Somas no front
+(`buildProgressReadings.ts:131`, `aderenciaAdapter.ts`) continuam somando `number`; o percentual do
+atleta (`buildProgressReadings.ts:132`) já arredonda. `AderenciaJanela.cumpridos` não chega ao front.
+
+Fora do D13: `SemanaAdesaoDto.treinosRealizados` (`calcularSemana`, `MetricasAdesaoService.java:276-301`)
+conta realizados por consulta, sem ler status; não é leitor da Q2 e fica `Integer` (conflito C1).
+
+### D14. `AderenciaJanela` recebe a fração sem arredondamento
+
+`AderenciaJanela` (`AdherenceCalculator.java:217`) é record interno, não DTO de saída: lido por
+`ProgressaoTreinoServiceImpl.java:111-130`, que o copia para `ProgressaoHistoricoResumo`. Em
+`calcularAderenciaJanelaFechada` (`:145-171`) um `PARCIAL` soma a fração (ou 0,5) em `cumpridos`, antes
+do teste de vínculo (D11), e `calcularAderenciaComTeto` (`:210-215`) calcula
+`cumpridos / (cumpridos + faltas)` com a fração, sem arredondar (`aderencia` segue `Double` de 0 a 1).
+
+`cumpridos` passa a `double` no record e em `ProgressaoHistoricoResumo.treinosCumpridos`. É só
+interno: ninguém o serializa nem o expõe; os leitores são o log (`ProgressaoTreinoServiceImpl.java:117-120`)
+e testes (`ProgressaoTreinoServiceImplTest`, asserções `isEqualTo(3)` passam a `isEqualTo(3.0)`). O
+planner (`PlannerInputSnapshot`, `LoadTargetResolver`, `InjuryRiskEvaluator`) recebe o resumo mas não lê
+`treinosCumpridos`. `faltas` e `pendentes` seguem `int`. A regra antiga (`calcularAderenciaRegraAntiga`,
+flag desligada) não lê status e não muda.
+
+### D15. Dia com `PARCIAL` vale a fração, mesmo com avulso
+
+Na aderência diária (`getAdesaoDiaria`, `MetricasAdesaoService.java:97-173`) o valor feito do dia
+deixa de ser só a contagem de realizados (`:118-120`). Para cada dia:
+
+- cada planejado `PARCIAL` do dia contribui com a sua fração (0,5 se nula, D9);
+- os realizados do dia (vinculados ou avulsos) contam no máximo até o número de planejados do dia que
+  **não** estão em `PARCIAL`. Um avulso não completa nem substitui o parcial;
+- dia sem `PARCIAL` segue exatamente como hoje.
+
+Exemplo do fundador: único planejado do dia em `PARCIAL` 0,5 + registro manual avulso no mesmo dia
+(que pelo D7 não casa) → `treinosRealizados = 0.5`, `percentual = 50.0`. A fila (D8) lista o mesmo
+treino como parcial: divergência aderência × fila = 0 (A7, A10). Mantém D7 (a) e D11 (e). O limite do
+segundo item é generalização da engenharia para dias com mais de um planejado; o fundador decidiu o
+caso de um planejado.
 
 ## Fora deste design
 

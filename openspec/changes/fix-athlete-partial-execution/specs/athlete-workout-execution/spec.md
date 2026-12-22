@@ -9,7 +9,9 @@
 > `## Validação pós-deploy` do `tasks.md`, não aqui. As perguntas Q1 a Q8 foram decididas pelo
 > fundador em 2026-12-21 (HND-decisoes-onda-atleta-20261221) e os cenários abaixo já trazem os valores.
 > Os pendentes do DoR foram decididos em 2026-12-22 (pacote (a)-(f) aceito pelo fundador; design D7 a
-> D12) e os cenários abaixo já trazem as regras.
+> D12) e os cenários abaixo já trazem as regras. A task 0.2c foi decidida no mesmo dia (design D13 a
+> D15): contagens de feitos decimais (mudança de contrato), `AderenciaJanela` com a fração e dia com
+> `PARCIAL` valendo a fração mesmo com avulso (A7c, A7d, A7e).
 
 ## Requirement: Concluir o treino fecha o planejado
 
@@ -72,11 +74,32 @@ valor novo em `TreinoExecucaoStatus`. A fração vive em `tb_treino_planejado.fr
 - **And** com 1 `PERDIDO` e 2 `PARCIAL` na janela, o sinal sai com severidade `MEDIA` (só `PERDIDO`
   conta) e a razão lista os dois separados
 
-#### Scenario: A7c — percentual com fração, contrato inteiro
+#### Scenario: A7c — percentual com fração continua inteiro
 - **Given** uma semana com 4 treinos planejados: 1 cumprido, 1 `PARCIAL` com fração 0,5 e 2 `PERDIDO`
 - **When** a aderência de quatro semanas e a semanal são lidas
 - **Then** o percentual é `Math.round(1,5 × 100 ÷ 4)` = 38 (37,5 arredonda para cima), e o campo
-  `percentual` do JSON continua número inteiro, com os mesmos campos e tipos de antes
+  `percentual` do JSON continua número inteiro
+
+#### Scenario: A7d — contagem de feitos com decimal (mudança de contrato)
+- **Given** a mesma semana do A7c (1 cumprido, 1 `PARCIAL` 0,5, 2 `PERDIDO`)
+- **When** `GET` da aderência semanal e o perfil do atleta (aderência de quatro semanas) são lidos
+- **Then** o JSON traz `"totalRealizado": 1.5` e `"realizado": 1.5`, com `"totalPlanejado": 4`,
+  `"planejado": 4` e `"percentual": 38`
+- **And** numa semana sem parcial, com 2 cumpridos, a contagem sai `2.0`
+- **And** o app do atleta mostra "1,5 de 4" e, sem parcial, "2 de 4" (inteiro sem casa decimal)
+
+> Mudança de contrato declarada no proposal ("Impacto de contrato"): `Aderencia4SemanasDto.realizado`,
+> `AderenciasSemanalDto.totalRealizado` e `DiaAdesaoDto.treinosRealizados` passam de inteiro a decimal
+> (`BigDecimal` escala 1). `AderenciaJanela` é interno: a fração entra na razão `aderencia` sem
+> arredondamento (design D14).
+
+#### Scenario: A7e — dia com parcial e avulso vale a fração
+- **Given** um único treino planejado no dia em `PARCIAL` com fração 0,5
+- **And** um registro manual avulso no mesmo dia (pelo N9, não casa com o planejado)
+- **When** a aderência diária do atleta é lida
+- **Then** o dia vale 0,5: `treinosRealizados` = 0.5 e `percentual` = 50
+- **And** a fila lista o mesmo treino como parcial, fora do "não cumprido": divergência aderência ×
+  fila = 0
 
 ## Requirement: Importação declara o que faz com o parcial
 

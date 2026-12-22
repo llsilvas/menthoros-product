@@ -1,7 +1,11 @@
 # Proposal: fix-athlete-partial-execution
 
-**Tamanho:** M · **Trilha:** Full (backend + front; escrita de estado de execução e vínculo;
-migration aditiva V126 da fração, `fracao_execucao` em `tb_treino_planejado`)
+**Tamanho:** L · **Trilha:** Full (backend + front; escrita de estado de execução e vínculo;
+migration aditiva V126 da fração, `fracao_execucao` em `tb_treino_planejado`; mudança de contrato da
+API nas contagens de aderência, que passam a decimais — DoR 0.2c). *Subiu de M para L em 2026-12-22:*
+a 0.2c acrescenta mudança de tipo em três DTOs de saída (`Aderencia4SemanasDto`,
+`AderenciasSemanalDto`, `DiaAdesaoDto`) com consumidores no app do atleta e no do treinador, e deploy
+coordenado entre os dois repositórios; a trilha já era Full.
 **Iniciativa:** INI-04
 **Gaps:** GAP-148
 **Evidências:** EV-20261205-226, EV-20261205-251, EV-20261205-325, EV-20261205-326,
@@ -9,7 +13,8 @@ HND-parcial-execucao-20261220 (adendo do CPO de 2026-12-20,
 `menthoros-brain/10-Product/Engineering Handoffs/INI-04/HND-parcial-execucao-20261220.md`),
 HND-decisoes-onda-atleta-20261221
 **Decisões:** HND-decisoes-onda-atleta-20261221 (Q1 a Q8); DoR 2026-12-22 (a)-(f) (pacote técnico
-proposto pela engenharia e aceito pelo fundador; ver Status)
+proposto pela engenharia e aceito pelo fundador; ver Status); DoR 2026-12-22 0.2c (contagens decimais,
+`AderenciaJanela` com fração, dia com `PARCIAL` vale a fração mesmo com avulso; design D13 a D15)
 INI-04 = predicado único de visibilidade e publicação ao atleta (fatia nova). GAP-148 = P1 · CONFIRMED
 · FRAGMENTED · HIGH · TWO_ROUTES.
 **Fonte canônica do gap:** `menthoros-brain` ›
@@ -39,6 +44,14 @@ INI-04 = predicado único de visibilidade e publicação ao atleta (fatia nova).
   fração e os DTOs de saída continuam inteiros (percentual arredondado). Texto incorporado abaixo e
   no design (D7 a D12). Fica aberta a task 0.2c (efeitos de (e) e (f) nos campos de contagem e no
   avulso do mesmo dia), a decidir antes do DoR fechar.
+- 2026-12-22 (0.2c): o fundador decidiu os efeitos abertos. (1) As contagens de treinos feitos passam
+  a decimais ("1,5 de 4"): `Aderencia4SemanasDto.realizado`, `AderenciasSemanalDto.totalRealizado` e
+  `DiaAdesaoDto.treinosRealizados` mudam de inteiro para decimal — **mudança de contrato**, ver
+  "Impacto de contrato"; o percentual continua inteiro arredondado. Isso emenda a parte "DTOs
+  continuam inteiros" do item (f). (2) Em `AderenciaJanela` a fração entra na razão sem arredondamento;
+  `cumpridos` acompanha como decimal interno, sem exposição. (3) Na aderência diária, dia com `PARCIAL`
+  vale a fração (ou 0,5), mesmo com avulso no mesmo dia; (a) e (e) mantidos. Linhas reconferidas em
+  backend `develop` `621e6fd` e front `develop` `85eb2ab`. Tamanho sobe para L.
 - Gap **não** fecha no merge.
 
 ## Problema
@@ -116,8 +129,11 @@ no `develop` atual — o botão existe; o defeito é o destino dele.
   semanas, semanal, progressão) leem a fração; a fila de atenção conta `PERDIDO` e `PARCIAL` separados
   na mesma razão, e o `PARCIAL` sai do "não cumprido" (A7). `PARCIAL` sozinho na janela não dispara
   `ADERENCIA` nem pesa na severidade (DoR (b)); `PARCIAL` sem fração vale 0,5 nos leitores (DoR (c));
-  o `AdherenceCalculator` soma a fração e os DTOs de saída mantêm os tipos inteiros, com o percentual
-  calculado com a fração e arredondado como hoje (DoR (f)).
+  o `AdherenceCalculator` soma a fração, o percentual é calculado com ela e arredondado como hoje
+  (DoR (f)), e as contagens de treinos feitos passam a decimais (DoR 0.2c, emenda a (f)). Na aderência
+  diária, o dia com `PARCIAL` vale a fração mesmo com realizado avulso no mesmo dia (DoR 0.2c).
+- Front: tipos, formatação PT-BR ("1,5"; inteiro sem casa) e testes dos consumidores das contagens
+  decimais (ver "Impacto de contrato").
 - O match manual (`findFirstForManualMatch`) mantém `PARCIAL` fora dos elegíveis (DoR (a), R11): o
   registro manual posterior não casa com o planejado parcial.
 - O "Como foi?" (`FeedbackTreinoInputDto`) passa a aceitar os cinco sinais: RPE, dor, fadiga, sono e
@@ -129,6 +145,44 @@ no `develop` atual — o botão existe; o defeito é o destino dele.
   `APROVADO`, ou `AGUARDANDO_REVISAO` reaberto) **e** treino fora de revisão
   (`TreinoPlanejadoRepository.TREINO_VISIVEL_AO_ATLETA`: `revisaoPendente = false`).
 - O pulo do dia passa a recusar treino em `PARCIAL` (transição `PARCIAL → PERDIDO` proibida).
+
+### Impacto de contrato (DoR 0.2c)
+
+Mudança de contrato da API, declarada: três campos de contagem passam de inteiro a decimal.
+
+| Campo | Endpoint de origem | Antes | Depois |
+|---|---|---|---|
+| `Aderencia4SemanasDto.realizado` | perfil do atleta no app do treinador (`AtletaPerfilCoachOutputDto.aderencia4Semanas`) | `int` | `BigDecimal` escala 1 |
+| `AderenciasSemanalDto.totalRealizado` | `AtletaProgressController.java:207` e `AtletaPerfilCoachOutputDto.aderenciaSemanal` | `int` | `BigDecimal` escala 1 |
+| `DiaAdesaoDto.treinosRealizados` | `MetricasController.java:65` (aderência diária) | `Integer` | `BigDecimal` escala 1 |
+
+Exemplo: 1 cumprido + 1 `PARCIAL` 0,5 sai como `"realizado": 1.5`; sem parcial, `"realizado": 2.0`.
+`percentual` continua inteiro. O tipo segue o padrão do código para quantidade decimal somada e
+exposta: soma em `BigDecimal` e `setScale(1, RoundingMode.HALF_UP)` (`SeasonPlanServiceImpl.java:393-397`,
+volume semanal); `Double` fica para razões e percentuais (`DiaAdesaoDto.percentual`,
+`AderenciaJanela.aderencia`). Compatibilidade: para o front (TypeScript `number`) o JSON continua
+número, então o front antigo não quebra com o backend novo, só mostra "1.5" com ponto até o front novo
+subir. Consumidores conferidos:
+
+- **Front, app do atleta:** `types/AthleteProgress.ts:34`, `adapters/buildProgressReadings.ts:124-132`
+  (soma das semanas), `components/progress/AdherenceBlock.tsx:17` e `:30` ("x de y", "x/y"),
+  `adapters/aderenciaAdapter.ts` (só teste o consome).
+- **Front, app do treinador:** `types/AtletaPerfilCoach.ts:21` e `:31`,
+  `adapters/diagnosisChartsAdapters.ts:148`, `:166`, `:245` e `:285` ("x de y" no tooltip e no tile),
+  `types/CoachInbox.ts:49` e `:62`. `AdherenceChart.tsx` lê só `percentual`.
+- **Front, aderência diária:** `types/Metricas.ts:73` (`DiaAdesao.treinosRealizados`); nenhum
+  componente exibe o campo (`GraficoAdesaoWidget.tsx` lê só `percentual`).
+- **Backend:** `CoachDashboardServiceImpl.java:315-316` lê só `planejado` e `percentual`;
+  `CoachAthleteProfileServiceImpl.java:113-119` repassa os DTOs. Nenhum prompt, skill ou template de IA
+  lê essas contagens (`src/main/resources/prompts`, `skills`, `templates`), nem o
+  `menthoros-hermes-skills`.
+- **Interno, sem contrato:** `AderenciaJanela.cumpridos` e `ProgressaoHistoricoResumo.treinosCumpridos`
+  (lidos só em log, `ProgressaoTreinoServiceImpl.java:117-130`, e em testes) passam a `double`.
+
+Fora do contrato alterado: `SemanaAdesaoDto.treinosRealizados` (`MetricasAdesaoService.calcularSemana`,
+exibido em `TaxaAdesaoWidget.tsx:84`) e a visão agregada da assessoria
+(`getAdesaoDiariaAssessoria`) não são leitores da Q2 e seguem como hoje (ver "Fora de escopo" e o
+conflito C1 abaixo).
 
 ## Fora de escopo
 
@@ -143,7 +197,14 @@ no `develop` atual — o botão existe; o defeito é o destino dele.
 - Não mostra a fração na leitura do atleta pelo treinador (Q8: adiado, vai com a derivada).
 - Não mexe no fechamento semanal (GAP-149) nem na visibilidade do vínculo (GAP-159).
 - Não cria estado novo no enum e não faz backfill dos 46 realizados.
-- Não mexe no app do treinador.
+- Não mexe no app do treinador. *Ressalva (DoR 0.2c), conflito C1, a confirmar pelo fundador:* as
+  contagens decimais chegam ao app do treinador pelo tile e pelo tooltip de aderência
+  (`diagnosisChartsAdapters.ts:245`, `:285`), que interpolam o número cru e mostrariam "1.5". As tasks
+  3.9 e 3.10 tratam só tipo e formatação ("1,5") nesses pontos; isso toca o app do treinador e expõe ao
+  treinador a soma com fração, o que encosta na Q8 (fração na leitura do treinador, adiada). Também
+  fica de fora o `calcularSemana` (`SemanaAdesaoDto`) e a visão da assessoria
+  (`getAdesaoDiariaAssessoria`), que contam realizados do dia sem ler status: com um `PARCIAL` sem
+  avulso, esses dois mostram 0 para o treino, divergindo da aderência diária do atleta.
 
 ## Critérios de aceite
 
@@ -176,11 +237,15 @@ renumerados aqui para não colidir):
   nesse treino; na fila, o treino aparece como parcial, não como não cumprido. **Decidido no DoR
   (2026-12-22, (b)):** `PARCIAL` sem nenhum `PERDIDO` na janela não dispara o sinal `ADERENCIA` e não
   pesa na severidade (`CoachAttentionSignalEvaluator.java:137-147`): severidade e disparo contam só
-  `PERDIDO`; o `PARCIAL` aparece na razão apenas quando o sinal já disparou por `PERDIDO`. **DoR (f):**
-  os DTOs de saída (`Aderencia4SemanasDto`, `AderenciasSemanalDto`, `AderenciaJanela`) não mudam de
-  tipo e o JSON consumido pelo front não muda; o percentual é calculado com a fração e arredondado pela
-  regra que o código já usa, `(int) Math.round(x * 100.0 / total)` (`AdherenceCalculator.java:75` e
-  `:109`; meio arredonda para cima, equivalente a HALF_UP para valores positivos).
+  `PERDIDO`; o `PARCIAL` aparece na razão apenas quando o sinal já disparou por `PERDIDO`. **DoR (f),
+  emendado na 0.2c:** o percentual é calculado com a fração e arredondado pela regra que o código já
+  usa, `(int) Math.round(x * 100.0 / total)` (`AdherenceCalculator.java:75` e `:109`; meio arredonda
+  para cima, equivalente a HALF_UP para valores positivos), e continua inteiro; as contagens de
+  treinos feitos (`Aderencia4SemanasDto.realizado`, `AderenciasSemanalDto.totalRealizado`,
+  `DiaAdesaoDto.treinosRealizados`) passam a decimais ("1,5 de 4"), mudança de contrato declarada em
+  "Impacto de contrato". `AderenciaJanela.aderencia` recebe a fração sem arredondamento. **DoR 0.2c:**
+  na aderência diária, um dia com `PARCIAL` vale a fração (ou 0,5), mesmo com realizado avulso no
+  mesmo dia; o avulso não completa o parcial (divergência aderência × fila = 0 também nesse caso).
 - **A8** (HND A2). A importação do relógio não grava `PARCIAL`: continua `REALIZADO` e só ganha o
   vínculo ao planejado visível da data (Q3). Verifica-se com atividade importada no dia de treino
   planejado.
@@ -345,6 +410,8 @@ Pre-mortem (Codex, 2026-12-20, conferido no código em `4596100`):
 
 ## Rollback
 
-Reverter o PR. O vínculo novo é aditivo. A coluna da fração (`fracao_execucao`, V126, DoR (d)) é
+Reverter o PR. O vínculo novo é aditivo. As contagens decimais (DoR 0.2c) voltam a inteiro com o
+revert do backend; o front novo aceita os dois formatos (formata inteiro sem casa), então a ordem de
+revert entre os repositórios não quebra a tela. A coluna da fração (`fracao_execucao`, V126, DoR (d)) é
 aditiva e nula: reverter o código deixa a coluna sem leitor, sem perda de dado, e ela pode ficar;
 dropar a coluna exige confirmação (gate de migration destrutiva).
