@@ -14,7 +14,9 @@ HND-parcial-execucao-20261220 (adendo do CPO de 2026-12-20,
 HND-decisoes-onda-atleta-20261221
 **Decisões:** HND-decisoes-onda-atleta-20261221 (Q1 a Q8); DoR 2026-12-22 (a)-(f) (pacote técnico
 proposto pela engenharia e aceito pelo fundador; ver Status); DoR 2026-12-22 0.2c (contagens decimais,
-`AderenciaJanela` com fração, dia com `PARCIAL` vale a fração mesmo com avulso; design D13 a D15)
+`AderenciaJanela` com fração, dia com `PARCIAL` vale a fração mesmo com avulso; design D13 a D15);
+DoR 2026-12-22 C1 e decomposição (app do treinador só formata; limite declarado de `calcularSemana` e
+da visão da assessoria; change única L com deploy coordenado)
 INI-04 = predicado único de visibilidade e publicação ao atleta (fatia nova). GAP-148 = P1 · CONFIRMED
 · FRAGMENTED · HIGH · TWO_ROUTES.
 **Fonte canônica do gap:** `menthoros-brain` ›
@@ -52,6 +54,10 @@ INI-04 = predicado único de visibilidade e publicação ao atleta (fatia nova).
   `cumpridos` acompanha como decimal interno, sem exposição. (3) Na aderência diária, dia com `PARCIAL`
   vale a fração (ou 0,5), mesmo com avulso no mesmo dia; (a) e (e) mantidos. Linhas reconferidas em
   backend `develop` `621e6fd` e front `develop` `85eb2ab`. Tamanho sobe para L.
+- 2026-12-22 (C1 e decomposição): o fundador resolveu o conflito C1. O app do treinador só formata as
+  contagens decimais (task 3.9: "1,5"; inteiro sem casa), sem UI nova de fração; a leitura da fração
+  pelo treinador segue adiada (Q8). `calcularSemana` e a visão da assessoria ficam como limite
+  declarado (ver "Fora de escopo"). O tamanho L fica numa change só (ver "Decomposição").
 - Gap **não** fecha no merge.
 
 ## Problema
@@ -181,8 +187,16 @@ subir. Consumidores conferidos:
 
 Fora do contrato alterado: `SemanaAdesaoDto.treinosRealizados` (`MetricasAdesaoService.calcularSemana`,
 exibido em `TaxaAdesaoWidget.tsx:84`) e a visão agregada da assessoria
-(`getAdesaoDiariaAssessoria`) não são leitores da Q2 e seguem como hoje (ver "Fora de escopo" e o
-conflito C1 abaixo).
+(`getAdesaoDiariaAssessoria`) não são leitores da Q2 e seguem como hoje: limite declarado (C1,
+decidido em 2026-12-22; ver "Fora de escopo").
+
+## Decomposição
+
+Decidido pelo fundador em 2026-12-22: tamanho L mantido como **uma change**, sem divisão. A fração
+(escrita do `PARCIAL`, V126, leitores da Q2) e a mudança de contrato das contagens (DoR 0.2c) são
+acopladas: a fração sem o contrato decimal não tem como chegar à tela, e o contrato sem a fração não
+tem o que mostrar. Consequência: **deploy coordenado** — backend e front vão para `main` juntos (ver
+"Rollback").
 
 ## Fora de escopo
 
@@ -197,14 +211,15 @@ conflito C1 abaixo).
 - Não mostra a fração na leitura do atleta pelo treinador (Q8: adiado, vai com a derivada).
 - Não mexe no fechamento semanal (GAP-149) nem na visibilidade do vínculo (GAP-159).
 - Não cria estado novo no enum e não faz backfill dos 46 realizados.
-- Não mexe no app do treinador. *Ressalva (DoR 0.2c), conflito C1, a confirmar pelo fundador:* as
-  contagens decimais chegam ao app do treinador pelo tile e pelo tooltip de aderência
-  (`diagnosisChartsAdapters.ts:245`, `:285`), que interpolam o número cru e mostrariam "1.5". As tasks
-  3.9 e 3.10 tratam só tipo e formatação ("1,5") nesses pontos; isso toca o app do treinador e expõe ao
-  treinador a soma com fração, o que encosta na Q8 (fração na leitura do treinador, adiada). Também
-  fica de fora o `calcularSemana` (`SemanaAdesaoDto`) e a visão da assessoria
-  (`getAdesaoDiariaAssessoria`), que contam realizados do dia sem ler status: com um `PARCIAL` sem
-  avulso, esses dois mostram 0 para o treino, divergindo da aderência diária do atleta.
+- No app do treinador, só formatação (C1, decidido em 2026-12-22): as contagens decimais chegam pelo
+  tile e pelo tooltip de aderência (`diagnosisChartsAdapters.ts:245`, `:285`), que passam a usar o
+  formatador (task 3.9: "1,5"; inteiro sem casa). Nenhuma UI nova de fração para o treinador; a
+  leitura da fração pelo treinador segue adiada (Q8).
+- **Limite declarado** (C1, decidido em 2026-12-22): `calcularSemana` (`SemanaAdesaoDto`,
+  `MetricasAdesaoService.java:276-301`, exibido em `TaxaAdesaoWidget.tsx:84`) e a visão da assessoria
+  (`getAdesaoDiariaAssessoria`) contam realizados do dia sem ler status: com um `PARCIAL` sem avulso,
+  mostram 0 para o treino e divergem da aderência diária do atleta. Ficam como estão; alinhá-los é
+  candidata a change derivada, sem change aberta.
 
 ## Critérios de aceite
 
@@ -415,3 +430,7 @@ revert do backend; o front novo aceita os dois formatos (formata inteiro sem cas
 revert entre os repositórios não quebra a tela. A coluna da fração (`fracao_execucao`, V126, DoR (d)) é
 aditiva e nula: reverter o código deixa a coluna sem leitor, sem perda de dado, e ela pode ficar;
 dropar a coluna exige confirmação (gate de migration destrutiva).
+
+**Deploy coordenado** (decomposição, 2026-12-22): backend e front vão para `main` juntos, na mesma
+promoção `develop → main`. O front tolera os dois formatos, mas só o par completo entrega a fração na
+tela; promover um sem o outro deixa produção com metade da change.

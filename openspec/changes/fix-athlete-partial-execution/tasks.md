@@ -1,7 +1,7 @@
 # Tasks: fix-athlete-partial-execution
 
 `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (decisões técnicas (a)-(f) e 0.2c
-registradas em 2026-12-22; conflito C1 do proposal a confirmar). O gap não fecha no merge.
+registradas em 2026-12-22; conflito C1 e decomposição decididos em 2026-12-22). O gap não fecha no merge.
 
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 `src/features/athlete`.
@@ -44,6 +44,8 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       interno, sem exposição. (iii) dia com `PARCIAL` vale a fração (ou 0,5) mesmo com avulso; (a) e (e)
       mantidos. Design D13 a D15; spec A7c, A7d, A7e; proposal "Impacto de contrato"; tamanho M → L.
       Backend `621e6fd`, front `85eb2ab`. Conflito C1 (app do treinador, Q8) reportado ao fundador.
+      — 2026-12-22: C1 decidido. App do treinador só formata (3.9); `calcularSemana` e visão da
+      assessoria ficam limite declarado (candidata a derivada). Change única L, deploy coordenado.
 - [x] 0.3 Confirmar se há migration necessária para o parcial. — 2026-12-21: sim, nenhum campo guarda
       fração nem etapas concluídas (P2); falta decidir onde vive a coluna aditiva e o tipo.
       — 2026-12-22: decidido pelo fundador (pacote DoR (a)-(f), item (d)): `fracao_execucao
@@ -171,8 +173,8 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       verify: teste de componente de `AdherenceBlock` com semanas 1,5 e 1 de 2 → "2,5 de 4" e "1,5/2";
       sem parcial → "2 de 4"; teste de `buildAdherenceReading` com `totalRealizado` 1.5;
       `npm run lint && npm run build && npm run test:run` verde
-- [ ] 3.9 App do treinador: tipos e exibição das contagens decimais (D13; depende da confirmação do
-      conflito C1 do proposal). `types/AtletaPerfilCoach.ts:21` e `:31`, `types/CoachInbox.ts:49` e
+- [ ] 3.9 App do treinador: tipos e exibição das contagens decimais (D13; C1 decidido em 2026-12-22:
+      só formatação, sem UI nova de fração). `types/AtletaPerfilCoach.ts:21` e `:31`, `types/CoachInbox.ts:49` e
       `:62` (comentário de contagem fracionária); `diagnosisChartsAdapters.ts:245` (tooltip "Adesão x%
       (a de b)") e `:285` (tile "a de b treinos planejados") usam o formatador da 3.7.
       verify: teste de `describeWeek` e `buildAdherenceTile` com `completed` 1.5 → "1,5 de 4"; com 2 →

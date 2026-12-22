@@ -190,12 +190,14 @@ continua `number`; o que muda é poder vir fracionário. Teste de contrato asser
 **Front.** Um formatador de contagem PT-BR em `src/utils/` (o app do atleta não importa
 `features/coach/adapters/format.ts`): `v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })`, que
 dá "1,5" e "2" (inteiro sem casa). Usado em `AdherenceBlock.tsx:17` e `:30` (atleta) e em
-`diagnosisChartsAdapters.ts:245` e `:285` (treinador; ver conflito C1 no proposal). Somas no front
+`diagnosisChartsAdapters.ts:245` e `:285` (treinador: só formatação, C1 decidido em 2026-12-22). Somas no front
 (`buildProgressReadings.ts:131`, `aderenciaAdapter.ts`) continuam somando `number`; o percentual do
 atleta (`buildProgressReadings.ts:132`) já arredonda. `AderenciaJanela.cumpridos` não chega ao front.
 
 Fora do D13: `SemanaAdesaoDto.treinosRealizados` (`calcularSemana`, `MetricasAdesaoService.java:276-301`)
-conta realizados por consulta, sem ler status; não é leitor da Q2 e fica `Integer` (conflito C1).
+conta realizados por consulta, sem ler status; não é leitor da Q2 e fica `Integer`. O mesmo vale
+para `getAdesaoDiariaAssessoria`. Limite declarado (C1, 2026-12-22); alinhar é candidata a change
+derivada.
 
 ### D14. `AderenciaJanela` recebe a fração sem arredondamento
 
