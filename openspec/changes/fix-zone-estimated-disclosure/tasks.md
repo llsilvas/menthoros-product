@@ -134,7 +134,16 @@ GAP-150 não fecha aqui.
     posterior à data do deploy em `main`, contra o baseline de 1 de 10 com `data_ultimo_teste_fc`
     (2026-12-20); registrar a contagem e a data da leitura
 
-- [ ] 5.2 Antes do PR `develop → main`: no ambiente de testes, endpoint real → tela de progresso com um
+- [x] 5.2 Antes do PR `develop → main`: no ambiente de testes, endpoint real → tela de progresso com um
       atleta estimado e um medido; backend publicado antes do front (R6, R7).
   - responsável: fundador ou engenharia · evidência: resposta do endpoint e captura da tela de cada
     atleta, com a data e o SHA observado no ambiente · prazo: antes da promoção para `main`
+  - critério: A1, A2 · ambiente: testes (Railway `develop`) · componente: backend e front
+  - SHA ou versão: backend `621e6fd` (deploy SUCCESS 2026-12-22 09:20:46 UTC), front `85eb2ab`
+    (deploy SUCCESS 2026-12-22 09:21:06 UTC), lidos no Railway · data: 2026-12-22
+  - resultado: aprovado · evidência: um mesmo atleta de teste, com treino importado por `.fit` (FC por
+    volta), observado pelo fundador na tela Progresso: gráfico de zonas com tempo nas zonas esperadas;
+    com limiar de FC vazio o aviso aparece; depois de o treinador cadastrar o limiar, o aviso some
+  - responsável: fundador · limitações: um atleta nos dois estados em vez de dois atletas; sem captura
+    de tela nem resposta do endpoint anexadas (relato do fundador); modo MANUAL não exercitado; backend
+    e front publicados com 20 s de diferença, ordem de término do deploy não conferida
