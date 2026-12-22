@@ -12,6 +12,10 @@
 > em conflito com o código: o fechamento do plano (`CONCLUIDO`) não é o domingo — ocorre sob demanda
 > a partir do `semanaFim` ou no fallback em `semanaFim` + 3 dias
 > (`EncerramentoSemanaServiceImpl.java:140-142`, `EncerramentoSemanaScheduler.java:38`); pendente.
+> **2026-12-22:** Q1 decidida — a janela de D1 fecha na data `semanaFim` (fim do domingo, no "hoje"
+> do atleta), não no evento `CONCLUIDO`; o buraco de até 3 dias até o encerramento é risco aceito
+> (R8). Q10 confirmada. Pre-mortem do Codex incorporado no `proposal.md` (R9 a R15); Q11 (DOR abaixo
+> do corte da fila, D4), Q12 (plano `CONCLUIDO` antes do domingo, D1) e Q13 (plano reaberto, D1) abertas.
 
 ## D1. Escrita da declaração retroativa (Q1)
 
@@ -45,6 +49,12 @@ Disputa com o fechamento (R7): declaração retroativa e `finalizarPendentes` po
 planejado na mesma janela. `TreinoPlanejado` tem `@Version` (`:33`), então uma das transações falha com
 conflito otimista; qual vence (declaração recusada com 409 e repetida pelo atleta, ou retentada no
 serviço) não está definido e precisa estar na spec antes do GREEN, com teste de duas transações.
+
+Com a Q1 em data (2026-12-22), a validação da janela é `hoje(atleta) <= plano.semanaFim`, sem ler o
+status do plano. Dois casos dependem do fundador: plano `CONCLUIDO` antes do fim do `semanaFim` (Q12;
+se a resposta for recusar, a declaração passa a ler o plano e precisa de
+`findByIdAndTenantIdForUpdate` para não disputar com o encerramento sem árbitro, R11) e plano
+reaberto visível ao atleta (Q13).
 
 ## D2. Representação do estado (Q2)
 
@@ -86,6 +96,10 @@ para o treinador, é a Q9; a recomendação do handoff (seção 3)
 é que o treinador decida diferente nos dois casos (cobrar × ajustar a semana). As mesmas linhas são
 tocadas por `fix-athlete-partial-execution` (PARCIAL).
 
+Corte da fila (R9): o item só é exibido com severidade ALTA ou mais
+(`CoachAttentionQueueServiceImpl.java:72`, `:128`). Com a Q9 (declarado no limiar), 1 pulo com `DOR` +
+1 falta dá MEDIA e o item não aparece; como fazer o `DOR` chegar é a Q11.
+
 ## D5. Entrada no front (A6, A7)
 
 A agenda do plano já abre o detalhe do dia (`AthletePlanPage.tsx:117-121`, `WorkoutDetailDrawer`). A
@@ -93,6 +107,11 @@ entrada natural é uma ação "Pulei este treino" no detalhe (ou na linha) para 
 janela, reaproveitando o `SkipWorkoutDialog` do pulo de hoje. O rótulo do não executado sem
 declaração sai de `'pulado'` para um status próprio no `DayStatus` (texto conforme Q2 e Q8; a Q8
 pesa o caso do dia com atividade sem vínculo, em que o atleta treinou).
+
+Pre-mortem de 2026-12-22: treino passado sem etapas e sem realizado só expande a linha
+(`WeekAgendaRow.tsx:60-66`), então a ação precisa existir na linha expandida e no drawer (R14). O
+hero lê `AtletaHomeDto.ProximoTreino`, que ganha `puladoEm` (R12). A contagem de pulos da Q6 vai em
+`AderenciasSemanalDto` e aparece no `AdherenceBlock` do atleta (R15).
 
 ## Fora deste design
 
