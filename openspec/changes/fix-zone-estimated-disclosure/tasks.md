@@ -115,6 +115,10 @@ Front: `src/features/athlete`, `src/types`.
 
 ## Validação pós-deploy
 
+**Estado:** VALIDATION_PENDING
+
+PRs mergeados em `develop` em 2026-12-22: backend #295 (`621e6fd`), front #258 (`85eb2ab`). Deploy em testes não observado ainda; 5.2 antes da promoção para `main`, 5.1 até 30 dias depois dela.
+
 Leitura da métrica de sucesso (handoff HND-zone-estimada-20261220, seção 3). A5: a segunda metade do
 GAP-150 não fecha aqui.
 
