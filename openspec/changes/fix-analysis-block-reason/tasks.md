@@ -1,7 +1,8 @@
 # Tasks: fix-analysis-block-reason
 
 `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (2026-12-22: Q6 decidida e pre-mortem feito; seguram o DoR a 0.9, a 0.10, a 0.11, a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.10 e 0.11 decididas, seguram a 0.9, a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.9 decidida, seguram a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.4, 0.6 e 0.7 fechadas,
-nenhuma task 0.x aberta). O gap não fecha no merge.
+nenhuma task 0.x aberta; DoR 2026-12-22 rodada 1: spec-reviewer A NOT READY, B READY, Codex NOT
+READY sobre 266e85d4 — correções aplicadas, ver 0.12). O gap não fecha no merge.
 
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 `src/features/athlete` e `src/features/coach` (Q2 decidida: sim).
@@ -86,6 +87,22 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `fix-athlete-partial-execution`). Sem backfill: análise anterior fica nula e cai no comportamento
       atual (N2). Rollback: reverter o código; a coluna fica inerte. O motivo continua em
       `atleta_bloqueado_motivo`. Tasks 2.1 e 2.6 ajustadas.
+- [x] 0.12 DoR 2026-12-22 rodada 1: spec-reviewer A NOT READY, B READY, Codex NOT READY sobre
+      266e85d4 — correções aplicadas. Achados conferidos em backend `621e6fd` e front `85eb2ab`:
+      M1 confirmado (switch só lido na leitura, `AtletaWorkoutAnalysisServiceImpl.java:79`) → D1, N5,
+      2.1, 1.9. M2 confirmado (listener inteiro em `REQUIRES_NEW`, `WorkoutAnalysisListener.java:90-92`)
+      e M3 confirmado (pool 2-4, `WorkoutAnalysisAsyncConfig.java:20-21`; `PENDING` invisível até o
+      commit) → contagem em `afterCommit`, D5, N10, 1.14, 2.9. M4 confirmado (`AthleteHomePage.tsx:90`,
+      `selectTodayState.ts:18`) → D2.2, 3.8. M5 confirmado (`apps/menthoros-front/CLAUDE.md`, "E2E is
+      mandatory": entrada de dados que alimenta o motor e contrato de API; o
+      `tests/e2e/athlete/workout-analysis.spec.ts` hoje afirma que `204` não deixa card) → 3.9. M6
+      parcial (o card só exige `id`, os demais campos de `AthleteRealizadoHoje` são opcionais,
+      `AthleteHome.ts:34-47`) → D2.2, 3.4. Minors: reanálise com desfecho velho parcial (o `PENDING`
+      só fica visível no commit, mas a linha reaproveitada carrega o valor) → D1, 2.1; DTO → D2.1, 2.2;
+      A6 x N2 → A6; assinatura do gerador → D1, 2.6; concorrência no mesmo treino → 2.5; reanálise no
+      alerta (conta uma vez, não duas) → D5; verify em 2.2-2.4 e 3.1-3.5. Também corrigidos: o
+      repositório é `AiWorkoutAnalysisRepository` e o índice é `idx_treino_realizado_atleta` (V1:305);
+      `idx_realizado_atleta_data` não existe.
 
 ## 1. RED — backend
 
@@ -99,7 +116,11 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       RPE fora da janela (A6, N6, N8; Q1, Q3, Q5, 0.9).
 - [ ] 1.7 Teste: resposta do atleta para análise bloqueada não contém o motivo interno (A9, N4).
 - [ ] 1.8 Teste: `translation_failed = true` com bloco completo segue mostrando o bloco (N3).
-- [ ] 1.9 Teste: recurso desligado mantém o comportamento atual (N5).
+- [ ] 1.9 Teste: recurso desligado mantém o comportamento atual (N5) e não para a escrita do desfecho.
+      verify: `AtletaWorkoutAnalysisServiceImplTest` — switch desligado → vazio (`204`) para análise
+      bloqueada, sem `estado`; `WorkoutAnalysisListenerTest` — switch desligado, bloco bloqueado →
+      `atleta_desfecho = 'BLOQUEADO'` gravado; mesma linha lida com o switch religado → "sem análise"
+      ao atleta e "bloqueado" ao treinador.
 - [ ] 1.10 Teste: a leitura do treinador distingue `FAILED`, bloqueado e vazio, com o motivo na
       bloqueada (A8; Q2 decidida).
 - [ ] 1.11 Teste: a leitura do treinador sinaliza a mensagem da IA retida por sugerir mudança de plano
@@ -114,41 +135,68 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `data_treino` nula sem linha → vazio (`204`).
 - [ ] 1.14 Teste: análise que leva o atleta acima do teto mensal de custo (US$ 1,00) emite o alerta e
       segue normalmente (A15, N9; 0.7, design D5).
-      verify: teste em `WorkoutAnalysisListenerTest` — atleta com análises no mês corrente além de
-      `teto / custo-referencia` → `atleta_analise_teto_custo_excedido_total` incrementa uma vez e o
-      log WARN sai com `tenantId` e `atletaId`; a análise é gravada `COMPLETED` como sem o teto
-      (`ModelRouter` chamado); abaixo do teto → counter não incrementa; análise de outro atleta ou de
-      mês anterior não entra na contagem.
+      verify: teste em `WorkoutAnalysisListenerTest` — com a sincronização de transação ativa, o
+      listener registra um `afterCommit`; executá-lo com contagem de 28 → counter
+      `atleta_analise_teto_custo_excedido_total` +1 e WARN com `tenantId` e `atletaId`; com 27 → counter
+      inalterado; a análise é gravada `COMPLETED` como sem o teto (`ModelRouter` chamado) e a contagem
+      não é chamada antes do commit. A contagem por atleta, tenant e mês está na 2.9.
 
 ## 2. GREEN — backend
 
 - [ ] 2.1 Migration `V127__add_atleta_desfecho_to_tb_analise_workout.sql` (design D1, 0.4) e gravação do
       desfecho no `WorkoutAnalysisListener`: `PUBLICADO` (bloco gravado), `BLOQUEADO` (validador ou
       classificador, com `atleta_bloqueado_motivo`), `VAZIO` (bloco ausente ou incompleto), `FALHA`
-      (gerador falhou, 2.6, ou análise `FAILED`). Recurso desligado (N5) grava nulo. A leitura usa a
-      coluna; nula cai na derivação atual (N2). V127 ainda livre em `develop` no momento do PR.
-      verify: migration aplica do zero e sobre `develop` (IT com Testcontainers/Flyway), CHECK recusa
-      valor fora da lista e aceita nulo; `WorkoutAnalysisListenerTest` — um caso por desfecho grava o
-      valor esperado (publicado, bloqueado pelo validador, bloqueado pelo classificador, vazio, falha
-      do gerador, `FAILED`) e desligado grava nulo; testes de leitura (1.1, 1.2, 1.3, 1.5, 1.10)
-      verdes lendo a coluna, e linha com coluna nula lida como hoje.
+      (gerador falhou, 2.6, ou análise `FAILED`). A escrita ignora o kill switch (N5 é só leitura;
+      design D1). `limparBlocoAtleta` zera também `atleta_desfecho` e `createPending` o chama: linha em
+      `PENDING` tem desfecho nulo. A leitura usa a coluna; nula cai na derivação atual (N2). V127 ainda
+      livre em `develop` no momento do PR.
+      verify: migration aplica do zero e sobre `develop` (IT com Testcontainers/Flyway, no padrão de
+      `AtletaSexoMigrationIT`), CHECK recusa valor fora da lista e aceita nulo, com `./mvnw verify`
+      (o surefire não roda `*IT`); `WorkoutAnalysisListenerTest` — um caso por desfecho grava o valor
+      esperado (publicado, bloqueado pelo validador, bloqueado pelo classificador, vazio, falha do
+      gerador, `FAILED`), inclusive com o switch desligado; reanálise de linha `FAILED` com
+      `atleta_desfecho = 'FALHA'` → no `save` do `createPending` o desfecho é nulo, e ao fim é o novo
+      desfecho; testes de leitura (1.1, 1.2, 1.3, 1.5, 1.10) verdes lendo a coluna, e linha com coluna
+      nula lida como hoje.
 - [ ] 2.2 Exposição do estado na leitura do atleta: elegibilidade com motivo (sem RPE vs. fora da
-      janela) e os três estados públicos da Q3 (design D2).
+      janela; fora da janela vence quando os dois valem) e os três estados públicos da Q3 (design D2).
+      Contrato (D2.1): campo `estado` (`AGUARDANDO_RELATO`, `SEM_ANALISE`) com `status` nulo; "em
+      análise" segue `status = PENDING` e a pronta `COMPLETED`, sem `estado`; `204` só para o switch e
+      para a análise anterior à change sem bloco.
+      verify: 1.6, 1.7 e 1.9 verdes; `WorkoutAnalysisEligibilityTest` — motivo `SEM_RPE`,
+      `FORA_DA_JANELA` (inclusive sem RPE e fora), elegível, e `data_treino` nula elegível;
+      `AtletaTreinoControllerTest` — `200` com `estado` e sem `status` para os dois estados novos,
+      `200 PENDING` sem `estado`, `204` com o switch desligado.
 - [ ] 2.3 Desfecho e motivo no DTO da leitura do treinador (A8; design D3).
+      verify: 1.10 verde; `AnaliseWorkoutControllerTest` — o JSON traz o desfecho e o motivo da
+      bloqueada; linha com `atleta_desfecho` nulo responde como hoje (N2).
 - [ ] 2.4 Sinal da mensagem retida na leitura do treinador (1.11; A13).
+      verify: 1.11 verde; `AnaliseWorkoutControllerTest` — bloqueada com `PRESCRICAO_CLASSIFICADOR`
+      traz o sinal, bloqueada pelo validador não, e nenhuma traz texto do bloco.
 - [ ] 2.5 Re-sync do Strava que preenche o RPE de treino já existente publica `TreinoRegistradoEvent`,
       como o `enriquecerTreinoComStrava` já faz (`StravaActivityServiceImpl.java:414-425`); hoje
       `mergeActivityIntoTreino` (`:672-674`) preenche e `registrar` não publica em UPDATE
       (`IngestaoTreinoRealizadoServiceImpl.java:86-88`). Pre-mortem R-2, risco R6.
       verify: teste em `StravaActivityServiceImplSyncTest` — treino existente sem RPE + atividade com
-      `perceivedExertion` → evento publicado uma vez; treino que já tinha RPE → `never()`.
+      `perceivedExertion` → evento publicado uma vez; treino que já tinha RPE → `never()`. A 2.5 torna
+      provável dois eventos do mesmo treino ao mesmo tempo (re-sync e "Como foi?"): IT PostgreSQL com
+      o listener real (base: `AtletaTreinoFeedbackAnaliseIT`), dois `onTreinoRegistrado` do mesmo treino
+      em paralelo com o `ModelRouter` segurado por latch → uma linha só em `tb_analise_workout`
+      (`uq_analise_treino`, V26:17), `COMPLETED`, e a execução perdedora só loga (não deixa `FAILED`
+      sobre a vencedora). Comando: `./mvnw verify -Dit.test=<IT>` (o `*IT` roda no failsafe).
 - [ ] 2.6 Falha do gerador do bloco gravada como falha de geração, distinta de bloco incompleto
       (`AthleteMessageGenerator.java:73-76` hoje devolve `Optional.empty()` e o listener grava vazio,
       `WorkoutAnalysisListener.java:242-243`); a análise do treinador continua `COMPLETED`. Forma (D1,
       0.4): a falha grava `atleta_desfecho = 'FALHA'`; o incompleto grava `'VAZIO'`. Pre-mortem R-5,
-      risco R9; A3.
+      risco R9; A3. Assinatura (design D1): `gerar` mantém `Optional<AthleteMessageDto>`, perde o
+      `try/catch` (`AthleteMessageGenerator.java:61-76`) e propaga a exceção; `Optional.empty()` = o
+      modelo respondeu nada. O listener captura a exceção em volta de `:153`, sem cair no `catch` de
+      `:168`. O teste `falha_da_chamada_vira_empty_sem_propagar` do `AthleteMessageGeneratorTest` muda
+      de contrato de propósito (a exceção propaga).
       verify: teste em `WorkoutAnalysisListenerTest` — gerador lança → `atleta_desfecho = 'FALHA'`;
-      gerador devolve bloco incompleto → `'VAZIO'`; os dois com `status = COMPLETED`.
+      gerador devolve bloco incompleto → `'VAZIO'`; gerador devolve vazio → `'VAZIO'`; os três com
+      `status = COMPLETED`; `AthleteMessageGeneratorTest` — exceção da chamada propaga, resposta nula →
+      vazio.
 - [ ] 2.7 `buscarAnalise` busca a análise existente antes de cortar pela elegibilidade
       (`AtletaWorkoutAnalysisServiceImpl.java:79` antes de `:83`): `COMPLETED` com bloco publicado é
       devolvida em qualquer idade; o kill switch (N5) continua cortando antes de tudo; fora da janela
@@ -163,30 +211,59 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       nova, e o expõe no campo de desfecho do `AnaliseWorkoutOutputDto` (2.3). Design D3.1; A14.
       verify: 1.13 verde; `AnaliseWorkoutControllerTest` — o caso fora da janela responde `200` com o
       desfecho, e o caso em processamento dentro da janela segue `204` (A5).
-- [ ] 2.9 Alerta do teto de custo no `WorkoutAnalysisListener` (design D5; A15, N9): antes da chamada
-      `COMPLEX`, contar as análises do atleta do treino no mês corrente (consulta em
-      `AnaliseWorkoutRepository` com junção em `tb_treino_realizado.atleta_id`, filtrada por tenant);
-      se `contagem × custo-referencia-usd > teto-atleta-mes-usd` (propriedades novas em
-      `WorkoutAnalysisProperties`, padrão 0,037 e 1,00), incrementar o counter
-      `atleta_analise_teto_custo_excedido_total` (tag `tenant`) e logar WARN. Nunca corta a análise;
-      falha da contagem é logada e ignorada (a análise segue).
-      verify: 1.14 verde; teste do repositório (IT) — a contagem só soma análises do atleta e do
-      tenant no mês corrente; `WorkoutAnalysisListenerTest` — exceção na contagem não impede a
-      análise.
+- [ ] 2.9 Alerta do teto de custo no `WorkoutAnalysisListener` (design D5; A15, N9, N10): depois de
+      `createPending`, registrar uma `TransactionSynchronization.afterCommit` (padrão de
+      `BatchPlanServiceImpl.java:63-68`) com `tenantId`, `atletaId` e o mês capturados (o
+      `TenantContext` já está limpo quando ela roda). Nela, contar as análises do atleta no mês civil
+      corrente por `analyzed_at` (consulta nova em `AiWorkoutAnalysisRepository`, junção em
+      `tb_treino_realizado.atleta_id`, tenant por parâmetro); se `contagem × custo-referencia-usd >
+      teto-atleta-mes-usd` (propriedades novas em `WorkoutAnalysisProperties`, padrão 0,037 e 1,00),
+      incrementar `atleta_analise_teto_custo_excedido_total` (tag `tenant`) e logar WARN. Nunca corta a
+      análise; exceção no `afterCommit` é capturada e logada. Limites declarados no D5: reanálise de
+      `FAILED` conta uma vez; alerta concorrente pode duplicar.
+      verify: 1.14 verde; IT do repositório (PostgreSQL/Testcontainers) — a contagem só soma análises
+      do atleta e do tenant com `analyzed_at` no mês corrente (outro atleta, outro tenant e mês
+      anterior fora); IT do listener (base `AtletaTreinoFeedbackAnaliseIT`) — a contagem lança: no
+      `doAnswer` da contagem, um `JdbcTemplate` lê a linha e já a vê `COMPLETED` (prova que roda depois
+      do commit) e então lança `DataAccessException` → a análise segue `COMPLETED` no banco; IT
+      concorrente — 26 análises commitadas no mês e duas análises do mesmo atleta em paralelo, com o
+      `ModelRouter` segurado por latch até as duas estarem em voo → counter ≥ 1 depois das duas (N10).
+      Comando: `./mvnw verify`.
 
 ## 3. GREEN — front
 
 - [ ] 3.1 Renderizar os estados distinguíveis no app do atleta em vez de esconder o card (A4, A6).
+      `useAthleteWorkoutAnalysis` lê `estado` antes de `status` (design D2.1) e expõe status próprios
+      sem polling; `204` segue `empty`.
+      verify: `useAthleteWorkoutAnalysis.test.ts` com timers falsos — `estado = AGUARDANDO_RELATO` e
+      `SEM_ANALISE` → status próprio, `getByRealizado` chamado uma vez mesmo depois de
+      `INTERVALO_MS * MAX_CONSULTAS`; `PENDING` segue reconsultando; `204` → `empty`;
+      `WorkoutDetailDrawer.test.tsx` — o card aparece para os dois estados novos e não aparece em `204`.
 - [ ] 3.2 Texto público da Q3 ("aguardando relato", "em análise", "sem análise"), sem motivo interno,
       sem chamar o guardrail de "bloqueado" e sem prometer aviso ao treinador (A7, A9, N4), com teste
       de componente por estado.
+      verify: `WorkoutAnalysisCard.test.tsx` (ou o componente de estado) — um caso por estado com o
+      texto da Q3; nenhum texto contém "bloquead", "falha", "treinador foi avisado" nem
+      `PRESCRICAO_CLASSIFICADOR`.
 - [ ] 3.3 Mostrar o desfecho no `ExecucaoAnaliseBanner` (bloqueado, vazio, falha, sem relato; hoje a
       falha some e bloqueado/vazio se juntam) (A8).
+      verify: `useAnaliseTreinoRealizado.test.ts` — `FAILED` com desfecho vira status próprio, não
+      `erro`; `ExecucaoAnaliseBanner.test.tsx` — um texto distinto por desfecho (bloqueado com motivo,
+      vazio, falha) e "sem relato" como hoje; resposta sem desfecho (N2) renderiza como hoje.
 - [ ] 3.4 Teste de componente (RED) e implementação: o estado "aguardando relato" abre o "Como foi?"
       existente (`POST /api/v1/atletas/me/realizados/{id}/feedback`), sem pedido ativo do relato (A11;
-      Q1 e Q7 decididas; D5 fora).
+      Q1 e Q7 decididas; D5 fora). Forma (design D2.2): o drawer renderiza o `TodayFeedbackCard` com
+      `realizado={{ id: treinoRealizadoId, percepcaoEsforco: rpeRealizado }}` (a prop só exige `id`),
+      sem mudar o tipo da prop e sem buscar o realizado; `onSubmit` chama
+      `useAthleteFeedback().enviar(treinoRealizadoId, input)`.
+      verify: `WorkoutDetailDrawer.test.tsx` — com `estado = AGUARDANDO_RELATO` o "Como foi?" aparece;
+      escolher RPE e enviar → `AthleteFeedbackService.registrarFeedback` chamado com o
+      `treinoRealizadoId` do dia e o RPE; com qualquer outro estado o "Como foi?" não aparece;
+      `TodayFeedbackCard.test.tsx` segue verde sem mudança.
 - [ ] 3.5 Teste de componente e implementação do sinal da mensagem retida no `ExecucaoAnaliseBanner`
       ("mensagem ao atleta retida por sugerir mudança de plano"; A13).
+      verify: `ExecucaoAnaliseBanner.test.tsx` — bloqueada com sinal do classificador mostra a frase;
+      bloqueada pelo validador mostra o texto de bloqueado sem a frase.
 - [ ] 3.6 Depois do envio do "Como foi?" aberto a partir do estado "aguardando relato", a leitura da
       análise recomeça (hoje `useAthleteWorkoutAnalysis.ts:76` só reconsulta com ID novo e
       `useAthleteFeedback.ts:10-22` só faz o POST). Pre-mortem R-3, risco R7; A11.
@@ -201,10 +278,32 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       (não há mais polling de 12 consultas para esse caso); `ExecucaoAnaliseBanner.test.tsx` — o
       status mostra "Fora da janela de análise" e não o texto de "indisponível"; treino sem RPE segue
       `semRpe` sem chamada.
+- [ ] 3.8 Home consulta a análise do realizado de hoje sem depender de `feedbackRegistradoEm`
+      (`AthleteHomePage.tsx:88-91`), para o RPE importado (Strava) e o avulso do dia (A6; design D2.2).
+      Em `FEITO_SEM_FEEDBACK` o `TodayFeedbackCard` fica como está e o card de estado entra abaixo
+      dele quando a leitura não é `AGUARDANDO_RELATO`; `handleFeedbackSubmit` reconsulta a análise com
+      o mesmo id (mecanismo da 3.6).
+      verify: `AthleteHomePage.test.tsx` — `realizadoHoje` com `percepcaoEsforco` e sem
+      `feedbackRegistradoEm` → `getByRealizado` chamado com o id, "Como foi?" visível e o card "em
+      análise" abaixo; com `AGUARDANDO_RELATO` → só o "Como foi?"; envio do feedback → nova chamada a
+      `getByRealizado` com o mesmo id; estado `FEITO` segue mostrando a análise no
+      `TodayCompletedCard`.
+- [ ] 3.9 E2E (`apps/menthoros-front/CLAUDE.md`, "E2E is mandatory on critical flows": o relato
+      alimenta o motor e a leitura cruza o contrato da API). Atleta, em
+      `tests/e2e/athlete/workout-analysis.spec.ts`: drawer de treino concluído sem RPE → "aguardando
+      relato" → "Como foi?" → `POST .../feedback` → nova consulta de `.../analise` com o mesmo id →
+      "em análise" → `COMPLETED` → card com o bloco; e "sem análise" para resposta `SEM_ANALISE`. O caso
+      atual "204 não deixa card" fica restrito a `204`. Treinador, em
+      `tests/e2e/coach/execucao-treino.spec.ts`: banner mostra bloqueado, vazio, falha, retida pelo
+      classificador e "Fora da janela de análise" a partir das respostas do endpoint.
+      verify: `npm run test:e2e -- tests/e2e/athlete/workout-analysis.spec.ts
+      tests/e2e/coach/execucao-treino.spec.ts` verde; no teste do atleta, a rota de `.../analise`
+      registra as chamadas e a asserção confere duas consultas com o mesmo id, antes e depois do POST.
 
 ## 4. Verificação
 
-- [ ] 4.1 `clean verify` verde no backend; `npm run lint && npm run build && npm run test:run` no front.
+- [ ] 4.1 `clean verify` verde no backend; `npm run lint && npm run build && npm run test:run` e
+      `npm run test:e2e` no front. Deploy: front antes do backend ou no mesmo deploy (design D2.1).
 - [ ] 4.2 Nenhum backfill; análises existentes seguem lendo como hoje.
 - [ ] 4.3 Gate de rebase (0.6): antes do `/pr`, `fix-weekly-close-jump-reason` já está mergeada em
       `develop` (front e backend, se tocar); as branches desta change fazem rebase sobre `origin/develop`

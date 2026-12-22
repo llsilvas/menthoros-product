@@ -21,6 +21,12 @@
 > **2026-12-22 (DoR, 0.4, 0.6, 0.7):** D1 decidido pela opção A (coluna `atleta_desfecho`, V127); ordem
 > de merge depois de `fix-weekly-close-jump-reason` (task 4.3); custo medido e teto de US$ 1,00 por
 > atleta/mês, só alerta (D5).
+>
+> **2026-12-22 (DoR rodada 1, sobre `266e85d4`):** correções de engenharia conferidas em backend
+> `develop` `621e6fd` e front `develop` `85eb2ab`: a escrita do desfecho ignora o kill switch (D1); a
+> contagem do teto roda depois do commit, fora da transação da análise (D5); contrato do DTO do atleta
+> (D2.1); Home consulta a análise sem depender do carimbo e o drawer abre o "Como foi?" só com o id
+> (D2.2).
 
 ## D1. Gravar o desfecho do bloco
 
@@ -54,8 +60,16 @@ de desfecho é mais simples de ler do que a combinação de três colunas.
 - Escrita no `WorkoutAnalysisListener`: `aplicarBlocoAtleta` grava `PUBLICADO`, `BLOQUEADO` (motivo
   segue em `atleta_bloqueado_motivo`, inclusive `PRESCRICAO_CLASSIFICADOR` para o A13) ou `VAZIO`; a
   falha do gerador (task 2.6) grava `FALHA` com `status = COMPLETED`; o caminho `FAILED` (`:168-183`)
-  também grava `FALHA`, e `status` continua dizendo se falhou a análise inteira ou só o bloco. Recurso
-  desligado (N5) grava nulo.
+  também grava `FALHA`, e `status` continua dizendo se falhou a análise inteira ou só o bloco.
+- **A escrita ignora o kill switch** (DoR rodada 1). `athlete-message.enabled` só é lido na leitura
+  (`AtletaWorkoutAnalysisServiceImpl.java:79`, `PlanoServiceImpl.java:470`); o listener gera e grava o
+  bloco com ele desligado, de propósito (`WorkoutAnalysisEligibility.java:20-21`,
+  `WorkoutAnalysisProperties.java:36-39`). O desfecho é gravado sempre, como o bloco; N5 vale só para
+  a leitura do atleta, que devolve como hoje. Reativado o switch, a leitura mostra o desfecho gravado
+  enquanto estava desligado.
+- **Reanálise reaproveita a linha** (`createPending`, `:190-200`): `limparBlocoAtleta` (`:230-236`)
+  passa a zerar também `atleta_desfecho`, e `createPending` o chama, para que linha em `PENDING` nunca
+  carregue o desfecho da tentativa anterior. Todo caminho terminal grava o desfecho depois de limpar.
 - Leitura: atleta (D2) e treinador (D3) passam a ler a coluna; nula cai no que existe hoje. A
   distinção bloqueado/falha que hoje sai de `atleta_bloqueado_motivo` e `status` deixa de ser derivada
   nas leituras novas, mas as colunas não mudam.
@@ -67,6 +81,13 @@ engole a exceção em `Optional.empty()`) de "bloco incompleto" (`:242`) **deixa
 indisponibilidade do gerador grava vazio numa análise `COMPLETED` (task 2.6). O gerador precisa
 devolver a falha de forma distinguível da resposta vazia. Análise anterior à
 change (sem o campo) cai no comportamento atual (N2).
+
+**Forma (DoR rodada 1):** a assinatura `Optional<AthleteMessageDto> gerar(String, PrimaryAnalysisCause)`
+fica; o `try/catch` de `AthleteMessageGenerator.java:61-76` sai e a exceção propaga. `Optional.empty()`
+passa a significar só "o modelo respondeu nada" (→ `VAZIO`). O listener envolve a chamada de `:153`
+num `try/catch` próprio, loga o WARN que hoje está no gerador e grava `FALHA` com `status = COMPLETED`;
+a exceção não chega ao `catch` de `:168`, que marcaria a análise inteira `FAILED`. O listener é o único
+chamador; o `AthleteMessageGeneratorTest` que espera vazio na exceção passa a esperar a exceção.
 
 ## D2. Leitura do atleta (A6, Q1/Q3/Q5/Q7 decididas)
 
@@ -94,6 +115,37 @@ nunca mostra o motivo interno (A7, A9, N4). "Aguardando relato" abre o "Como foi
 A11): o componente `TodayFeedbackCard` e o hook `useAthleteFeedback` já chamam
 `POST /me/realizados/{id}/feedback`; hoje só montam para o realizado de hoje (`AthleteHomePage.tsx:291`)
 e o tipo da prop é `AthleteRealizadoHoje`. Reusar a partir do drawer é suposição a conferir no DoR.
+
+### D2.1 Contrato do DTO do atleta (DoR rodada 1)
+
+- Campo novo `estado` no `AthleteWorkoutAnalysisOutputDto`, enum `EstadoAnaliseAtleta` com
+  `AGUARDANDO_RELATO` e `SEM_ANALISE`. Presente só quando não há análise para mostrar; aí `status` e os
+  textos da IA vão nulos (o DTO já é `NON_NULL`) e `executado`/`planejado` seguem preenchidos.
+- "Em análise" continua `status = PENDING` sem `estado`, e a análise pronta `status = COMPLETED` sem
+  `estado`: os dois contratos de hoje não mudam (A5).
+- `204` fica para o kill switch (N5) e para a análise anterior à change que hoje já dá `204` (N2:
+  `FAILED` ou `COMPLETED` sem bloco, com `atleta_desfecho` nulo). O front trata `204` como hoje
+  (`empty`, sem card).
+- Front: `useAthleteWorkoutAnalysis` lê `estado` antes de `status` e não agenda nova consulta para
+  ele; hoje qualquer `status` diferente de `COMPLETED` vira `pending` e reconsulta 12 vezes
+  (`useAthleteWorkoutAnalysis.ts:54-62`). Por isso o front sobe antes do backend (ou no mesmo deploy):
+  um front antigo leria `status` nulo como "Analisando…".
+
+### D2.2 "Como foi?" no drawer e na Home (DoR rodada 1)
+
+- **Drawer:** a prop `realizado: AthleteRealizadoHoje` do `TodayFeedbackCard` só exige `id`; os
+  demais campos são opcionais e só servem de exibição (`AthleteHome.ts:34-47`,
+  `TodayFeedbackCard.tsx:27,39-58`). O drawer monta `{ id: treinoRealizadoId, percepcaoEsforco:
+  rpeRealizado }` com o que já tem (`WorkoutDetailDrawer.tsx:39,42`), sem mudar a prop e sem buscar o
+  realizado. O envio usa `useAthleteFeedback.enviar(treinoRealizadoId, input)` e depois a reconsulta
+  da 3.6.
+- **Home:** hoje a análise só é consultada com `feedbackRegistradoEm` (`AthleteHomePage.tsx:88-91`),
+  mas o RPE pode chegar pelo Strava sem esse carimbo (`selectTodayState.ts:18`; o carimbo é só do
+  "Como foi?", `AtletaTreinoFeedbackService.java:12`), e a análise disparada pela ingestão não aparece.
+  A Home passa a consultar com `home.realizadoHoje.id` sempre. Em `FEITO_SEM_FEEDBACK` o
+  `TodayFeedbackCard` continua igual; abaixo dele entra o card de estado quando a leitura não é
+  `AGUARDANDO_RELATO` (o próprio "Como foi?" já é esse estado). Como o id não muda depois do envio, a
+  Home usa a mesma reconsulta da 3.6 no `handleFeedbackSubmit` (`:212-216`).
 
 ## D3. Leitura do treinador (A8, Q2 decidida: expor no DTO existente)
 
@@ -171,18 +223,37 @@ chamadas `simple` da mesma análise (gerador, classificador, tradução), que o 
 análise nenhuma. É mudança maior no contrato do ledger para o mesmo número. Por isso: contagem de
 análises do atleta no mês × custo de referência.
 
-**Alerta:** no `WorkoutAnalysisListener`, depois de `createPending` e antes da chamada `COMPLEX`
-(`:125-132`), uma consulta conta as análises do atleta no mês civil corrente (tenant do evento,
-índice `idx_realizado_atleta_data` existente). Se `contagem × custo-referencia-usd >
-teto-atleta-mes-usd`, incrementa `atleta_analise_teto_custo_excedido_total` (tag `tenant`; sem
-`atleta`, para não abrir cardinalidade) e loga WARN com `tenantId` e `atletaId`. A análise segue
-sempre (N9); erro na contagem é logado e ignorado. Propriedades em `WorkoutAnalysisProperties`:
-`custo.referencia-usd` (0,037) e `custo.teto-atleta-mes-usd` (1,00). Com os padrões, o alerta dispara a
-partir da 28ª análise do atleta no mês.
+**Alerta (revisto na DoR rodada 1):** a contagem roda **depois do commit** da análise, fora da
+transação dela. O `onTreinoRegistrado` inteiro é uma transação `REQUIRES_NEW`
+(`WorkoutAnalysisListener.java:90-92`): uma consulta lá dentro que falhe no PostgreSQL aborta a
+transação e o interceptor do repositório a marca rollback-only, e o `catch` não salva a análise. E,
+como o `createPending` só fica visível no commit, duas análises concorrentes do mesmo atleta (pool de
+2 a 4 threads, `WorkoutAnalysisAsyncConfig.java:20-21`) não se veem e podem cruzar o teto sem alerta.
 
-Limite declarado: o custo de referência é estimado, não o real da chamada. A 5.1 confere o custo
+- Forma: o listener registra, depois de `createPending`, uma
+  `TransactionSynchronization.afterCommit` (padrão de `BatchPlanServiceImpl.java:63-68`) com
+  `tenantId`, `atletaId` e o mês capturados; o `TenantContext` já foi limpo no `finally` (`:186`)
+  quando o `afterCommit` roda, então a consulta recebe o tenant por parâmetro. Rollback não dispara o
+  `afterCommit`; `COMPLETED` e `FAILED` disparam (as duas tiveram custo de LLM).
+- Consulta em `AiWorkoutAnalysisRepository` (o repositório da tabela; não existe
+  `AnaliseWorkoutRepository`): conta as linhas de `tb_analise_workout` do tenant cujo
+  `tb_treino_realizado.atleta_id` é o do treino e cujo `analyzed_at` cai no mês civil corrente (a
+  análise é cobrada quando roda, não pela `data_treino`). Índices existentes: `uq_analise_treino`
+  (V26:17) e `idx_treino_realizado_atleta` (V1:305).
+- Se `contagem × custo-referencia-usd > teto-atleta-mes-usd`, incrementa
+  `atleta_analise_teto_custo_excedido_total` (tag `tenant`; sem `atleta`, para não abrir
+  cardinalidade) e loga WARN com `tenantId` e `atletaId`. Qualquer exceção no `afterCommit` é
+  capturada e logada (N9). Propriedades em `WorkoutAnalysisProperties`: `custo.referencia-usd` (0,037)
+  e `custo.teto-atleta-mes-usd` (1,00). Com os padrões, o alerta dispara a partir da 28ª análise do
+  atleta no mês, e a cada análise seguinte.
+- Concorrência: a última análise a commitar conta todas as já commitadas, inclusive a outra; o alerta
+  pode sair duplicado, nunca perdido. Duplicar é aceito porque o alerta é só aviso.
+
+Limites declarados: o custo de referência é estimado, não o real da chamada. A 5.1 confere o custo
 unitário real pelo ledger por mês e, se divergir, a referência é ajustada na configuração. Sem
-mudança no ledger nem no `CostTrackingAdvisor`.
+mudança no ledger nem no `CostTrackingAdvisor`. A reanálise de uma `FAILED` reaproveita a linha
+(`createPending`, `:190-200`), então conta uma vez embora tenha chamado o LLM duas: a contagem
+subestima quem tem falhas repetidas. O counter conta disparos acima do teto, não atletas.
 
 ## D4. Falha de tradução
 

@@ -59,6 +59,10 @@ HIGH · TWO_ROUTES.
   V127, sem backfill (design D1, P1). 0.6: entra depois de `fix-weekly-close-jump-reason` (gate 4.3).
   0.7: ~US$ 0,037 por análise medido em produção; teto de US$ 1,00 por atleta/mês, só alerta (Q8, A15,
   N9, D5). Nenhuma task 0.x aberta; a autorização fica para o `/menthoros-workflow:implement init`.
+- 2026-12-22, DoR rodada 1 (spec-reviewer A NOT READY, B READY, Codex NOT READY sobre `266e85d4`):
+  correções de engenharia aplicadas, sem decisão de produto nova. A escrita do desfecho ignora o kill
+  switch (N5 só na leitura); a contagem do teto roda depois do commit (N9, N10 novo); contrato `estado`
+  do DTO do atleta; Home consulta a análise sem o carimbo do "Como foi?"; E2E nas tasks (3.9).
 - Gap **não** fecha no merge.
 
 ## Problema
@@ -184,6 +188,9 @@ renumerados aqui para não colidir):
   **Fora do A6 (Q10, 2026-12-22):** o realizado avulso (sem `treino_planejado_id`) de dia passado. O
   backend devolve o estado dele se consultado, mas o app não tem caminho até ele
   (`RecentTrainingsList.tsx:45`, `WorkoutDetailDrawer.tsx:44`); dar entrada é a derivada D6.
+  **Também fora (DoR rodada 1):** a análise anterior à change sem bloco publicado (`atleta_desfecho`
+  nulo) segue em `204`, como hoje (N2). O avulso do dia entra com RPE do relato ou da importação
+  (a Home passa a consultar sem depender de `feedbackRegistradoEm`, design D2.2).
   Os quatro casos diagnósticos (bloqueado, vazio, falha, sem relato) se distinguem do lado do
   treinador e do suporte (A8), não no texto do atleta (Q3). Verifica-se com um cenário por estado.
 - **A7** (HND A2). O guardrail não aparece ao atleta como "bloqueado": é a regra que impede a
@@ -251,9 +258,12 @@ renumerados aqui para não colidir):
 - **N8.** Treino **sem** RPE e fora da janela de idade: o atleta vê "sem análise", nunca "aguardando
   relato" (0.9, decidida em 2026-12-22); o treinador vê "sem relato", como hoje.
 - **N5.** Recurso desligado (`athlete-message.enabled = false`): comportamento atual preservado, sem
-  estado novo ao atleta. Acrescentado no refine.
+  estado novo ao atleta. Acrescentado no refine. O switch só corta a leitura: a escrita do desfecho
+  segue gravando (DoR rodada 1, design D1), e ao reativar a leitura mostra o desfecho gravado.
 - **N9.** Atleta acima do teto de custo (A15): a análise é disparada, gravada e lida como abaixo do
   teto; o alerta não corta nem atrasa nada, e falha ao calcular o teto não impede a análise (0.7).
+- **N10.** Duas análises concorrentes do mesmo atleta na fronteira do teto: o alerta sai ao menos uma
+  vez, podendo duplicar; nunca se perde (contagem depois do commit, design D5).
 
 ## Métrica de sucesso
 

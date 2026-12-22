@@ -48,7 +48,11 @@ público da Q3: "aguardando relato", "em análise" ou "sem análise".
 - **Then** o sem RPE devolve "aguardando relato", o em processamento devolve "em análise" (`200
   PENDING`, como hoje) e os três últimos devolvem "sem análise"; nenhum fica sem estado
 - **Escopo (Q10, decidida em 2026-12-22):** vale para realizado vinculado a treino planejado e para o
-  avulso do dia; o avulso de dia passado fica fora (não há caminho no app; derivada D6)
+  avulso do dia; o avulso de dia passado fica fora (não há caminho no app; derivada D6). Também
+  fica fora a análise anterior à change sem bloco publicado (`atleta_desfecho` nulo): segue em `204`,
+  como hoje (N2). O avulso do dia vale com RPE vindo do relato ou da importação
+- **And** a resposta "aguardando relato" e "sem análise" traz `estado` (`AGUARDANDO_RELATO`,
+  `SEM_ANALISE`) com `status` nulo; "em análise" e a análise pronta seguem só com `status`
 
 #### Scenario: N6 — relato fora da janela de idade (Q5)
 - **Given** um treino realizado com RPE, com `data_treino` anterior a hoje menos `maxIdadeDias` e sem
@@ -109,6 +113,8 @@ público da Q3: "aguardando relato", "em análise" ou "sem análise".
 - **Given** `athlete-message.enabled = false`
 - **When** o atleta consulta a leitura
 - **Then** o comportamento atual é preservado, sem estado novo
+- **And** o desfecho continua sendo gravado na análise (o switch só corta a leitura do atleta); ao
+  reativar, a leitura mostra o desfecho gravado no período desligado
 
 ## Requirement: O custo da análise por atleta é vigiado contra o teto (Q8, 0.7)
 
@@ -124,6 +130,12 @@ US$ 1,00 (análises × custo de referência), sem cortar a análise.
 - **Given** o mesmo atleta acima do teto
 - **When** a análise roda
 - **Then** ela é gravada e lida como seria abaixo do teto, e uma falha no cálculo do teto não a impede
+  (a contagem roda depois do commit da análise)
+
+#### Scenario: N10 — análises concorrentes na fronteira do teto
+- **Given** um atleta com 26 análises no mês e duas análises dele rodando ao mesmo tempo
+- **When** as duas são gravadas
+- **Then** o alerta é emitido ao menos uma vez (pode sair duas); nunca deixa de sair
 
 ## Requirement: O diagnóstico chega a quem pode agir (Q2)
 
