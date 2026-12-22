@@ -51,7 +51,8 @@ os ids dos treinos. Escolha do DoR.
    cada um, chama `reprocessarPlano(planoId, atletaId, tenantId)` (`:87`) **sem alteração**, com o
    plano inteiro. Nada de variante só com pendentes (S1 fechado).
 3. **Seleção (R10, Q5).** Query nova em `PlanoSemanalRepository`, por plano: tenant + atleta +
-   `reviewStatus = APROVADO` + `semanaFim >= hoje` + `EXISTS` treino do plano em `NAO_SINCRONIZADO`.
+   `reviewStatus = APROVADO` + `semanaFim >= hoje` + `EXISTS` treino do plano em `NAO_SINCRONIZADO`
+   com `tipoTreino <> DESCANSO` (exportável; task 0.7, 2026-12-22).
    Forma inspirada em `findByAssessoriaIdAndReviewStatusOrderBySemanaInicioAsc`
    (`PlanoSemanalRepository.java:267-275`). "Plano aprovado" = `PlanoSemanal.reviewStatus`
    (`PlanoSemanal.java:99`) = `PlanoReviewStatus.APROVADO`; plano reaberto está em
@@ -69,10 +70,12 @@ os ids dos treinos. Escolha do DoR.
 Limites declarados: duplicata por resposta perdida (R8, R9); fila do executor em memória — queda entre
 a conexão e o envio reenvia na próxima conexão ou aprovação, sem varredura no scheduler (R11).
 
-**Em aberto (achado do DoR, não decidido):** treino não exportável nunca sincronizado (ex.: DESCANSO)
-fica em `NAO_SINCRONIZADO` (`IntervalsIcuPushProcessor.java:231-242`), então o `EXISTS` da seleção
-pega quase todo plano vigente em toda conexão. Idempotente, mas contradiz o N7. Ver R10 no
-`proposal.md`.
+**Decidido em 2026-12-22 (fundador, task 0.7):** o `EXISTS` conta só treino exportável. Treino não
+exportável nunca sincronizado fica em `NAO_SINCRONIZADO` (`IntervalsIcuPushProcessor.java:231-242`) e
+não pode, sozinho, selecionar o plano. Critério do código: `IntervalsIcuWorkoutConverter.converter` (`IntervalsIcuWorkoutConverter.java:84-101`, chamado em `IntervalsIcuPushProcessor.java:230`)
+devolve vazio para `DESCANSO` (`:88-90`) e quando não sobra step prescritivo (`:99-101`). A query
+replica o primeiro; o segundo não cabe no JPQL e fica como limite declarado (plano selecionado, efeito
+idempotente). N7 inalterado. Ver R10 no `proposal.md`.
 
 ## D2b. Idempotência por canal (A12)
 

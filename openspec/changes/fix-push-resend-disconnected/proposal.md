@@ -54,8 +54,8 @@ INI-17 = higiene de UX. GAP-147 = P1 · CONFIRMED · BROKEN · HIGH · SINGLE_RO
   confirmado. (4) R7: publicação dentro das transações de ativação. (5) R8/R9 e (6) R11: limites
   declarados. (7) R12 corrigido nesta change por update pontual da conexão. (8) Tamanho S → M.
   A11/N8 reescritos (o `SINCRONIZADO` do plano é reenviado como update, não fica de fora). A 0.4
-  (recorte 17/40) segue aberta. **Achado do DoR não decidido:** ver R10 (treino não exportável fica
-  em `NAO_SINCRONIZADO` e torna o plano selecionável a cada conexão; tensão com N7).
+  (recorte 17/40) segue aberta. **Achado do DoR decidido no mesmo dia (task 0.7):** o `EXISTS` da
+  seleção conta só treino exportável (`tipoTreino <> DESCANSO`); N7 inalterado. Ver R10.
 - Gap **não** fecha no merge.
 
 ## Problema
@@ -184,8 +184,9 @@ Critérios acrescentados na revisão de 2026-12-21 (achados 5 e 6 do pre-mortem,
 
 - **A11.** *Reescrito no DoR de 2026-12-22 (S1/R6, decisão do fundador).* A seleção do reenvio é
   **por plano**: entra o plano do atleta (tenant + atleta) com `reviewStatus = APROVADO`,
-  `semanaFim >= hoje` (Q5) e ao menos um treino `NAO_SINCRONIZADO`; plano sem treino pendente, fora
-  da janela ou não aprovado não é reenviado. O plano selecionado vai inteiro para `reprocessarPlano`:
+  `semanaFim >= hoje` (Q5) e ao menos um treino `NAO_SINCRONIZADO` exportável (`tipoTreino <>
+  DESCANSO`, task 0.7); plano sem treino pendente, só com DESCANSO pendente, fora da janela ou não
+  aprovado não é reenviado. O plano selecionado vai inteiro para `reprocessarPlano`:
   o treino `NAO_SINCRONIZADO` é criado no provedor; o `SINCRONIZADO` do mesmo plano é reenviado como
   **update pelo id armazenado** (sem segunda criação) e **não é removido** pela reconciliação de
   órfãos. Verifica-se com o cenário de plano misto (N8): um `SINCRONIZADO` com id gravado e um
@@ -216,10 +217,10 @@ Critérios acrescentados na revisão de 2026-12-21 (achados 5 e 6 do pre-mortem,
   vezes e nenhum fica preso em `SINCRONIZANDO` (A8).
 - **N7.** Reconectar de novo (segundo evento de conexão) não reenvia treino já `SINCRONIZADO`.
   *DoR 2026-12-22:* vale quando o plano não tem mais treino `NAO_SINCRONIZADO` (não é selecionado);
-  se o plano ainda tiver um pendente, os `SINCRONIZADO` saem como update pelo id (A11). **Em aberto:**
-  treino não exportável (ex.: DESCANSO) fica em `NAO_SINCRONIZADO` para sempre e mantém o plano
-  selecionável; ver R10.
-- **N8.** Plano com treinos mistos (um `SINCRONIZADO`, um `NAO_SINCRONIZADO`): ao conectar, o
+  se o plano ainda tiver um pendente, os `SINCRONIZADO` saem como update pelo id (A11). *Task 0.7
+  (2026-12-22):* DESCANSO em `NAO_SINCRONIZADO` não conta como pendente; o plano só com ele não é
+  selecionado. Ver R10.
+- **N8.** Plano com treinos mistos (um `SINCRONIZADO`, um `NAO_SINCRONIZADO` exportável): ao conectar, o
   pendente é criado, o sincronizado é atualizado pelo id armazenado e nenhum dos dois é removido pela
   reconciliação de órfãos (A11, R6). *Reescrito no DoR de 2026-12-22.*
 - **N9.** Treino `NAO_SINCRONIZADO` de plano passado (fora da janela vigente/futuro da Q5): não é
@@ -288,7 +289,8 @@ iguais à recomendação do CPO.
   treino de dia já passado da semana vigente é reenviado ao relógio.
   **Predicado fixado no DoR de 2026-12-22 (fundador, pacote do push; task 0.5):** pela semana do
   plano, `PlanoSemanal.semanaFim >= hoje`, avaliado por plano. Consequência: treino de dia já passado
-  da semana vigente vai junto, porque o reenvio é do plano inteiro (S1). Seleção completa em R10.
+  da semana vigente vai junto, porque o reenvio é do plano inteiro (S1). Seleção completa em R10;
+  o treino pendente que seleciona o plano precisa ser exportável (task 0.7, 2026-12-22).
 - **Q6. Olhar esta change junto com a proposta derivada?** (fundador; acrescentada na revisão de
   2026-12-21) Esta change resolveria 5 dos 17 treinos perdidos na janela "todos" (zero com a Q5
   decidida); os 12 de atletas sem canal só se
@@ -416,6 +418,12 @@ Achados do pre-mortem completo (fonte: pre-mortem Codex 2026-12-21; cada um conf
   em toda conexão, e os `SINCRONIZADO` dele saem como update. O efeito é idempotente (update pelo id,
   conjuntos completos), mas contradiz o N7 quando o plano só tem descanso pendente. Opções a decidir:
   aceitar e reescrever o N7, ou restringir o `EXISTS` a treino exportável.
+  **Decidido em 2026-12-22 (fundador, task 0.7):** restringir o `EXISTS` a treino exportável; N7
+  fica como está. Critério do código: `IntervalsIcuWorkoutConverter.converter` (`IntervalsIcuWorkoutConverter.java:84-101`, chamado em `IntervalsIcuPushProcessor.java:230`)
+  devolve vazio para `TipoTreino.DESCANSO` (`:88-90`) e quando não sobra step prescritivo
+  (`:99-101`). A query replica o primeiro (`tipoTreino <> DESCANSO`); o segundo depende de
+  etapas/duração/distância e não cabe no JPQL. Limite declarado: treino não DESCANSO sem conteúdo
+  prescritivo ainda seleciona o plano (efeito idempotente, update pelo id).
 - **R11. "Depois do commit" não é entrega durável.** O executor do push tem fila em memória
   (`IntervalsIcuPushAsyncConfig.java:17-27`); queda entre a ativação e o processamento deixa o treino
   em `NAO_SINCRONIZADO` sem novo gatilho, e dois conflitos seguidos deixam `SINCRONIZANDO`

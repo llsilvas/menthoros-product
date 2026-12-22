@@ -1,7 +1,7 @@
 # Tasks: fix-push-resend-disconnected
 
-`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (0.4 e 0.7 abertas; pacote do push
-decidido em 2026-12-22). O gap não fecha no merge.
+`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (0.4 aberta; pacote do push e 0.7
+decididos em 2026-12-22). O gap não fecha no merge.
 
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front sem mudança de
 código esperada (o chip já cobre o estado).
@@ -45,8 +45,8 @@ código esperada (o chip já cobre o estado).
       — 2026-12-22, fundador (DoR, pacote do push), backend `621e6fd`: pela semana do plano,
       predicado por plano = tenant + atleta + `reviewStatus = APROVADO` (`PlanoSemanal.java:99`,
       `PlanoReviewStatus.java:10`) + `semanaFim >= hoje` + ao menos um treino `NAO_SINCRONIZADO`;
-      forma inspirada em `PlanoSemanalRepository.java:267-275` + atleta. Ver R10. Achado não
-      decidido (treino não exportável mantém o plano selecionável; tensão com N7): ver 0.7.
+      forma inspirada em `PlanoSemanalRepository.java:267-275` + atleta. Ver R10. O `EXISTS` foi
+      restrito a treino exportável na 0.7.
 - [x] 0.6 DoR decide, com base no pre-mortem: fechamento de S1 e S2; forma da seleção sem quebrar a
       reconciliação de órfãos (R6); ponto de publicação do evento do Garmin (R7); tratamento de
       resposta perdida no A12 (R8, R9); limite de durabilidade aceito ou recuperação (R11); save da
@@ -57,10 +57,17 @@ código esperada (o chip já cobre o estado).
       `IntervalsIcuAdapter.java:160-166`); R7 publicação dentro de `ativar` e de
       `exchangeCodeForToken`; R8/R9 e R11 limites declarados; R12 corrigido nesta change por update
       pontual condicionado a `ativo = true` (A13, N5 ampliado). Tamanho S → M.
-- [ ] 0.7 Fundador decide o achado do DoR de 2026-12-22 (R10): treino não exportável (DESCANSO)
+- [x] 0.7 Fundador decide o achado do DoR de 2026-12-22 (R10): treino não exportável (DESCANSO)
       nunca sincronizado fica em `NAO_SINCRONIZADO` (`IntervalsIcuPushProcessor.java:231-242`) e
       torna o plano selecionável a cada conexão. Aceitar e reescrever o N7, ou restringir o `EXISTS`
       da seleção a treino exportável. Afeta 1.4, 1.12 e 2.3.
+      — 2026-12-22, fundador: restringir o `EXISTS` a treino exportável; N7 fica como está.
+      Critério do código: `IntervalsIcuWorkoutConverter.converter` (`IntervalsIcuWorkoutConverter.java:84-101`, chamado em `IntervalsIcuPushProcessor.java:230`) devolve vazio para `TipoTreino.DESCANSO` (`:88-90`) e
+      quando não sobra step prescritivo (`:99-101`). A query aplica o primeiro
+      (`tipoTreino <> DESCANSO`); o segundo depende de etapas/duração/distância e não cabe no JPQL:
+      treino não DESCANSO sem conteúdo prescritivo segue tornando o plano selecionável, limite
+      declarado (efeito idempotente, update pelo id). Atualizados 1.4, 1.12, 2.3, proposal
+      (Q5, A11, N7, N8, R10), design D2 e spec.
 
 ## 1. RED — backend
 
@@ -71,7 +78,8 @@ código esperada (o chip já cobre o estado).
 - [ ] 1.3 Teste: conectar o intervals.icu reenvia os treinos nesse estado uma única vez e eles passam a
       `SINCRONIZADO` (A2, A7).
 - [ ] 1.4 Teste: vários treinos, um envio por treino com o mesmo `externalId`; segunda conexão não
-      reenvia `SINCRONIZADO` de plano sem treino pendente (A4, N3, N7; forma final depende da 0.7).
+      reenvia `SINCRONIZADO` de plano sem treino pendente (A4, N3, N7); plano cujo único treino
+      `NAO_SINCRONIZADO` é DESCANSO não é selecionado na segunda conexão (0.7).
 - [ ] 1.5 Teste: retry dos três estados atuais inalterado e consulta do scheduler sem `PENDENTE`,
       `NAO_SINCRONIZADO` e `SINCRONIZANDO` (A3, A8).
 - [ ] 1.6 Teste: plano não aprovado não entra (N4); sem conexão posterior, nunca `SINCRONIZADO` (N1).
@@ -97,8 +105,9 @@ código esperada (o chip já cobre o estado).
       verify: IT com banco — revoga a conexão entre o push do treino e o fim do lote; relê a linha de
       `tb_integracao_externa` e asserta `ativo = false`
 - [ ] 1.12 Teste da query de seleção (R10, Q5): só planos do atleta e do tenant, `reviewStatus =
-      APROVADO`, `semanaFim >= hoje` e com treino `NAO_SINCRONIZADO`; plano reaberto
-      (`AGUARDANDO_REVISAO`), de outro atleta, de outro tenant, passado ou sem pendente não entra.
+      APROVADO`, `semanaFim >= hoje` e com treino `NAO_SINCRONIZADO` exportável
+      (`tipoTreino <> DESCANSO`, 0.7); plano reaberto (`AGUARDANDO_REVISAO`), de outro atleta, de
+      outro tenant, passado, sem pendente ou só com DESCANSO pendente não entra.
       verify: IT de repositório com um plano por caso de exclusão e um que entra
 
 ## 2. GREEN — backend
@@ -110,8 +119,8 @@ código esperada (o chip já cobre o estado).
       e `IntervalsIcuOAuthServiceImpl.exchangeCodeForToken` (`:118-120`, depois de `:174`) (Q2, R7).
       verify: teste de cada service asserta a publicação; rollback da ativação não dispara o listener
 - [ ] 2.3 Query de seleção em `PlanoSemanalRepository` (0.5, R10, Q5): tenant + atleta +
-      `reviewStatus = APROVADO` + `semanaFim >= :hoje` + `EXISTS` treino `NAO_SINCRONIZADO`, no
-      formato de `:267-275` (R3, N9).
+      `reviewStatus = APROVADO` + `semanaFim >= :hoje` + `EXISTS` treino `NAO_SINCRONIZADO` com
+      `tipoTreino <> DESCANSO` (exportável, 0.7), no formato de `:267-275` (R3, N9).
       verify: 1.12 verde
 - [ ] 2.4 Listener do evento de canal conectado (`@Async("intervalsIcuPushExecutor")` +
       `@TransactionalEventListener(AFTER_COMMIT)`): para cada plano da 2.3, chama `reprocessarPlano`

@@ -41,7 +41,8 @@ Conectado o canal, o sistema DEVE reenviar uma única vez os treinos `NAO_SINCRO
 aprovado vigente ou futuro (Q5), pelo caminho de push existente, nos dois canais. Treino de plano
 passado não é reenviado. A seleção é por plano (A11, DoR 2026-12-22): entra o plano do
 atleta (tenant + atleta) com `reviewStatus = APROVADO`, `semanaFim >= hoje` e ao menos um treino
-`NAO_SINCRONIZADO`. Cada plano selecionado é reenviado inteiro pelo `reprocessarPlano` existente, sem
+`NAO_SINCRONIZADO` exportável (`tipoTreino <> DESCANSO`, critério de
+`IntervalsIcuWorkoutConverter.converter`; treino não exportável não seleciona o plano). Cada plano selecionado é reenviado inteiro pelo `reprocessarPlano` existente, sem
 alteração: o treino pendente é criado e o já `SINCRONIZADO` sai como update pelo id armazenado, sem
 segunda criação e sem ser removido pela reconciliação de órfãos. O disparador é o evento de conexão
 do canal (Q2), publicado dentro da transação de ativação de cada canal; a varredura do scheduler sobre
@@ -65,7 +66,7 @@ do canal (Q2), publicado dentro da transação de ativação de cada canal; a va
 
 #### Scenario: A11/N8/R6 — plano com treinos mistos
 - **Given** um plano aprovado vigente com um treino `SINCRONIZADO` (id gravado) e outro
-  `NAO_SINCRONIZADO`
+  `NAO_SINCRONIZADO` exportável
 - **When** o atleta conecta o canal
 - **Then** o treino pendente gera uma criação no provedor, o `SINCRONIZADO` gera um update pelo id
   armazenado, e nenhum dos dois é removido pela reconciliação de órfãos
@@ -89,12 +90,16 @@ do canal (Q2), publicado dentro da transação de ativação de cada canal; a va
   confirmada no DoR de 2026-12-22)
 
 #### Scenario: N7 — segunda conexão
-<!-- Em aberto (DoR 2026-12-22): treino não exportável fica em NAO_SINCRONIZADO e mantém o plano
-selecionável; ver R10 do proposal. -->
 - **Given** um plano sem treino `NAO_SINCRONIZADO`, com os treinos já `SINCRONIZADO` depois de uma
   conexão
 - **When** o canal é conectado de novo
 - **Then** nenhum deles é reenviado
+
+#### Scenario: N7/R10 — plano só com DESCANSO não sincronizado não é selecionado
+- **Given** um plano aprovado vigente cujos treinos exportáveis estão `SINCRONIZADO` e cujo único
+  treino `NAO_SINCRONIZADO` é DESCANSO
+- **When** o canal é conectado
+- **Then** o plano não é selecionado e nenhum treino dele é reenviado
 
 #### Scenario: N2 — falha no reenvio
 - **Given** um treino em estado de não sincronizado e canal conectado
