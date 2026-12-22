@@ -51,6 +51,9 @@ FRAGMENTED · HIGH · TWO_ROUTES.
   sinal novo é um valor de enum, um método do avaliador, um mapeamento no job de sugestões e três
   mapas de rótulo no front do treinador. Resta aberto para o DoR: o resultado da disputa R7.
   `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.
+- 2026-12-22 (0.10): resultado da disputa R7 definido como decisão de engenharia, sem objeção do
+  fundador: a declaração prevalece dentro da janela (uma retentativa em transação nova; 409 se perder
+  de novo). Mecanismo real em R7. Nenhum item do DoR segue aberto no `tasks.md`.
 - Gap **não** fecha no merge (Q4, confirmado pelo fundador em 2026-12-21).
 
 ## Problema
@@ -428,6 +431,25 @@ Premissas:
   spec antes do GREEN e testar a concorrência com duas transações (1.11). Com a Q1 decidida
   (2026-12-22), a disputa que sobra no `@Version` do treino é a de um `PENDENTE` declarado enquanto o
   encerramento o marca `PERDIDO`; a de treino já `PERDIDO` é a R11.
+  — 2026-12-22 (0.10, decisão de engenharia sem objeção do fundador): **a declaração prevalece dentro
+  da janela.** Mecanismo conferido no código: o encerramento não usa update em lote; carrega os
+  `PENDENTE` (`findPendentesAteHojeDoPlano`), muda o status na entidade e grava com `saveAll`
+  (`TreinoServiceImpl.java:494-501`), então o UPDATE do Hibernate é versionado (`WHERE versao = ?`) e
+  regrava todas as colunas (sem `@DynamicUpdate`). No PostgreSQL (READ COMMITTED) a segunda transação
+  espera o lock de linha da primeira, reavalia o `WHERE`, acha a versão nova, atualiza 0 linhas e
+  falha com `ObjectOptimisticLockingFailureException` no flush/commit. Sem o `@Version`, o encerramento
+  regravaria `pulado_em`/`motivo_pulo` nulos: perda silenciosa. Os dois sentidos:
+  (1) **declaração commita primeiro** — o encerramento falha; a declaração fica. Sob demanda de um plano
+  (`encerrarSemana`, `@Transactional`), o treinador recebe 409 (`GlobalExceptionHandler.java:114`) e
+  repete; no lote e no fallback automático (`REQUIRES_NEW` por plano), o plano entra em `falhas`/log e é
+  reprocessado na próxima execução (cron diário 03:30), quando o treino vira `PERDIDO` com a declaração
+  preservada (N7). (2) **encerramento commita primeiro** — a declaração falha no commit; o serviço
+  relê o treino em **transação nova** (o contexto de persistência da tentativa falha está sujo e a
+  exceção só sai no commit, então a retentativa fica fora do método `@Transactional`, num
+  `TransactionTemplate`) e reaplica a declaração **uma vez**: o treino agora é `PERDIDO` sem
+  declaração, a janela é por data (Q1, Q12) e o A1 já aceita esse caso, gravando `pulado_em` e motivo
+  com o status `PERDIDO` mantido. Se a segunda tentativa também perder, responde 409 e o atleta repete.
+  Nenhum dos sentidos depende de produto; o lock no plano continua desnecessário (R11).
 - **R8** (Q1, risco aceito pelo fundador em 2026-12-22). Entre o fim do `semanaFim` e o encerramento
   (sob demanda, ou automático em `semanaFim` + 3, `EncerramentoSemanaScheduler.java:38/44`), o atleta
   não declara e o treino não declarado ainda está `PENDENTE`. Mitigação: nenhuma nesta change; a

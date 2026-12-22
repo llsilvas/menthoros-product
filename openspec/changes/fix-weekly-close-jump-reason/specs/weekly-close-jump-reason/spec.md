@@ -75,12 +75,22 @@ visibilidade do atleta: plano visível (`VISIVEL_AO_ATLETA`) e treino não conge
 - **When** o atleta tenta declarar pulo
 - **Then** a operação é recusada com erro de negócio, e o estado, `pulado_em` e o motivo não mudam
 
-#### Scenario: Disputa com o fechamento semanal
-- **Given** uma declaração retroativa e o fechamento semanal tocando o mesmo treino ao mesmo tempo
-- **When** as duas transações gravam (`TreinoPlanejado` tem `@Version`)
-- **Then** o resultado é o definido no DoR antes do GREEN (declaração recusada com conflito e
-  repetível pelo atleta, ou declaração preservada); em nenhum caso a declaração é perdida em silêncio
-  nem o treino fica com estado e declaração incoerentes
+#### Scenario: R7 — fechamento grava antes da declaração (declaração prevalece)
+- **Given** um treino `PENDENTE` de dia passado dentro da janela, lido ao mesmo tempo pela declaração
+  retroativa e pelo fechamento semanal, e o fechamento commita primeiro (treino `PERDIDO`, versão nova)
+- **When** a declaração perde o conflito otimista (`@Version` do treino) no commit
+- **Then** o serviço relê o treino em transação nova e reaplica a declaração uma única vez; como a
+  janela é por data, o treino `PERDIDO` sem declaração a aceita: `pulado_em` e o motivo são gravados e
+  o status segue `PERDIDO` (A1); se a segunda tentativa também perder o conflito, a resposta é 409 sem
+  gravar e o atleta pode repetir
+
+#### Scenario: R7 — declaração grava antes do fechamento
+- **Given** o mesmo treino, e a declaração commita primeiro (treino `PENDENTE` com `pulado_em`)
+- **When** o fechamento perde o conflito otimista ao marcar `PERDIDO`
+- **Then** a declaração fica gravada; o fechamento daquele plano falha sem alterar o treino (409 no
+  fechamento sob demanda de um plano; falha registrada do plano no lote e no automático) e, ao rodar de
+  novo, marca o treino `PERDIDO` preservando `pulado_em` e o motivo (N7). Em nenhuma ordem a declaração
+  é perdida em silêncio nem o treino fica com estado e declaração incoerentes
 
 ## Requirement: Pulo declarado é distinto de não executado
 

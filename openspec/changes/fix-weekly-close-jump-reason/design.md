@@ -46,10 +46,22 @@ sobrescreve o motivo ou é ignorada depende da Q10 (a versão anterior deste tex
 como fato). O vínculo posterior de um realizado já limpa o pulo (`TreinoPlanejado.limparPulo`,
 `:107-110`).
 
-Disputa com o fechamento (R7): declaração retroativa e `finalizarPendentes` podem tocar o mesmo
-planejado na mesma janela. `TreinoPlanejado` tem `@Version` (`:33`), então uma das transações falha com
-conflito otimista; qual vence (declaração recusada com 409 e repetida pelo atleta, ou retentada no
-serviço) não está definido e precisa estar na spec antes do GREEN, com teste de duas transações.
+Disputa com o fechamento (R7, decidida em 2026-12-22, task 0.10): **a declaração prevalece dentro da
+janela.** O encerramento grava o treino pela entidade (`marcarTreinosPerdidos` → `saveAll`), não por
+update em lote, então o UPDATE é versionado pelo `@Version` (`TreinoPlanejado.java:33`) e a transação
+que commita depois falha com `ObjectOptimisticLockingFailureException`.
+
+- Declaração commita primeiro: o encerramento falha e a declaração fica. Sob demanda de um plano, 409
+  ao treinador (handler existente); lote e fallback automático registram a falha do plano e o
+  reprocessam na próxima execução, quando o treino vira `PERDIDO` com `pulado_em`/motivo preservados
+  (N7). Nada muda no encerramento.
+- Encerramento commita primeiro: a declaração falha no commit. O serviço da declaração retenta **uma
+  vez em transação nova** (orquestração fora do método `@Transactional`, com `TransactionTemplate`:
+  a exceção sai no commit e o contexto da tentativa falha não serve mais), relê o treino — agora
+  `PERDIDO` sem declaração — e reaplica as mesmas validações; pela janela em data (Q1, Q12) e pelo A1,
+  grava `pulado_em` e motivo e mantém `PERDIDO`. Segunda perda: 409, o atleta repete.
+- A retentativa reaplica a validação inteira (janela, estado, visibilidade): se nesse intervalo o
+  treino virou `REALIZADO`/`PARCIAL` ou saiu da janela, a recusa é a de sempre, não um 409.
 
 Com a Q1 em data (2026-12-22), a validação da janela é `hoje(atleta) <= plano.semanaFim`, sem ler o
 status do plano. Decididos em 2026-12-22: plano `CONCLUIDO` antes do fim do `semanaFim` **aceita**

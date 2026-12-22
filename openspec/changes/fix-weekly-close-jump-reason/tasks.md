@@ -67,8 +67,13 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `AderenciasSemanalDto` e no bloco de aderência do atleta) e E2 ("até o domingo" inclusivo no
       "hoje" do atleta) no `proposal.md`; colisão em `AderenciasSemanalDto` (lá a contagem vira
       decimal) registrada em Dependências, com `fix-athlete-partial-execution` mergeando primeiro.
-- [ ] 0.10 Resultado da disputa declaração × fechamento no mesmo treino `PENDENTE` (R7) definido na
-      spec. Único item ainda aberto do DoR em 2026-12-22.
+- [x] 0.10 Resultado da disputa declaração × fechamento no mesmo treino `PENDENTE` (R7) definido na
+      spec. Único item ainda aberto do DoR em 2026-12-22. — 2026-12-22: decisão de engenharia sem
+      objeção do fundador, **a declaração prevalece dentro da janela**. O encerramento grava pela
+      entidade (`saveAll`, UPDATE versionado), não em lote, então o `@Version` do treino arbitra de
+      fato. Declaração perdendo: uma retentativa em transação nova, depois 409. Fechamento perdendo:
+      falha do plano, reprocessado depois com a declaração preservada (N7). Levada a R7, design,
+      spec (dois cenários R7) e tasks 1.11, 2.8.
 
 ## 1. RED — backend
 
@@ -111,6 +116,14 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       declarado na resposta e na fila (marcador `pulado_em`, R6).
 - [ ] 1.11 Teste de concorrência com duas transações: declaração retroativa e fechamento semanal no
       mesmo treino terminam no resultado definido no DoR, sem declaração perdida em silêncio (R7).
+      verify: teste de integração (Testcontainers/PostgreSQL) com duas threads e um latch, cada uma
+      na própria transação, sobre o mesmo treino `PENDENTE` na janela. (a) fechamento commita
+      primeiro: a declaração retorna sucesso, o treino termina `PERDIDO` com `pulado_em` e motivo, e o
+      spy no serviço mostra 2 tentativas da declaração; (b) declaração commita primeiro: o
+      `encerrarSemana` lança `ObjectOptimisticLockingFailureException` (409), o treino segue
+      `PENDENTE` com `pulado_em`, e um segundo `encerrarSemana` o leva a `PERDIDO` com a declaração
+      preservada; (c) conflito forçado nas duas tentativas da declaração (spy no save): 409 e
+      `pulado_em` nulo no banco
 - [ ] 1.12 Teste: `GET` da home do atleta expõe `puladoEm` em `proximoTreino` para `PERDIDO` declarado
       sem motivo e omite para `PERDIDO` sem declaração (R12, R6).
       verify: os dois casos no mesmo dia; campo aditivo, os demais campos de `ProximoTreino` inalterados
@@ -131,7 +144,11 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 2.6 Leitores (resposta, fila, contagem) usam `pulado_em` como marcador da declaração, não
       `motivo_pulo` (R6).
 - [ ] 2.7 Guarda de `PARCIAL` explícita no caminho da declaração retroativa (R5).
-- [ ] 2.8 Resultado da disputa declaração × fechamento implementado como definido no DoR (R7, 0.10).
+- [ ] 2.8 Resultado da disputa declaração × fechamento implementado como definido no DoR (R7, 0.10):
+      a declaração retroativa captura
+      `OptimisticLockingFailureException` fora da transação, relê e reaplica a declaração uma vez em
+      transação nova (`TransactionTemplate`), revalidando janela, estado e visibilidade; na segunda
+      perda propaga para o 409 do `GlobalExceptionHandler`. O encerramento não muda.
       Sem lock no plano: a Q12 foi decidida em (a) em 2026-12-22 e a janela não lê o status do plano
       (R11 sem efeito).
       verify: 1.11 verde
