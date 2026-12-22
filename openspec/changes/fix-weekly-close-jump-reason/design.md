@@ -23,6 +23,7 @@
 > confirmados no código):** quarto escritor de `REALIZADO` (D2), "hoje" do servidor (E6, D1), R7
 > restrito a `hoje >= semanaFim` (D1), "sem registro" de hoje renderizado (E7, D5); Q14 (semana
 > corrente com a próxima aprovada) e Q15 (precedência no painel do treinador) abertas para o fundador.
+> **2026-12-22, fundador:** Q14 e Q15 decididas, ambas (a) — ver D5.
 
 ## D1. Escrita da declaração retroativa (Q1)
 
@@ -213,16 +214,20 @@ Passada Codex do DoR (2026-12-22, sobre `0d04c798`):
   `SEM_REGISTRO` (`PERDIDO` sem `puladoEm`), e as duas páginas o renderizam com o `TodaySkippedCard`
   em variante "sem registro" (sem linha de motivo, mesmo CTA "Registrar treino"); `'PULADO'` e "Hoje
   você pulou" só com `puladoEm`. Nenhum texto novo além de "sem registro" (E4, Q8).
-- **Semana corrente com a próxima aprovada (C2, Q14 aberta).** `buscarPlanoPorAtleta` devolve só o
+- **Semana corrente com a próxima aprovada (C2, Q14 decidida (a)).** `buscarPlanoPorAtleta` devolve só o
   plano visível de `semanaInicio` mais recente (`PlanoServiceImpl.java:366-371`); o
   `selectAthletePlan` do front prefere a semana que contém hoje, mas recebe um plano só
   (`useAthletePlan.ts:29`). Aprovada a semana seguinte antes do domingo, a agenda mostra a próxima e
   os treinos da semana corrente saem da entrada de declaração com a janela aberta. A forma de
-  garantir o acesso muda o que o atleta vê e é a Q14 do `proposal.md`.
-- **Precedência no painel do treinador (C5, Q15 aberta).** `resolvePrimaryAction`
+  garantir o acesso muda o que o atleta vê e é a Q14 do `proposal.md`. Decisão: em
+  `buscarPlanoPorAtleta` com `apenasAprovados`, o backend prefere, entre os visíveis, o plano que
+  contém `hojeResolver.hojeDe(atleta)` e cai no mais recente só sem ele. Contrato e front inalterados;
+  a leitura do treinador não muda. No fim de semana a agenda não mostra o plano novo (custo aceito).
+- **Precedência no painel do treinador (C5, Q15 decidida (a)).** `resolvePrimaryAction`
   (`coachInboxHelpers.ts:99-107`) dá "Aprovar plano" a todo plano `AGUARDANDO_REVISAO` antes dos
   motivos de conversa — hoje também para `DOR_RECORRENTE`. Com a Q13 (a), plano reaberto + `PULO_DOR`
-  é possível. Qual ação vence é a Q15.
+  é possível. Decisão: "Aprovar plano" segue vencendo, o `PULO_DOR` aparece no item; sem plano em
+  revisão, "Contatar atleta". `resolvePrimaryAction` não muda.
 
 ## Fora deste design
 

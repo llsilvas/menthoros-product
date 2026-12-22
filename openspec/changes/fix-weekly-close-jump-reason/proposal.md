@@ -8,7 +8,7 @@ do estado pela fila do treinador, entrada de declaração e rótulo do dia no ap
 HND-decisoes-onda-atleta-20261221, HND-pulo-declarado-20261220 (adendo do CPO de 2026-12-20,
 `menthoros-brain/10-Product/Engineering Handoffs/INI-04/HND-pulo-declarado-20261220.md`)
 **Decisões:** HND-decisoes-onda-atleta-20261221 (Q2 a Q10); Q1 e confirmação da Q10 (fundador,
-2026-12-22); DoR 2026-12-22 Q11-Q13 (fundador); D-STATUS (fundador, DoR rodada 1, 2026-12-22:
+2026-12-22); DoR 2026-12-22 Q11-Q13 (fundador); DoR 2026-12-22 Q14-Q15 (fundador); D-STATUS (fundador, DoR rodada 1, 2026-12-22:
 `PENDENTE` declarado vira `PERDIDO` na hora, sem recalcular o plano); E1 a E5 (decisões de
 engenharia; ver Open Questions)
 INI-04 = predicado único de visibilidade e publicação ao atleta. GAP-149 = P1 · CONFIRMED ·
@@ -70,6 +70,8 @@ FRAGMENTED · HIGH · TWO_ROUTES.
   `621e6fd`, front `85eb2ab`): os 6 confirmados (C1 a C6, em Riscos). Engenharia aplicada: C1, C3, C4
   e C6 (E6, E7). Decisão de produto aberta: **Q14** (C2) e **Q15** (C5). O DoR não fecha sem elas.
   `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.
+- 2026-12-22 (fundador): Q14 e Q15 decididas, ambas opção (a). Levadas a A6, cenários A6 e A8 da
+  spec, design D5 e tasks 1.18, 2.15, 3.8 e 3.13.
 - Gap **não** fecha no merge (Q4, confirmado pelo fundador em 2026-12-21).
 
 ## Problema
@@ -246,7 +248,8 @@ o A3 acima; os demais foram renumerados para não colidir:
   entrada que existe na spec (linha da agenda da semana ou detalhe do dia). Verifica-se com a
   declaração de um dia anterior pela agenda: a linha passa a "pulado" logo depois da resposta,
   sem esperar o fechamento (D-STATUS). A entrada segue alcançável enquanto a janela está aberta,
-  inclusive com a semana seguinte já aprovada (forma pela Q14), e a fronteira usa o "hoje" do servidor
+  inclusive com a semana seguinte já aprovada (Q14 (a): a agenda abre na semana que contém o "hoje" do
+  servidor), e a fronteira usa o "hoje" do servidor
   (E6).
 - **A7** (HND A2). A agenda, a "Sua semana" e o hero deixam de chamar de "pulado" o dia não executado
   sem declaração; feito, pulado declarado e não executado são distinguíveis. Verifica-se com dois
@@ -452,6 +455,17 @@ HND-decisoes-onda-atleta-20261221 (seção 6).
   controle novo, e o pulo de domingo continua a um toque; custo: no fim de semana a agenda não mostra o
   plano novo (a Home segue mostrando o próximo treino). Muda A6, o cenário A6 da spec e as tasks 0.13,
   1.18 e 3.13.
+  **Decidida em 2026-12-22 (fundador): (a).** A agenda mostra a semana que contém o "hoje" do atleta no
+  servidor (E6), mesmo com a semana seguinte já aprovada; no fim de semana o plano novo não aparece na
+  abertura da agenda (custo aceito). Menor mudança: só o backend. Em `buscarPlanoPorAtleta` com
+  `apenasAprovados`, entre os visíveis de `findVisiveisParaAtletaOrderBySemanaInicioDesc`, prefere o
+  plano com `semanaInicio <= hojeResolver.hojeDe(atleta) <= semanaFim` e cai no mais recente só sem ele
+  (o mesmo `hoje` da task 2.14). Contrato inalterado (um plano só); o front não muda de código
+  (`selectAthletePlan` devolve o único plano recebido). Consumidores afetados, todos com `ROLE_ATLETA`:
+  `useAthletePlan` → `AthletePlanPage` (agenda) e `AthleteHomePage` ("Sua semana",
+  `selectWeekClosedInfo`), e `useShareWorkout.buscarPlanejado` (passa a achar o planejado da semana
+  corrente, não o da próxima). Leitura do treinador (`apenasAprovados = false`) e
+  `listarSemanasDoAtleta` intocadas. Tasks 1.18, 2.15 e 3.13.
 - **Q15. Plano em revisão + `PULO_DOR`: qual ação primária?** (passada Codex do DoR, C5).
   `resolvePrimaryAction` (`coachInboxHelpers.ts:99-107`) põe "Aprovar plano" à frente dos motivos de
   conversa quando o plano está `AGUARDANDO_REVISAO`; com a Q13 (a), plano reaberto + `PULO_DOR` existe.
@@ -459,6 +473,9 @@ HND-decisoes-onda-atleta-20261221 (seção 6).
   "Contatar atleta" é a primária só sem plano em revisão; (b) `PULO_DOR` vence a aprovação. Recomendação:
   (a) — coerente com o `DOR_RECORRENTE` e sem mudar uma regra de painel que vale para todos os motivos;
   custo: no plano reaberto a conversa sobre a dor fica atrás da aprovação. Muda a task 3.8.
+  **Decidida em 2026-12-22 (fundador): (a).** Com plano `AGUARDANDO_REVISAO`, "Aprovar plano" segue
+  como ação primária, como em `DOR_RECORRENTE`; o `PULO_DOR` aparece no item. "Contatar atleta" é a
+  primária só sem plano em revisão. `resolvePrimaryAction` não muda; task 3.8 testa os dois casos.
 
 Decisões de engenharia (tomadas no refine de 2026-12-22, sem objeção do fundador):
 
@@ -621,13 +638,13 @@ Passada cross-model do Codex no DoR (2026-12-22, sobre `0d04c798`, NOT READY), c
   escritor com `limparPulo` (design D2; tasks 1.15, 2.13).
 - **C2** (Major, confirmado). A leitura do atleta devolve um plano só, o de `semanaInicio` mais recente
   (`PlanoServiceImpl.java:366-371`); o `selectAthletePlan` do front não tem o que escolher. Mitigação:
-  decisão de produto, Q14.
+  Q14 decidida (a), backend prefere o plano da semana de hoje (tasks 1.18, 2.15, 3.13).
 - **C3** (Major, confirmado). A Home só renderiza estados conhecidos (`AthleteHomePage.tsx:310-323`) e
   `AthleteWorkoutPage.tsx:65-71` chama de "Hoje você pulou" todo `PERDIDO`. Mitigação: E7, task 3.11.
 - **C4** (Major, confirmado). Servidor mede a janela no fuso do atleta; a agenda, na data do aparelho
   (`buildWeekAgenda.ts:96-101`, comentário "Hoje é a data local do aparelho"). Mitigação: E6.
 - **C5** (Minor, confirmado). Precedência "Aprovar plano" × "Contatar atleta"
-  (`coachInboxHelpers.ts:99-107`). Mitigação: decisão de produto, Q15.
+  (`coachInboxHelpers.ts:99-107`). Mitigação: Q15 decidida (a), precedência de hoje mantida (task 3.8).
 - **C6** (Minor, confirmado). R7 (1) prometia o fechamento do plano no reprocesso também antes do
   `semanaFim`; `marcarTreinosPerdidos` retorna sem recalcular com lista vazia
   (`TreinoServiceImpl.java:497-499`) e o encerramento só conclui pela data

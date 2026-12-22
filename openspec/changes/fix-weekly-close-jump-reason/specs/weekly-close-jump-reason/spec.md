@@ -56,12 +56,15 @@ visibilidade do atleta: plano visível (`VISIVEL_AO_ATLETA`) e treino não conge
   estado pendente) para "pulado" seguido do motivo ("pulado · dor"); sem motivo, só "pulado". Não
   navega para `workout/today` nem espera o fechamento
 
-#### Scenario: A6 — semana corrente com a próxima já aprovada (Q14, pendente)
+#### Scenario: A6 — semana corrente com a próxima já aprovada (Q14)
 - **Given** o sábado da semana corrente, com a semana seguinte já aprovada e um treino de quinta da
   semana corrente não executado
 - **When** o atleta abre o Plano
-- **Then** o treino de quinta continua alcançável pela entrada de declaração até o fim do domingo
-  (forma conforme a Q14 do `proposal.md`, ainda não decidida)
+- **Then** a agenda abre na semana que contém o "hoje" do atleta no servidor (E6), não na seguinte, e
+  o treino de quinta continua alcançável pela entrada de declaração até o fim do domingo
+- **And** na segunda, com a semana corrente já sem conter o "hoje", a agenda abre na semana nova
+- **And** sem plano visível que contenha o "hoje", a agenda mostra o plano visível mais recente, como
+  antes
 
 #### Scenario: A6 — fronteira no "hoje" do servidor (E6)
 - **Given** o "hoje" do atleta no servidor diferente da data do aparelho (fuso do aparelho à frente
@@ -175,6 +178,13 @@ declarado é **"pulado"**, seguido do motivo quando houver (E4). A representaç�
 - **Then** o atleta aparece na fila com severidade ALTA e motivo principal próprio do pulo com `DOR`
   (rótulo legível no front do treinador); `ADERENCIA` segue entre os motivos com a severidade da Q9;
   a data do pulo com `DOR` aparece uma única vez nas evidências
+
+#### Scenario: A8 — ação primária com e sem plano em revisão (Q15)
+- **Given** um item da fila com motivo `PULO_DOR`
+- **When** o painel do treinador resolve a ação primária
+- **Then** sem plano em revisão a ação primária é "Contatar atleta"
+- **And** com plano `AGUARDANDO_REVISAO` (reaberto, Q13) a ação primária é "Aprovar plano", como em
+  `DOR_RECORRENTE`, e o `PULO_DOR` aparece no item com rótulo e texto próprios
 
 #### Scenario: A8 — pulo declarado sem DOR não gera sinal próprio
 - **Given** na janela um treino `PERDIDO` declarado com motivo `CANSADO` (ou sem motivo) e uma falta

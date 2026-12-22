@@ -90,13 +90,19 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       restrito a `hoje >= semanaFim`, 1.11). Minors do spec-reviewer: cenário 422 de data futura,
       prova do R7 (2) na 1.11 (c) em PostgreSQL, endpoint novo sobre `PENDENTE` de hoje idêntico ao
       `pularHoje` (spec, design D1, 1.16). Produto: C2 → Q14 (0.13), C5 → Q15 (0.14).
-- [ ] 0.13 Decisão do fundador — Q14: como a semana corrente segue alcançável com a próxima já
+- [x] 0.13 Decisão do fundador — Q14: como a semana corrente segue alcançável com a próxima já
       aprovada (C2). Opções no `proposal.md`; recomendação (a). Sem ela o DoR não passa.
       verify: Q14 registrada no `proposal.md`, cenário A6 "semana corrente" da spec sem "pendente" e
       tasks 1.18/3.13 reescritas conforme a opção
-- [ ] 0.14 Decisão do fundador — Q15: ação primária do painel com plano `AGUARDANDO_REVISAO` e
+      2026-12-22: fundador decidiu (a). Backend prefere o plano visível que contém o "hoje" do servidor
+      (E6) e cai no mais recente só sem ele; contrato e front sem mudança de código. Levada a
+      `proposal.md` (Q14, A6, C2), spec (cenário A6), design D5 e tasks 1.18, 2.15 e 3.13.
+- [x] 0.14 Decisão do fundador — Q15: ação primária do painel com plano `AGUARDANDO_REVISAO` e
       `PULO_DOR` (C5). Opções no `proposal.md`; recomendação (a). Sem ela o DoR não passa.
       verify: Q15 registrada no `proposal.md` e o caso na task 3.8 com a ação decidida
+      2026-12-22: fundador decidiu (a). "Aprovar plano" segue primária com plano em revisão, como em
+      `DOR_RECORRENTE`; `PULO_DOR` aparece no item. Levada a `proposal.md` (Q15, C5), spec (cenário
+      A8), design D5 e task 3.8.
 
 ## 1. RED — backend
 
@@ -181,9 +187,12 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       (E6, C4).
       verify: `Clock` fixo em segunda 01:00 UTC com atleta em `America/Sao_Paulo`: `hoje` é o
       domingo; campo aditivo, demais campos do plano inalterados; leitura do treinador sem regressão
-- [ ] 1.18 Teste da Q14 (C2), conforme a opção decidida na 0.13. Bloqueada pela 0.13.
-      verify: com a semana seguinte aprovada e o "hoje" do atleta no sábado, o treino de quinta da
-      semana corrente é alcançável pela leitura que a agenda usa
+- [ ] 1.18 Teste: `buscarPlanoPorAtleta` com `apenasAprovados` prefere o plano visível que contém
+      `hojeResolver.hojeDe(atleta)` e cai no mais recente só sem ele (Q14 (a), C2, A6).
+      verify: `Clock` fixo no sábado, semana corrente e seguinte aprovadas: `GET /api/v1/planos/{atletaId}`
+      como atleta devolve a semana corrente, com o treino de quinta; `Clock` na segunda: devolve a
+      semana nova; sem plano visível que contenha o "hoje": devolve o mais recente (como hoje); como
+      treinador (`apenasAprovados = false`): resultado inalterado
 
 ## 2. GREEN — backend
 
@@ -236,6 +245,10 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 2.14 Campo `hoje` em `PlanoSemanalOutputDto`, preenchido com `hojeResolver.hojeDe(atleta)` em
       `buscarPlanoPorAtleta` quando `apenasAprovados` (E6, C4).
       verify: 1.17 verde; OpenAPI só ganha o campo
+- [ ] 2.15 Em `buscarPlanoPorAtleta` (`PlanoServiceImpl.java:366-371`), com `apenasAprovados`, escolher
+      entre os visíveis de `findVisiveisParaAtletaOrderBySemanaInicioDesc` o que contém o `hoje` da
+      2.14, com fallback no primeiro da lista; sem query nova nem mudança de contrato (Q14 (a), C2).
+      verify: 1.18 verde; 1.17 verde; testes existentes da leitura do treinador sem regressão
 
 ## 3. Front (RED → GREEN)
 
@@ -267,9 +280,11 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 3.8 Teste: a fila do treinador mostra o motivo novo com rótulo e texto próprios, sem
       `undefined`, no item, no painel e no rascunho de contato; sem plano em revisão a ação primária é
       "Contatar atleta" (A8, Q11); com plano `AGUARDANDO_REVISAO` (reaberto, Q13) + `PULO_DOR`, a ação
-      decidida na Q15 (0.14; hoje o código dá "Aprovar plano", `coachInboxHelpers.ts:99-107`).
-      verify: `REASON_LABEL`, `MOTIVO_TEXTO` e `resolvePrimaryAction` com o motivo novo, com e sem
-      plano em revisão; `tsc` acusa `Record` incompleto se faltar a chave
+      primária é "Aprovar plano" e o `PULO_DOR` aparece no item (Q15 (a); `resolvePrimaryAction` em
+      `coachInboxHelpers.ts:99-107` não muda).
+      verify: `REASON_LABEL`, `MOTIVO_TEXTO` com o motivo novo; `resolvePrimaryAction` com `PULO_DOR`
+      dá "Contatar atleta" sem plano em revisão e "Aprovar plano" com plano `AGUARDANDO_REVISAO` (dois
+      casos); `tsc` acusa `Record` incompleto se faltar a chave
 - [ ] 3.9 Motivo novo na union de `types/Coach.ts` (`:140-149`), em `REASON_LABEL` e `MOTIVO_TEXTO`
       (`coachInboxHelpers.ts:135`, `:148`) e em `MOTIVOS_DE_ENGAJAMENTO` (`:87`) (A8, Q11, R9). O PR do
       front vai a `main` junto ou antes do PR do backend.
@@ -293,9 +308,10 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       declaração mostra erro e recarrega o plano (E6, C4). Campo `hoje` no tipo `PlanoSemanal`.
       verify: aparelho na segunda e `plano.hoje` no domingo → entrada oferecida; aparelho no domingo e
       `plano.hoje` na segunda → não oferecida; sem `plano.hoje`, comportamento de hoje
-- [ ] 3.13 Front da Q14 (C2), conforme a opção decidida na 0.13. Bloqueada pela 0.13.
-      verify: teste de componente com a semana seguinte aprovada e o "hoje" no sábado: o treino de
-      quinta da semana corrente oferece a entrada de declaração
+- [ ] 3.13 Teste (sem código de produção; Q14 (a), C2): com a resposta da 2.15 — plano da semana
+      corrente e `plano.hoje` no sábado — `AthletePlanPage` mostra a semana corrente e a linha de
+      quinta oferece a entrada de declaração; `selectAthletePlan` devolve o plano único recebido.
+      verify: teste de componente verde; `selectAthletePlan.ts` e `useAthletePlan.ts` sem diff
 
 ## 4. Verificação
 
