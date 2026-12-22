@@ -110,8 +110,11 @@ versionado pelo `@Version` (`TreinoPlanejado.java:33`) e a transação que commi
   Antes disso o status do plano não muda (passada Codex do DoR, C6): com o último `PENDENTE` já
   declarado, `marcarTreinosPerdidos` recebe lista vazia e retorna sem `atualizarStatusDoPlano`
   (`TreinoServiceImpl.java:497-499`), e o plano pode seguir `EM_ANDAMENTO` com todos os treinos
-  finalizados até o encerramento depois do `semanaFim` — coerente com D-STATUS. Nada muda no
-  encerramento.
+  finalizados até o encerramento depois do `semanaFim` — coerente com D-STATUS. A promessa vale só sem
+  outro `PENDENTE` elegível: havendo um, o reprocesso o finaliza e o recálculo
+  (`TreinoServiceImpl.java:504` → `:258`) pode concluir o plano antes do `semanaFim`. O `hoje` do
+  encerramento é o de `America/Sao_Paulo` (`EncerramentoSemanaServiceImpl.java:47`, `:269`); o da
+  janela é `hojeResolver.hojeDe(atleta)`. Nada muda no encerramento.
 - Encerramento commita primeiro: a declaração falha no commit. O serviço da declaração retenta **uma
   vez em transação nova** (orquestração fora do método `@Transactional`, com `TransactionTemplate`:
   a exceção sai no commit e o contexto da tentativa falha não serve mais), relê o treino — agora

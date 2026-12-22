@@ -177,6 +177,10 @@ sobrescrita.
 - Não mexe em GAP-141 (plano reaberto) nem no congelamento.
 - Não muda o fechamento para exigir aprovação (segunda metade da recomendação do GAP-149; Q4).
 - Sem backfill dos `PERDIDO` históricos (30 nos 90 dias até 2026-12-20).
+- **Limite aceito (Minor do DoR, 2026-12-22):** `useShareWorkout.buscarPlanejado`
+  (`useShareWorkout.ts:81-84`, front `85eb2ab`) procura o planejado só no plano devolvido. Com a Q14 (a)
+  esse plano é o da semana corrente, então um realizado vinculado a planejado da semana seguinte
+  (treino adiantado) é compartilhado como "sem planejado". Sem task nesta change.
 - Pergunta de fechamento da semana ao atleta (proposta derivada, seção 8 do handoff): **D3, candidata
   a Gate 3 (T2), sem change aberta** (Q5; HND-decisoes-onda-atleta-20261221, seção 10).
 
@@ -562,7 +566,11 @@ Premissas:
   toca (N7, preservação simples); o plano fecha pela data só se o reprocesso roda com
   `hoje >= semanaFim`. Antes disso o status do plano não muda (C6): sem `PENDENTE` elegível,
   `marcarTreinosPerdidos` retorna sem recalcular (`TreinoServiceImpl.java:497-499`) e o plano pode
-  seguir `EM_ANDAMENTO` até o encerramento depois do `semanaFim`. (2) **encerramento commita primeiro** —
+  seguir `EM_ANDAMENTO` até o encerramento depois do `semanaFim`. Com outro `PENDENTE` elegível, o
+  reprocesso o finaliza e o recálculo (`TreinoServiceImpl.java:504` → `:258`) pode concluir o plano
+  antes do `semanaFim`, comportamento já existente. O `hoje` do encerramento é o de
+  `America/Sao_Paulo` (`EncerramentoSemanaServiceImpl.java:47`, `:269`), não o do atleta da janela; o
+  encerramento não muda (Minor do Codex no DoR, task 1.11). (2) **encerramento commita primeiro** —
   o treino fica `PERDIDO` sem `pulado_em`; a declaração falha no commit. O serviço relê o treino em
   **transação nova** (o contexto de persistência da tentativa falha está sujo e a exceção só sai no
   commit, então a retentativa fica fora do método `@Transactional`, num `TransactionTemplate`) e

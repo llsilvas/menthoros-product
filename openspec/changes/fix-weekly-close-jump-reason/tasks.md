@@ -1,6 +1,11 @@
 # Tasks: fix-weekly-close-jump-reason
 
-`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente. O gap não fecha no merge.
+`IMPLEMENTATION_AUTHORIZATION = GRANTED` pelo `/menthoros-workflow:implement init` de 2026-12-22 (fundador:
+"pode seguir com o init do pulo"). DoR READY: spec-reviewer e Codex sobre `51121f63`; Minors com
+destino na 0.15. Branches `fix/fix-weekly-close-jump-reason` no backend (base `621e6fd`) e no front
+(base `85eb2ab`), worktrees `.worktrees/backend-fix-weekly-close-jump-reason` e
+`.worktrees/front-fix-weekly-close-jump-reason`. Merge só depois de `fix-athlete-partial-execution`
+(gate 4.3). O gap não fecha no merge.
 
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 `src/features/athlete`.
@@ -103,6 +108,14 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       2026-12-22: fundador decidiu (a). "Aprovar plano" segue primária com plano em revisão, como em
       `DOR_RECORRENTE`; `PULO_DOR` aparece no item. Levada a `proposal.md` (Q15, C5), spec (cenário
       A8), design D5 e task 3.8.
+- [x] 0.15 DoR 2026-12-22 READY: spec-reviewer e Codex sobre 51121f63; Minors com destino (1: banner
+      "semana encerrada" da Home com a Q14 → cenário A6 na spec e task 3.14; 2: `useShareWorkout.
+      buscarPlanejado` sem planejado da semana seguinte → limite aceito em Fora de escopo do
+      `proposal.md`, sem task; 3: `AtletaHojeResolver` no construtor do `PlanoServiceImpl` e mock nos
+      testes → task 2.15; 4: promessa do R7 restrita ao reprocesso sem outro `PENDENTE` elegível e
+      relógios distinguidos (encerramento em `America/Sao_Paulo`, janela no "hoje" do atleta) → spec
+      cenário R7, `proposal.md` R7, design D1 e task 1.11 (b2, b3); encerramento inalterado). Linhas
+      conferidas em backend `621e6fd` e front `85eb2ab`.
 
 ## 1. RED — backend
 
@@ -159,7 +172,13 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `encerrarSemana` lança `ObjectOptimisticLockingFailureException` (409), o treino segue `PERDIDO`
       com `pulado_em` e o plano sem mudança; um segundo `encerrarSemana` com `hoje = semanaFim` não
       seleciona o treino (mesma `versao`) e fecha o plano, e com `hoje < semanaFim` não seleciona o
-      treino e deixa o status do plano igual (C6); (c) conflito forçado nas duas tentativas da declaração (spy
+      treino e deixa o status do plano igual (C6), ambos sem outro `PENDENTE` elegível; (b2) com outro
+      `PENDENTE` passado no plano e `hoje < semanaFim`, o reprocesso finaliza esse outro, mantém o
+      declarado (mesma `versao`) e o plano pode terminar `CONCLUIDO` pelo recálculo
+      (`TreinoServiceImpl.java:504` → `:258`); (b3) relógios distintos: `Clock` em que o "hoje" de
+      `America/Sao_Paulo` já é `semanaFim` e o do atleta ainda não (ou o inverso), e o reprocesso segue
+      o de São Paulo (`EncerramentoSemanaServiceImpl.java:47`, `:269`), sem mudança no encerramento;
+      (c) conflito forçado nas duas tentativas da declaração (spy
       no save): 409 e, no banco, o treino como o fechamento o deixou (`PERDIDO`, `pulado_em` nulo)
 - [ ] 1.12 Teste: `GET` da home do atleta expõe `puladoEm` em `proximoTreino` para `PERDIDO` declarado
       sem motivo e omite para `PERDIDO` sem declaração (R12, R6).
@@ -248,7 +267,11 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 2.15 Em `buscarPlanoPorAtleta` (`PlanoServiceImpl.java:366-371`), com `apenasAprovados`, escolher
       entre os visíveis de `findVisiveisParaAtletaOrderBySemanaInicioDesc` o que contém o `hoje` da
       2.14, com fallback no primeiro da lista; sem query nova nem mudança de contrato (Q14 (a), C2).
-      verify: 1.18 verde; 1.17 verde; testes existentes da leitura do treinador sem regressão
+      `PlanoServiceImpl` hoje não usa o `AtletaHojeResolver`: ele entra como `private final` (construtor
+      do `@RequiredArgsConstructor`), e os testes que instanciam o serviço à mão
+      (`PlanoServiceImplTest.java:168`, `PlanoServiceTenantTest.java:99`) ganham o mock.
+      verify: 1.18 verde; 1.17 verde; testes existentes da leitura do treinador e os dois testes acima
+      compilando e verdes
 
 ## 3. Front (RED → GREEN)
 
@@ -312,6 +335,12 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       corrente e `plano.hoje` no sábado — `AthletePlanPage` mostra a semana corrente e a linha de
       quinta oferece a entrada de declaração; `selectAthletePlan` devolve o plano único recebido.
       verify: teste de componente verde; `selectAthletePlan.ts` e `useAthletePlan.ts` sem diff
+- [ ] 3.14 Teste (sem código de produção; Q14 (a), cenário "banner da Home segue a semana corrente"):
+      `selectWeekClosedInfo` (`selectWeekClosedInfo.ts:23`) lê o status do plano recebido, que com a 2.15
+      passa a ser o da semana corrente. Em `AthleteHomePage.test.tsx`, com o plano corrente da resposta
+      da 2.15: `CONCLUIDO` com 1 `PERDIDO` mostra o `WeekClosedBanner`; `EM_ANDAMENTO`, com a semana
+      seguinte aprovada, não mostra.
+      verify: os dois casos verdes; `selectWeekClosedInfo.ts` sem diff
 
 ## 4. Verificação
 

@@ -66,6 +66,16 @@ visibilidade do atleta: plano visível (`VISIVEL_AO_ATLETA`) e treino não conge
 - **And** sem plano visível que contenha o "hoje", a agenda mostra o plano visível mais recente, como
   antes
 
+#### Scenario: A6 — banner "semana encerrada" da Home segue a semana corrente (Q14)
+- **Given** o sábado da semana corrente, com a semana seguinte já aprovada, a semana corrente
+  `CONCLUIDO` antes do `semanaFim` (Q12) e ao menos um treino `PERDIDO` nela
+- **When** o atleta abre a Home (mesmo plano único de `useAthletePlan`, lido por
+  `selectWeekClosedInfo`)
+- **Then** o banner "semana encerrada" reflete a semana corrente, não a seguinte: aparece com a
+  contagem de `PERDIDO` dela
+- **And** com a semana corrente ainda não `CONCLUIDO` o banner não aparece, mesmo com a seguinte
+  aprovada; na segunda, o banner passa a ler a semana nova
+
 #### Scenario: A6 — fronteira no "hoje" do servidor (E6)
 - **Given** o "hoje" do atleta no servidor diferente da data do aparelho (fuso do aparelho à frente
   ou atrás do fuso do atleta) na virada de domingo para segunda
@@ -131,8 +141,12 @@ visibilidade do atleta: plano visível (`VISIVEL_AO_ATLETA`) e treino não conge
 - **Then** a declaração fica gravada; o fechamento daquele plano falha e volta sem alterar nada (409 no
   fechamento sob demanda de um plano; falha registrada do plano no lote e no automático) e, ao rodar de
   novo, não seleciona o treino (só lê `PENDENTE`) e deixa status, `pulado_em` e motivo do treino
-  intactos (N7). O plano fecha nesse reprocesso só se `hoje(atleta) >= semanaFim`; antes disso o status
-  do plano não muda e ele fecha no encerramento depois do `semanaFim`. Em nenhuma ordem a declaração é
+  intactos (N7). Sem outro `PENDENTE` elegível no plano, o reprocesso só o fecha se o "hoje" do
+  encerramento (fuso `America/Sao_Paulo`, não o do atleta) for `>= semanaFim`; antes disso o status do
+  plano não muda e ele fecha no encerramento depois do `semanaFim`. Com outro `PENDENTE` elegível, o
+  reprocesso o finaliza e o recálculo do plano pode concluí-lo antes do `semanaFim`, como já acontece
+  hoje (`TreinoServiceImpl.java:504` → `:258`). A janela da declaração usa o "hoje" do atleta; o
+  encerramento não muda nesta change. Em nenhuma ordem a declaração é
   perdida em silêncio nem o treino fica com estado e declaração incoerentes
 
 ## Requirement: Pulo declarado é distinto de não executado
