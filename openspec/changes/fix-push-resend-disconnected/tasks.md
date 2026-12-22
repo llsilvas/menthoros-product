@@ -4,6 +4,10 @@
 DoR READY em 2026-12-22 (pacote do push e 0.7 decididos; a antiga 0.4 virou a 5.0, pré-condição da
 leitura pós-deploy, e não bloqueia). O gap não fecha no merge.
 
+Re-revisão do DoR 2026-12-22 (uma passada, spec-reviewer): READY sobre `95ea6611`; 3 Minors com
+destino nas tasks 1.11 (revogação não derruba `removerOrfaos`), 1.13 (mock com `workoutProvider`) e
+2.7 (só 404 e 403 seguem para a criação).
+
 DoR 2026-12-22: spec-reviewer x2 READY sobre `42a953ec`; Codex dispensado pelo fundador (limite de
 uso); gaps comuns corrigidos (troca de canal com id de outro canal: R13 + 1.13/2.7; banco real nos
 testes 1.8, 1.11 e 1.12, com o mecanismo da revogação no meio do lote; 0.4 movida para a 5.0);
@@ -115,7 +119,10 @@ código esperada (o chip já cobre o estado).
       (só update pelo id)
 - [ ] 1.11 Teste (R12): conexão revogada durante o lote de `reprocessarPlano` continua revogada
       depois dele — `ativo = false` e credenciais zeradas; `ultima_sincronizacao` não é gravada nela.
-      Cobrir o caminho do reenvio e o da aprovação (A13, N5).
+      Cobrir o caminho do reenvio e o da aprovação (A13, N5). Também: a revogação no meio do lote não
+      derruba o listener na reconciliação de órfãos com a instância velha (`removerOrfaos`,
+      `IntervalsIcuPushListener.java:144`; no intervals.icu `listarEventos` não está sob `try`) —
+      a exceção é absorvida e logada (minor da re-revisão do DoR de 2026-12-22).
       verify: IT em PostgreSQL real (`AbstractIntegrationTest`, sem `@Transactional` no teste, para a
       revogação commitar). Injeção da revogação no meio do lote: `@MockitoBean` sobre o
       `WorkoutChannel` `@Primary` com `doAnswer` que, no primeiro `push`, chama
@@ -137,7 +144,8 @@ código esperada (o chip já cobre o estado).
       intervals.icu): `GET workout/{id}` com 404 ou 403 leva a uma criação; workout devolvido com
       `workoutProvider` diferente de Menthoros não recebe `PUT` e leva a uma criação. intervals.icu
       (id do Garmin): `PUT events/{id}` com 404 ou 403 leva a uma criação. Nos dois, se a criação
-      também falhar com 403, o desfecho é `ERRO_AUTENTICACAO`, como hoje.
+      também falhar com 403, o desfecho é `ERRO_AUTENTICACAO`, como hoje. O `GarminClient` mockado
+      devolve `workoutProvider` no `GET` para o cenário de item alheio.
       verify: `GarminTrainingAdapterTest` e `IntervalsIcuAdapterTest` com o client mockado — uma
       criação e zero `PUT` em cada caso de id alheio; caso de 403 na criação mapeado como hoje
 
@@ -176,7 +184,8 @@ código esperada (o chip já cobre o estado).
       `GET`/`PUT` do id armazenado, ou workout com `workoutProvider` diferente de Menthoros (lido em
       `corpoDeAtualizacao`, `:143-152`), segue para `criar`, como o 404 já faz; no
       `IntervalsIcuAdapter.atualizarOuRecriar` (`:148-158`), 403 no `PUT` segue para `criarEvento`,
-      como o 404. O erro da criação é o desfecho final (credencial de fato inválida continua
+      como o 404. Só 404 e 403 seguem para a criação; 401 continua na renovação de token e 412
+      continua `ERRO_AUTENTICACAO`. O erro da criação é o desfecho final (credencial de fato inválida continua
       `ERRO_AUTENTICACAO`). Sem coluna nova e sem mudar o processor.
       verify: 1.13 verde; testes atuais dos dois adapters continuam verdes
 - [ ] 2.8 Rejeição do `intervalsIcuPushExecutor` (R11): o executor não define
