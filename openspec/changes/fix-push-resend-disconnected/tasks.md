@@ -101,9 +101,11 @@ código esperada (o chip já cobre o estado).
       — 2026-12-23: regressão já coberta por `IntervalsIcuRetrySchedulerImplTest` (`:355`, texto real do `@Query`); scheduler sem diff.
 - [x] 1.6 Teste: plano não aprovado não entra (N4); sem conexão posterior, nunca `SINCRONIZADO` (N1).
       — 2026-12-23: N1 no teste da 1.1; N4 na 1.12 (plano reaberto não é selecionado).
-- [ ] 1.7 Teste: falha temporária no reenvio leva ao retry existente (N2); conexão caindo no meio do
+- [x] 1.7 Teste: falha temporária no reenvio leva ao retry existente (N2); conexão caindo no meio do
       lote não marca envio sem sucesso (N5). A revogação da conexão durante o lote é a 1.11.
-- [ ] 1.8 Teste de concorrência: conexão chegando enquanto o listener processa o mesmo plano empurra
+      feito 2026-12-23: `CanalConectadoReenvioIT.falhaTemporariaVaiParaORetry` — push com
+      `ERRO_TEMPORARIO` deixa o treino na consulta do scheduler e `ultima_sincronizacao` nula.
+- [x] 1.8 Teste de concorrência: conexão chegando enquanto o listener processa o mesmo plano empurra
       cada treino uma vez e nenhum fica preso em `SINCRONIZANDO` (A8, N6, R2).
       verify: IT em PostgreSQL real — estende `AbstractIntegrationTest` (Testcontainers
       `pgvector/pgvector:pg17` via `@ServiceConnection`, profile `integration`, Flyway), padrão de
@@ -111,6 +113,9 @@ código esperada (o chip já cobre o estado).
       `@Primary` substituído por `@MockitoBean` cujo `push` segura o primeiro envio num
       `CountDownLatch` enquanto a segunda entrada (`reprocessarPlano` pelo evento de conexão) roda;
       asserta uma chamada de `push` por treino e nenhum treino em `SINCRONIZANDO` no fim
+      feito 2026-12-23: `CanalConectadoReenvioIT.conexaoDuranteAprovacao` e `aprovacaoDuranteReenvio`
+      — as duas ordens; na segunda o claim perdido barra o envio. Um treino, um `push`, termina
+      `SINCRONIZADO`.
 
 - [ ] 1.9 Teste (R6, reescrito no DoR de 2026-12-22): plano parcialmente sincronizado (um
       `SINCRONIZADO` com id gravado, um `NAO_SINCRONIZADO`) — ao conectar, o pendente é criado, o
@@ -123,7 +128,7 @@ código esperada (o chip já cobre o estado).
       S2, R4). Resposta perdida fora do teste (limite R8/R9).
       verify: mock do adapter/client de cada canal — uma criação no primeiro envio, zero no segundo
       (só update pelo id)
-- [ ] 1.11 Teste (R12): conexão revogada durante o lote de `reprocessarPlano` continua revogada
+- [x] 1.11 Teste (R12): conexão revogada durante o lote de `reprocessarPlano` continua revogada
       depois dele — `ativo = false` e credenciais zeradas; `ultima_sincronizacao` não é gravada nela.
       Cobrir o caminho do reenvio e o da aprovação (A13, N5). Também: a revogação no meio do lote não
       derruba o listener na reconciliação de órfãos com a instância velha (`removerOrfaos`,
@@ -137,6 +142,9 @@ código esperada (o chip já cobre o estado).
       pelas duas entradas (evento de conexão e `onPlanoAprovado`, este com espera por polling como em
       `PostApprovalEditPushIT`); relê a linha de `tb_integracao_externa` e asserta `ativo = false`,
       `access_token` nulo e `ultima_sincronizacao` inalterada
+      feito 2026-12-23: `CanalConectadoReenvioIT.revogacaoDuranteReenvio` e `revogacaoDuranteAprovacao`;
+      `removerOrfaos` lançando é absorvido (try/catch no listener) e o nudge ainda sai. Unitário:
+      `IntervalsIcuPushListenerTest.removerOrfaosLancandoEAbsorvido`.
 - [x] 1.12 Teste da query de seleção (R10, Q5): só planos do atleta e do tenant, `reviewStatus =
       APROVADO`, `semanaFim >= hoje` e com treino `NAO_SINCRONIZADO` exportável
       (`tipoTreino <> DESCANSO`, 0.7); plano reaberto (`AGUARDANDO_REVISAO`), de outro atleta, de
@@ -185,12 +193,14 @@ código esperada (o chip já cobre o estado).
 - [ ] 2.5 Idempotência no Garmin: sem código novo — S2 confirmada, o adapter já atualiza pelo id
       armazenado (`GarminTrainingAdapter.java:121-130`) (A12, R4).
       verify: 1.10 verde para o Garmin
-- [ ] 2.6 Update pontual da conexão no fim do lote (R12): trocar o
+- [x] 2.6 Update pontual da conexão no fim do lote (R12): trocar o
       `integracaoExternaRepository.save(conexao)` (`IntervalsIcuPushListener.java:123-134`) por query
       `@Modifying` nova que grava `ultima_sincronizacao`/`last_sync_error` com `ativo = true` na
       condição, no padrão de `IntegracaoExternaRepository.atualizarStatusSync`; a
       `atualizarUltimaSincronizacao` existente fica como está (fila de pings do Garmin) (A13, N5).
       verify: 1.11 verde; testes atuais do listener na aprovação continuam verdes
+      feito 2026-12-23: `IntegracaoExternaRepository.atualizarFimDeLoteSeAtiva` (coalesce mantém o
+      campo não informado); testes do listener ajustados para a query nova.
 - [ ] 2.7 Id de outro canal (R13): no `GarminTrainingAdapter.enviar` (`:121-133`), 403 no
       `GET`/`PUT` do id armazenado, ou workout com `workoutProvider` diferente de Menthoros (lido em
       `corpoDeAtualizacao`, `:143-152`), segue para `criar`, como o 404 já faz; no
