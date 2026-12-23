@@ -358,6 +358,12 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 ## Validação pós-deploy
 
+**Estado:** VALIDATION_PENDING
+
+PRs mergeados em `develop` em 2026-12-23: backend #297 (`a58f08a`), front #260 (`21a39dc`), no mesmo
+release. Deploy em testes não observado; ainda não promovida a `main`. 5.1 tem D0 = deploy em `main`
+e prazo D0 + 30 dias, data absoluta a gravar no dia da promoção.
+
 Leitura do GAP-148 (A10, handoff HND-parcial-execucao-20261220 A4). O gap não fecha no merge.
 
 - [ ] 5.1 Leitura em produção, por semana, a partir do deploy em `main` (D0): taxa de realizados com
