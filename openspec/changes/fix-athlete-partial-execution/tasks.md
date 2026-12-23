@@ -1,7 +1,12 @@
 # Tasks: fix-athlete-partial-execution
 
-`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (decisões técnicas (a)-(f) e 0.2c
-registradas em 2026-12-22; conflito C1 e decomposição decididos em 2026-12-22). O gap não fecha no merge.
+`IMPLEMENTATION_AUTHORIZATION = GRANTED` pelo `/menthoros-workflow:implement init` de 2026-12-22 (DoR
+fechado; instrução do fundador: init nas changes cujo DoR feche). DoR READY: re-revisão do spec-reviewer
+sobre `4ddb2356`; Codex dispensado pelo fundador (limite de uso até 26/12). Minors com destino: 2.10
+(`SemanaAdesaoDto`/`TaxaAdesaoWidget.tsx:84` inteiro), 3.8 (barra de `AdherenceBlock.tsx:23` com
+decimal) e 4.6 (ordem de deploy). Branches `fix/fix-athlete-partial-execution` no backend (base
+`621e6fd`) e no front (base `85eb2ab`), worktrees em `.worktrees/`. Merge antes de
+`fix-weekly-close-jump-reason`. O gap não fecha no merge.
 
 DoR 2026-12-22 rodada 1: spec-reviewer x2 NOT READY sobre b7186c17 (M1, M2); Codex não rodou (limite
 de uso), passada pendente; correções aplicadas (design D16 a D21; spec com capability nova e cenários
@@ -239,6 +244,8 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       soma sobre a fração cheia, escala 3 (`setScale(3)`), sem arredondar na API (D13, P2 da rodada 2);
       `@Schema` com exemplo `1.5`; visão da assessoria grava
       `BigDecimal.ZERO`; `SemanaAdesaoDto` não muda.
+      `SemanaAdesaoDto.treinosRealizados` (exibido em `TaxaAdesaoWidget.tsx:84`) continua inteiro: teste de
+      `calcularSemana` com um `PARCIAL` mostra contagem inteira (minor da re-revisão do DoR).
       verify: 1.18 verde; `CoachDashboardServiceImpl` e `CoachAthleteProfileServiceImpl` compilam sem
       mudança de regra; `clean verify` verde
 - [ ] 2.5 `CandidateSelector.buscarCandidatos` descarta planejado em `PARCIAL`, depois do filtro de
@@ -306,6 +313,8 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       fracionária; `AdherenceBlock.tsx:17` ("x de y") e `:30` ("x/y") usam o formatador da 3.7;
       `buildProgressReadings.ts:131` soma sem arredondar e a soma exibida passa pelo formatador.
       verify: teste de componente de `AdherenceBlock` com semanas 1,5 e 1 de 2 → "2,5 de 4" e "1,5/2";
+      a barra de `AdherenceBlock.tsx:23` (`realizado/planejado*100`) aceita percentual decimal (teste com
+      1,5 de 2 → 75);
       sem parcial → "2 de 4"; teste de `buildAdherenceReading` com `totalRealizado` 1.5; quatro semanas
       com `totalRealizado` 0.25 e 4 planejados cada → `realizado` 1 e `percentual` 6 (não 1,2 e 8);
       semanas 0.1 e 0.2 → exibe "0,3";
@@ -326,6 +335,8 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 - [ ] 4.1 `clean verify` verde no backend; `npm run lint && npm run build && npm run test:run` no front.
 - [ ] 4.2 Nenhum backfill; contagem de realizados sem vínculo inalterada pelo PR.
+- [ ] 4.6 Ordem de deploy: backend e front no mesmo release (o front antigo exibe "1.333" com ponto,
+      `proposal.md:203-205`); registrar a ordem no corpo dos PRs. verify: PRs com a nota; release com os dois.
 
 ## Validação pós-deploy
 
