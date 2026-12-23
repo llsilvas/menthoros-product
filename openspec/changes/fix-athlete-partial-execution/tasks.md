@@ -85,25 +85,28 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       proposal (o match manual já vincula). Revisão de produto (product-reviewer): Refine leve,
       incorporada (A8b, A9b, N3, N5, N7, Q7, Q8, consultas da 5.1).
 
-- [ ] 0.5 Gate de ordem com `fix-weekly-close-jump-reason` (design D21): esta change entra em
+- [x] 0.5 Gate de ordem com `fix-weekly-close-jump-reason` (design D21): esta change entra em
       `develop` primeiro.
       verify: antes do `/implement init`, `fix-weekly-close-jump-reason` não está mergeada em
       `develop` (`git log origin/develop` sem o merge dela); se estiver, rebasear esta sobre ela e
       conciliar `avaliarAderencia`, `AderenciasSemanalDto` e a guarda de `PARCIAL` em `pularHoje`
       antes de seguir
-- [ ] 0.6 Passada do Codex no DoR (não rodou na rodada 1 por limite de uso).
+- [x] 0.6 Passada do Codex no DoR (não rodou na rodada 1 por limite de uso).
       verify: parecer registrado aqui, com os achados levados à spec ou descartados com motivo
+      2026-12-22: no init, `fix-weekly-close-jump-reason` não está mergeada em `develop` (`621e6fd`);
+      0.6: Codex dispensado pelo fundador (limite de uso até 26/12; a passada da rodada 2 foi interrompida
+      sem veredito e as pistas P1 a P3 foram conferidas no código e levadas à spec, ver proposal).
 
 ## 1. RED — backend
 
-- [ ] 1.1 Teste: concluir treino planejado grava `REALIZADO` e vínculo ao realizado (A1, A6).
-- [ ] 1.2 Teste: plano fora de `VISIVEL_AO_ATLETA` não recebe vínculo; treino com `revisaoPendente` em
+- [x] 1.1 Teste: concluir treino planejado grava `REALIZADO` e vínculo ao realizado (A1, A6).
+- [x] 1.2 Teste: plano fora de `VISIVEL_AO_ATLETA` não recebe vínculo; treino com `revisaoPendente` em
       plano visível também não; reaberto sem revisão pendente recebe (A5, A5b, N1).
-- [ ] 1.3 Teste: parcial declarado na tela grava `PARCIAL` + fração: por etapas, por duração sem etapas,
+- [x] 1.3 Teste: parcial declarado na tela grava `PARCIAL` + fração: por etapas, por duração sem etapas,
       e ausente com prescrito zero (A3, A3b, N10).
-- [ ] 1.4 Teste: clique duplo não duplica, com duas transações reais e retry após resposta perdida (N2,
+- [x] 1.4 Teste: clique duplo não duplica, com duas transações reais e retry após resposta perdida (N2,
       R6).
-- [ ] 1.5 Teste: atividade importada no mesmo dia não duplica na ordem importar → concluir, com a
+- [x] 1.5 Teste: atividade importada no mesmo dia não duplica na ordem importar → concluir, com a
       importação vinculada ou avulsa, e com falha da conciliação Garmin (N4, R5, D22).
       verify: importação vinculou → `concluir` 200 idempotente com o id dela (D17); importação avulsa
       (inclusive FIT `PENDENTE` com listener falho) → 1.29; nos dois, um único `TreinoRealizado` do
@@ -137,7 +140,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 1.15 Teste: `PARCIAL` com `fracao_execucao` nula vale 0,5 (DoR (c), D9, N10).
       verify: único planejado do dia → aderência diária 50%; `AdherenceCalculator` (quatro semanas,
       semanal, janela fechada) soma 0,5; a coluna continua nula depois da leitura
-- [ ] 1.16 Teste: declarar parcial não cria `TreinoRealizado` (DoR (e), D11, A3).
+- [x] 1.16 Teste: declarar parcial não cria `TreinoRealizado` (DoR (e), D11, A3).
       verify: contagem de `tb_treino_realizado` do atleta inalterada após a declaração; planejado com
       `PARCIAL`, fração e `treino_realizado` nulo; o `PARCIAL` sem vinculado não cai em `faltas` nem
       `pendentes` na janela fechada
@@ -176,17 +179,18 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `PERDIDO`, `fracao_execucao` nula, log estruturado capturado (`OutputCaptureExtension`) com
       `atletaId`, `treinoId` (id do planejado), fração anterior "0.500" e ator (id do treinador); na fila, "Treinos perdidos (14d)" = 1 depois da marcação do treinador; `PENDENTE`
       continua virando `PERDIDO` para os dois
-- [ ] 1.24 Teste de controller: contrato de `concluir` e `parcial` (D17, C1 a C5).
+- [x] 1.24 Teste de controller: contrato de `concluir` e `parcial` (D17, C1 a C5).
       verify: `@WebMvcTest` (ou IT) com JWT de atleta: cada linha da tabela de transições do D17
       responde o código e a mensagem dela; papel `TECNICO` → 403; sem token → 401; `etapasConcluidas`
       -1 → 400; `TreinoHojeDto` com `fracaoExecucao` e `treinoRealizadoId`; estado inalterado em todo
       422
-- [ ] 1.25 Teste: idempotência sob concorrência real (N2, R6, D18).
+- [x] 1.25 Teste: idempotência sob concorrência real (N2, R6, D18).
       verify: IT em PostgreSQL (`TestcontainersConfiguration`), duas threads chamam `concluir` no mesmo
       planejado → um único `TreinoRealizado` do atleta na data, um vínculo, as duas respostas 200 com o
       mesmo `treinoRealizadoId`; terceira chamada depois (retry) → 200 igual; `@Version` do planejado
       incrementado uma vez só (a segunda não regravou); um único `TreinoRegistradoEvent` tratado pelo
       `WorkoutAnalysisListener` (D18, m1)
+      2026-12-22: `AtletaTreinoExecucaoIT.concorrencia`; o evento é contado por um ouvinte de teste `AFTER_COMMIT` (spy do `WorkoutAnalysisListener` não funciona no proxy `@Async`). Sem o `refresh` depois do `lockRow` o teste falha (mutação conferida).
 - [ ] 1.26 Teste: "Como foi?" com os cinco sinais (D17, C6, A9).
       verify: `FeedbackTreinoInputDto` com dor, fadiga, sono e recuperação grava as quatro colunas;
       valor 0 ou 11 → 400; sem RPE → 400 como hoje; segundo envio sem os quatro os limpa (substitui
@@ -194,24 +198,25 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 1.27 Teste: aderência diária com mais de um planejado e um `PARCIAL` (D15, A7f).
       verify: dois planejados no dia (`PARCIAL` 0,5 + um com realizado vinculado) e um avulso →
       `treinosRealizados` 1.5, `percentual` 75.0; sem o avulso, o mesmo valor
-- [ ] 1.29 Teste: "Concluí" vincula o avulso do dia (R5, D22, N14).
+- [x] 1.29 Teste: "Concluí" vincula o avulso do dia (R5, D22, N14).
       verify: planejado `PENDENTE` + avulso importado na mesma data, tipo compatível, `AMBIGUO` →
       `concluir` 200 com `treinoRealizadoId` = id do avulso; contagem de `tb_treino_realizado` do atleta
       inalterada; avulso com `treino_planejado_id`, `VINCULADO_MANUAL`, `reconciledBy` = atleta,
       duração e distância originais; evento `TreinoReconciliacao` `VINCULAR_MANUALMENTE` com
       `ATLETA_CONCLUIU`; o mesmo com `NAO_PLANEJADO` do sistema e com `PENDENTE`; segunda chamada → 200
       com o mesmo id; "Como foi?" nesse id grava os cinco sinais
-- [ ] 1.30 Teste: escolha determinística e elegibilidade do avulso (D22, N14b, N14c).
+      2026-12-22: falta só o trecho "Como foi?" com os cinco sinais nesse id, que depende da 2.7 (fora da seção A); o id devolvido é o do avulso.
+- [x] 1.30 Teste: escolha determinística e elegibilidade do avulso (D22, N14b, N14c).
       verify: dois elegíveis com scores diferentes → vincula o de maior score; scores iguais → o de
       `criadoEm` mais antigo; mesmo `criadoEm` → menor `id`; o outro segue sem vínculo. Não elegíveis,
       cada um sozinho no dia → `concluir` cria realizado novo com duração e distância prescritas e o
       avulso não muda: tipo incompatível, `CANCELADO`, data de ontem, `NAO_PLANEJADO` com `reconciledBy`
       de treinador, de outro atleta
-- [ ] 1.31 Teste: parcial com avulso no dia não vincula (D22, N15).
+- [x] 1.31 Teste: parcial com avulso no dia não vincula (D22, N15).
       verify: planejado `PENDENTE` + avulso elegível → `parcial` com fração 0,5 → planejado `PARCIAL`
       0.500 sem vínculo; avulso sem `treino_planejado_id` e com o mesmo `reconciliationStatus`;
       aderência diária do dia 0.5 / 50.0; `linkManually` do treinador depois promove (1.22)
-- [ ] 1.10 Teste: falha no meio da conclusão não deixa estado nem realizado (N5); prova concluída
+- [x] 1.10 Teste: falha no meio da conclusão não deixa estado nem realizado (N5); prova concluída
       mantém os campos de prova (N7).
 - [ ] 1.11 Teste: pulo do dia recusado em `PARCIAL` (N8, R9); conclusão concorrente com o fechamento
       semanal não perde o estado.
@@ -220,14 +225,14 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 ## 2. GREEN — backend
 
-- [ ] 2.1 Escrita de conclusão no serviço de treino do atleta com vínculo.
-- [ ] 2.2 Regra de visibilidade aplicada ao vínculo por conclusão e ao match manual.
-- [ ] 2.9 Migration `V126__add_fracao_execucao_to_treino_planejado.sql`: `fracao_execucao NUMERIC(4,3)
+- [x] 2.1 Escrita de conclusão no serviço de treino do atleta com vínculo.
+- [x] 2.2 Regra de visibilidade aplicada ao vínculo por conclusão e ao match manual.
+- [x] 2.9 Migration `V126__add_fracao_execucao_to_treino_planejado.sql`: `fracao_execucao NUMERIC(4,3)
       NULL` em `tb_treino_planejado`, sem default e sem backfill; campo no `TreinoPlanejado` (DoR (d),
       D10).
       verify: Flyway aplica no `clean verify`; coluna nula e `numeric(4,3)` no schema; nenhum
       `UPDATE` na migration; V126 ainda livre em `develop` no momento do PR
-- [ ] 2.3 Escrita de `PARCIAL` + fração pela tela, declarada pelo atleta, só no planejado, sem criar
+- [x] 2.3 Escrita de `PARCIAL` + fração pela tela, declarada pelo atleta, só no planejado, sem criar
       `TreinoRealizado` (DoR (e)); usa a coluna da 2.9. A importação não grava `PARCIAL`.
       verify: 1.3 e 1.16 verdes
 - [ ] 2.4 Aderência diária e `AdherenceCalculator` leem o status `PARCIAL` e a fração do planejado
@@ -266,21 +271,22 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       (log estruturado, sem schema novo) `atletaId`, `treinoId`, a fração anterior e o ator; `addTreino` e `marcarTreinoPerdido` do atleta recusam `PARCIAL` com
       `DomainRuleViolationException`.
       verify: 1.22 e 1.23 verdes
-- [ ] 2.15 `concluir` vincula o avulso elegível do dia (D22): consulta nova em
+- [x] 2.15 `concluir` vincula o avulso elegível do dia (D22): consulta nova em
       `TreinoRealizadoRepository` (atleta, tenant, `dataTreino`, `treinoPlanejado` nulo, não
       `CANCELADO`); tipo por `ActivityTypeCompatibilityMatrix` e exclusão do `NAO_PLANEJADO` triado por
       humano em Java; ordem por `MatchingScoreCalculator` desc, `criadoEm`, `id`; vínculo pelo bloco do
       `linkManually` (status `VINCULADO_MANUAL`, auditoria `ATLETA_CONCLUIU`, `reprocessar`) dentro do
       `@Transactional` e do lock da 2.13; `parcial` não consulta avulsos.
       verify: 1.5, 1.29, 1.30 e 1.31 verdes; 1.25 continua verde
-- [ ] 2.12 Endpoints `POST /api/v1/atletas/me/treinos/hoje/concluir` e `.../hoje/parcial` em
+      2026-12-22: o bloco do `linkManually` foi dividido: lado do planejado em `TreinoService.vincularPlanejado` (o mesmo do registro manual), lado do realizado em `ManualReconciliationService.registrarVinculoPorConclusao`; o `setStatusSincronizacao(SINCRONIZADO)` do planejado, que o D22 não lista, não é aplicado.
+- [x] 2.12 Endpoints `POST /api/v1/atletas/me/treinos/hoje/concluir` e `.../hoje/parcial` em
       `AtletaTreinoController`, no padrão de `pularTreinoHoje` (`@PreAuthorize("hasAnyRole('ATLETA','ADMIN')")`,
       `@ApiResponses` 200/400/401/403/404/409/422); `ExecucaoParcialInputDto`; `TreinoHojeDto` com
       `fracaoExecucao` e `treinoRealizadoId`; serviço em `AtletaTreinoHojeServiceImpl` com um
       `@Transactional` só, reaproveitando o bloco de vínculo de `TreinoServiceImpl.java:663-672`
       extraído (D17, D18).
       verify: 1.1, 1.2, 1.3, 1.16, 1.24 verdes
-- [ ] 2.13 `TreinoPlanejadoRepository.lockRow(id, tenantId)` nativo (`select id from tb_treino_planejado
+- [x] 2.13 `TreinoPlanejadoRepository.lockRow(id, tenantId)` nativo (`select id from tb_treino_planejado
       where id = :id and tenant_id = :tenantId for no key update`), no padrão de
       `AtletaRepository.lockRow`; `concluir` e `parcial`, nessa ordem: `planejadoDeHoje` → `lockRow` →
       `entityManager.refresh(tp)` → reavaliar o estado (D18; M-A da rodada 2: nada de `@Lock` em
