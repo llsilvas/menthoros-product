@@ -120,16 +120,16 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `ALTA`) e 3 `PERDIDO` + 1 `PARCIAL` → item `ALTA` com "Treinos perdidos (14d)" = 3 e "Treinos
       parciais (14d)" = 1, `sourceRules` sem `PARCIAL`; no evaluator, `avaliarAderencia(1, 1)` → `MEDIA`
       com as duas evidências = 1
-- [ ] 1.7 Teste: atividade importada em dia de treino planejado fica `REALIZADO`, nunca `PARCIAL` (A8).
+- [x] 1.7 Teste: atividade importada em dia de treino planejado fica `REALIZADO`, nunca `PARCIAL` (A8).
 - [ ] 1.8 Teste: o "Como foi?" aceita os cinco sinais (RPE, dor, fadiga, sono, recuperação) e o
       realizado de conclusão direta aceita o relato; o readiness lê o RPE (A9); sem RPE, o fator vem
       ausente, não zero (A9b).
-- [ ] 1.9 Teste de regressão: a conciliação automática existente continua vinculando planejado
+- [x] 1.9 Teste de regressão: a conciliação automática existente continua vinculando planejado
       `PENDENTE` e não duplica ao reprocessar (A8b). Não é escrita nova.
       verify: atividade importada compatível com planejado `PENDENTE` → `VINCULADO_AUTOMATICO`,
       planejado `REALIZADO`; reprocessar a mesma atividade (mesmo `externalId`) não cria segundo
       realizado nem segundo vínculo
-- [ ] 1.13 Teste: registro manual na data e tipo de um planejado em `PARCIAL` não casa com ele (DoR (a),
+- [x] 1.13 Teste: registro manual na data e tipo de um planejado em `PARCIAL` não casa com ele (DoR (a),
       D7, N9, R11).
       verify: realizado manual gravado com `treino_planejado_id` nulo; planejado segue `PARCIAL` com a
       mesma `fracao_execucao`; com o mesmo planejado em `PENDENTE` o match continua vinculando
@@ -163,22 +163,24 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       verify: janela fechada com 2 cumpridos, 1 `PARCIAL` 0,5 e 1 falta → `cumpridos` 2.5 e
       `aderencia` = 2,5 ÷ 3,5 (0,714…, sem arredondar); `ProgressaoHistoricoResumo.treinosCumpridos`
       2.5; asserções existentes de `ProgressaoTreinoServiceImplTest` ajustadas só no tipo (3 → 3.0)
-- [ ] 1.21 Teste: conciliação automática não escolhe `PARCIAL` (D16, N11).
+- [x] 1.21 Teste: conciliação automática não escolhe `PARCIAL` (D16, N11).
       verify: `CandidateSelector.buscarCandidatos` com um `PARCIAL` compatível na janela não o devolve;
       pelos três caminhos (`IntervalsIcuActivityPersister`, `FitWorkoutReconciler`,
       `DailyActivitySyncSchedulerImpl`), atividade no dia de um `PARCIAL` 0,5 único → realizado
       `NAO_PLANEJADO` sem vínculo, planejado `PARCIAL` com `fracao_execucao` 0.500, aderência do dia 50%;
       com um `PENDENTE` compatível ao lado, o `PENDENTE` continua candidato
-- [ ] 1.22 Teste: treinador promove `PARCIAL` (D16, N12).
+      2026-12-22: seletor (`CandidateSelectorTest`), seletor + executor reais (`ReconciliacaoParcialTest`), scheduler (`DailyActivitySyncSchedulerImplCharacterizationTest`) e FIT ponta a ponta (`GarminActivityIngestionIT`). O caminho intervals.icu não tem teste próprio: chama o mesmo `buscarCandidatos` → `executar`. A aderência do dia 50% não é reafirmada aqui (a data do FIT fica fora da janela da aderência diária); é o caso da 1.19.
+- [x] 1.22 Teste: treinador promove `PARCIAL` (D16, N12).
       verify: `ManualReconciliationServiceImpl.linkManually` sobre `PARCIAL` 0,5 → planejado
       `REALIZADO`, vínculo gravado, `fracao_execucao` nula, `reasonText` da auditoria com "0.500";
       `addTreino` (`marcar-realizado`) como treinador sobre `PARCIAL` → mesmo resultado; como atleta →
       422, nenhum realizado criado, planejado intacto
-- [ ] 1.23 Teste: `marcarTreinoPerdido` sobre `PARCIAL` por papel (D16, D17, N12b; DoR 2026-12-22).
+- [x] 1.23 Teste: `marcarTreinoPerdido` sobre `PARCIAL` por papel (D16, D17, N12b; DoR 2026-12-22).
       verify: atleta → 422, planejado `PARCIAL` com `fracao_execucao` 0.500; treinador → planejado
       `PERDIDO`, `fracao_execucao` nula, log estruturado capturado (`OutputCaptureExtension`) com
       `atletaId`, `treinoId` (id do planejado), fração anterior "0.500" e ator (id do treinador); na fila, "Treinos perdidos (14d)" = 1 depois da marcação do treinador; `PENDENTE`
       continua virando `PERDIDO` para os dois
+      2026-12-22: "Treinos perdidos (14d)" = 1 não é observável na fila: 1 `PERDIDO` é `MEDIA`, que não chega à fila (D19). O IT usa 2 `PERDIDO` anteriores + o `PARCIAL`: antes, nenhum item `ADERENCIA`; depois da marcação do treinador, item com "Treinos perdidos (14d)" = 3.
 - [x] 1.24 Teste de controller: contrato de `concluir` e `parcial` (D17, C1 a C5).
       verify: `@WebMvcTest` (ou IT) com JWT de atleta: cada linha da tabela de transições do D17
       responde o código e a mensagem dela; papel `TECNICO` → 403; sem token → 401; `etapasConcluidas`
@@ -218,11 +220,12 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       aderência diária do dia 0.5 / 50.0; `linkManually` do treinador depois promove (1.22)
 - [x] 1.10 Teste: falha no meio da conclusão não deixa estado nem realizado (N5); prova concluída
       mantém os campos de prova (N7).
-- [ ] 1.11 Teste: pulo do dia recusado em `PARCIAL` (N8, R9); conclusão concorrente com o fechamento
+- [x] 1.11 Teste: pulo do dia recusado em `PARCIAL` (N8, R9); conclusão concorrente com o fechamento
       semanal não perde o estado.
+      2026-12-22: concorrência determinística em `AtletaTreinoExecucaoIT`: o fechamento lê `PENDENTE`, a conclusão comita, o `marcarTreinosPerdidos` do fechamento falha por `@Version` (`OptimisticLockingFailureException`) e o planejado fica `REALIZADO` com um realizado. O fechamento sobre um `PARCIAL` de hoje não o toca.
 - [x] 1.12 Teste: readiness com vários realizados no mesmo dia lê o RPE da regra determinística
       definida (R7).
-      2026-12-22: regra fixada pela engenharia (a spec não a definia): último dia com treino; nele, o realizado mais recente com RPE (`criadoEm`, depois `id`); dia sem RPE → fator ausente (A9b), sem herdar de dia anterior.
+      2026-12-23: regra confirmada pelo fundador. 2026-12-22: regra fixada pela engenharia (a spec não a definia): último dia com treino; nele, o realizado mais recente com RPE (`criadoEm`, depois `id`); dia sem RPE → fator ausente (A9b), sem herdar de dia anterior.
 
 ## 2. GREEN — backend
 
@@ -254,24 +257,25 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `calcularSemana` com um `PARCIAL` mostra contagem inteira (minor da re-revisão do DoR).
       verify: 1.18 verde; `CoachDashboardServiceImpl` e `CoachAthleteProfileServiceImpl` compilam sem
       mudança de regra; `clean verify` verde
-- [ ] 2.5 `CandidateSelector.buscarCandidatos` descarta planejado em `PARCIAL`, depois do filtro de
+- [x] 2.5 `CandidateSelector.buscarCandidatos` descarta planejado em `PARCIAL`, depois do filtro de
       ocupação; o comentário "Critério é o vínculo" passa a dizer por que o `PARCIAL` é a exceção
       (D16). O vínculo automático já existe e não muda; visibilidade é do GAP-159.
       verify: 1.7, 1.9 e 1.21 verdes
 - [ ] 2.7 `FeedbackTreinoInputDto` e `AtletaTreinoFeedbackServiceImpl` aceitam dor, fadiga, sono e
       recuperação além do RPE (A9; contrato no D17).
       verify: 1.8 e 1.26 verdes
-- [ ] 2.8 Re-match manual mantém `PARCIAL` fora de `statusesElegiveis` (`TreinoServiceImpl.java:632-633`),
+- [x] 2.8 Re-match manual mantém `PARCIAL` fora de `statusesElegiveis` (`TreinoServiceImpl.java:632-633`),
       com a regra declarada em comentário curto (DoR (a), N9, R11).
       verify: 1.13 verde
-- [ ] 2.6 Pulo do dia recusa `PARCIAL` (N8).
+- [x] 2.6 Pulo do dia recusa `PARCIAL` (N8).
       verify: 1.11 verde
-- [ ] 2.11 Escritores manuais diante do `PARCIAL` (D16): `linkManually` e `addTreino` (treinador)
+- [x] 2.11 Escritores manuais diante do `PARCIAL` (D16): `linkManually` e `addTreino` (treinador)
       promovem com `fracao_execucao = null` e a fração anterior no `reasonText`; `marcarTreinoPerdido`
       (treinador, `atletaResolver.atuaComoTreinador()`) grava `PERDIDO`, `fracao_execucao = null` e loga
       (log estruturado, sem schema novo) `atletaId`, `treinoId`, a fração anterior e o ator; `addTreino` e `marcarTreinoPerdido` do atleta recusam `PARCIAL` com
       `DomainRuleViolationException`.
       verify: 1.22 e 1.23 verdes
+      2026-12-22: `addTreino` do treinador audita a promoção por `ManualReconciliationService.registrarPromocaoDoParcial` (realizado `VINCULADO_MANUAL`, `MANUAL_LINK`, fração anterior no `reasonText`); o ator do log e da auditoria é o `sub` do JWT (`AuthenticatedPrincipalResolver`), o mesmo `actorId` do `linkManually`. Mensagem do 422: "Execução parcial já declarada".
 - [x] 2.15 `concluir` vincula o avulso elegível do dia (D22): consulta nova em
       `TreinoRealizadoRepository` (atleta, tenant, `dataTreino`, `treinoPlanejado` nulo, não
       `CANCELADO`); tipo por `ActivityTypeCompatibilityMatrix` e exclusão do `NAO_PLANEJADO` triado por
