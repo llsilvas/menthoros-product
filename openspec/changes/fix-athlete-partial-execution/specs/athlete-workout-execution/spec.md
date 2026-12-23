@@ -71,8 +71,10 @@ valor novo em `TreinoExecucaoStatus`. A fração vive em `tb_treino_planejado.fr
 - **Then** com fração 0,5, um único planejado no dia e nenhum `PERDIDO` em 14 dias, a aderência do
   dia é 50%, o `AdherenceCalculator` (quatro semanas, semanal, progressão) conta 0,5 cumprido nesse
   treino, e a fila não gera sinal `ADERENCIA` para o atleta
-- **And** com um `PERDIDO` a mais na janela, o sinal sai `MEDIA` com as evidências "Treinos perdidos
-  (14d)" = 1 e "Treinos parciais (14d)" = 1: o `PARCIAL` nunca entra na contagem de perdidos
+- **And** com um `PERDIDO` a mais na janela, o sinal avaliado é `MEDIA` com as evidências "Treinos
+  perdidos (14d)" = 1 e "Treinos parciais (14d)" = 1: o `PARCIAL` nunca entra na contagem de perdidos
+- **And** como a fila só exibe severidade `ALTA` ou maior, o atleta só aparece nela com 3 `PERDIDO`
+  (item `ALTA`, "Treinos perdidos (14d)" = 3 e "Treinos parciais (14d)" = 1)
 
 > Exceção declarada ao "não altera fórmula de aderência": `MetricasAdesaoService` (aderência diária) e
 > `AdherenceCalculator` leem a fração.
@@ -81,8 +83,10 @@ valor novo em `TreinoExecucaoStatus`. A fração vive em `tb_treino_planejado.fr
 - **Given** um atleta com treinos `PARCIAL` nos últimos 14 dias e nenhum `PERDIDO`
 - **When** a fila de atenção do treinador avalia o atleta
 - **Then** nenhum sinal `ADERENCIA` é gerado
-- **And** com 1 `PERDIDO` e 2 `PARCIAL` na janela, o sinal sai com severidade `MEDIA` (só `PERDIDO`
-  conta) e a razão lista os dois separados
+- **And** com 1 `PERDIDO` e 2 `PARCIAL` na janela, o sinal avaliado sai com severidade `MEDIA` (só
+  `PERDIDO` conta) e a razão lista os dois separados
+- **And** com 2 `PERDIDO` e 1 `PARCIAL` o sinal é `MEDIA`, abaixo do corte de exibição, e o atleta não
+  aparece na fila (antes desta change os três somavam e o item saía `ALTA`)
 
 #### Scenario: A7c — percentual com fração continua inteiro
 - **Given** uma semana com 4 treinos planejados: 1 cumprido, 1 `PARCIAL` com fração 0,5 e 2 `PERDIDO`
@@ -93,14 +97,17 @@ valor novo em `TreinoExecucaoStatus`. A fração vive em `tb_treino_planejado.fr
 #### Scenario: A7d — contagem de feitos com decimal (mudança de contrato)
 - **Given** a mesma semana do A7c (1 cumprido, 1 `PARCIAL` 0,5, 2 `PERDIDO`)
 - **When** `GET` da aderência semanal e o perfil do atleta (aderência de quatro semanas) são lidos
-- **Then** o JSON traz `"totalRealizado": 1.5` e `"realizado": 1.5`, com `"totalPlanejado": 4`,
+- **Then** o JSON traz `totalRealizado` e `realizado` com valor 1.5 (serializados `1.500`), com `"totalPlanejado": 4`,
   `"planejado": 4` e `"percentual": 38`
-- **And** numa semana sem parcial, com 2 cumpridos, a contagem sai `2.0`
+- **And** numa semana sem parcial, com 2 cumpridos, a contagem vale 2 (serializada `2.000`)
+- **And** a contagem não é arredondada na API: quatro semanas com um `PARCIAL` 0,25 cada somam 1,0 no
+  app do atleta, não 1,2
 - **And** o app do atleta mostra "1,5 de 4" e, sem parcial, "2 de 4" (inteiro sem casa decimal)
 
 > Mudança de contrato declarada no proposal ("Impacto de contrato"): `Aderencia4SemanasDto.realizado`,
 > `AderenciasSemanalDto.totalRealizado` e `DiaAdesaoDto.treinosRealizados` passam de inteiro a decimal
-> (`BigDecimal` escala 1). `AderenciaJanela` é interno: a fração entra na razão `aderencia` sem
+> (`BigDecimal` escala 3, a da fração, sem arredondar; o arredondamento a uma casa é do formatador do
+> front). `AderenciaJanela` é interno: a fração entra na razão `aderencia` sem
 > arredondamento (design D14).
 
 #### Scenario: A7e — dia com parcial e avulso vale a fração
@@ -142,6 +149,8 @@ visível da data.
 - **Then** o `PARCIAL` não é candidato: a atividade fica sem vínculo a ele (`NAO_PLANEJADO` se não
   houver outro candidato)
 - **And** o planejado continua `PARCIAL` com a mesma fração, e a aderência do dia continua 50%
+- **And** a atividade fica na lista de pendentes do treinador até ele vincular à mão ou ignorar
+  (limite declarado; vincular à mão promove o `PARCIAL`)
 
 ### Requirement: Só o treinador promove um parcial
 

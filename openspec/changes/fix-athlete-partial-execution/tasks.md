@@ -13,6 +13,13 @@ recusada e "Concluí" com prescrito; alterado: o treinador pode marcar `PERDIDO`
 2.11 reescritas); R5: "Concluí" vincula o avulso do dia (design D22; tasks 1.29 a 1.31, 2.15; 1.5
 reescrita). Residual do R5 (concluir → importar) aberto nesta rodada; decidido abaixo.
 
+DoR 2026-12-22 rodada 2: spec-reviewer NOT READY (M-A) sobre d3aaafb1; Codex interrompido e
+dispensado — correções aplicadas (M-A: lock por `lockRow` + `refresh`, D18, 2.13, 1.25; m1: evento
+`AFTER_COMMIT` registrado no D18; m2: avulso na lista de pendentes como limite declarado, D22 e N11;
+P1: `MEDIA` não chega à fila, critérios de 1.6, 1.14, A7 e A7b realinhados, D19; P2: contagens sem
+arredondar na API, escala 3, D13, 1.18, 2.10, 3.7, 3.8; P3: tabela D16 conferida completa, linha do
+mapper).
+
 DoR 2026-12-22, resíduo R5 e auditoria da fração (fundador): concluir → importar fica limite declarado
 com change derivada sugerida `dedup-concluir-importar-reconciliacao` (1.5 não testa essa ordem); a
 fração anterior do `PARCIAL` marcado `PERDIDO` pelo treinador fica em log estruturado, sem schema novo
@@ -54,7 +61,8 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       realizado do dia), contra a fração e contra divergência = 0 (A7, A10).
       — 2026-12-22: decidido pelo fundador. (i) contagens de feitos decimais ("1,5 de 4"), mudança de
       contrato em `Aderencia4SemanasDto.realizado`, `AderenciasSemanalDto.totalRealizado` e
-      `DiaAdesaoDto.treinosRealizados` (`BigDecimal` escala 1); percentual segue inteiro; emenda (f).
+      `DiaAdesaoDto.treinosRealizados` (`BigDecimal`; escala 1 na decisão, corrigida para escala 3 sem
+      arredondar no DoR rodada 2, P2, design D13); percentual segue inteiro; emenda (f).
       (ii) a fração entra em `AderenciaJanela.aderencia` sem arredondamento; `cumpridos` vira `double`
       interno, sem exposição. (iii) dia com `PARCIAL` vale a fração (ou 0,5) mesmo com avulso; (a) e (e)
       mantidos. Design D13 a D15; spec A7c, A7d, A7e; proposal "Impacto de contrato"; tamanho M → L.
@@ -99,9 +107,11 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 1.6 Teste: divergência aderência × fila = 0 para um `PARCIAL` (A7, design D19).
       verify: `PARCIAL` 0,5, único do dia, nenhum `PERDIDO` em 14 dias → aderência diária do dia 50%,
       `AdherenceCalculator` soma 0,5 (quatro semanas, semanal, progressão) e
-      `CoachAttentionQueueService` não devolve sinal `ADERENCIA` para o atleta; com +1 `PERDIDO` →
-      `MEDIA`, evidência "Treinos perdidos (14d)" = 1 e "Treinos parciais (14d)" = 1, `sourceRules`
-      sem `PARCIAL`
+      `avaliarAderencia(0, 1)` vazio; na fila (`CoachAttentionQueueService`, que só exibe severidade
+      ≥ `ALTA`, D19), 2 `PERDIDO` + 1 `PARCIAL` → nenhum item `ADERENCIA` (com o `PARCIAL` contando seria
+      `ALTA`) e 3 `PERDIDO` + 1 `PARCIAL` → item `ALTA` com "Treinos perdidos (14d)" = 3 e "Treinos
+      parciais (14d)" = 1, `sourceRules` sem `PARCIAL`; no evaluator, `avaliarAderencia(1, 1)` → `MEDIA`
+      com as duas evidências = 1
 - [ ] 1.7 Teste: atividade importada em dia de treino planejado fica `REALIZADO`, nunca `PARCIAL` (A8).
 - [ ] 1.8 Teste: o "Como foi?" aceita os cinco sinais (RPE, dor, fadiga, sono, recuperação) e o
       realizado de conclusão direta aceita o relato; o readiness lê o RPE (A9); sem RPE, o fator vem
@@ -115,7 +125,8 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       D7, N9, R11).
       verify: realizado manual gravado com `treino_planejado_id` nulo; planejado segue `PARCIAL` com a
       mesma `fracao_execucao`; com o mesmo planejado em `PENDENTE` o match continua vinculando
-- [ ] 1.14 Teste: sinal `ADERENCIA` com `PARCIAL` na janela (DoR (b), D8, A7b).
+- [ ] 1.14 Teste unitário de `CoachAttentionSignalEvaluator.avaliarAderencia` com `PARCIAL` na janela
+      (DoR (b), D8, A7b; `MEDIA` não chega à fila, D19).
       verify: só `PARCIAL` em 14 dias → nenhum sinal; 1 `PERDIDO` + 2 `PARCIAL` → `MEDIA` e razão com
       os dois separados; 3 `PERDIDO` + `PARCIAL` → `ALTA`
 - [ ] 1.15 Teste: `PARCIAL` com `fracao_execucao` nula vale 0,5 (DoR (c), D9, N10).
@@ -130,8 +141,9 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `Aderencia4SemanasDto` e `AderenciasSemanalDto`; JSON serializado com `percentual` inteiro
 - [ ] 1.18 Teste de contrato: contagens de feitos decimais (DoR 0.2c, D13, A7d).
       verify: no cenário da 1.17, JSON de `AtletaProgressController` (aderência semanal) com
-      `"totalRealizado":1.5` e do perfil do coach com `"realizado":1.5`; semana sem parcial com 2
-      cumpridos → `2.0`; fração 1/3 (0,333) somada a 1 cumprido → `1.3`, sem ruído de ponto flutuante;
+      `totalRealizado` = 1.5 e do perfil do coach com `realizado` = 1.5 (valor numérico; serializado
+      `1.500`); semana sem parcial com 2 cumpridos → 2 (`2.000`); fração 1/3 (0,333) somada a 1 cumprido
+      → `1.333`, sem arredondar e sem ruído de ponto flutuante;
       `DiaAdesaoDto.treinosRealizados` serializado como decimal; o mesmo conjunto de campos de antes
 - [ ] 1.19 Teste: dia com `PARCIAL` 0,5 e avulso manual no mesmo dia vale 0,5 na aderência diária
       (DoR 0.2c, D15, A7e).
@@ -167,7 +179,9 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 1.25 Teste: idempotência sob concorrência real (N2, R6, D18).
       verify: IT em PostgreSQL (`TestcontainersConfiguration`), duas threads chamam `concluir` no mesmo
       planejado → um único `TreinoRealizado` do atleta na data, um vínculo, as duas respostas 200 com o
-      mesmo `treinoRealizadoId`; terceira chamada depois (retry) → 200 igual
+      mesmo `treinoRealizadoId`; terceira chamada depois (retry) → 200 igual; `@Version` do planejado
+      incrementado uma vez só (a segunda não regravou); um único `TreinoRegistradoEvent` tratado pelo
+      `WorkoutAnalysisListener` (D18, m1)
 - [ ] 1.26 Teste: "Como foi?" com os cinco sinais (D17, C6, A9).
       verify: `FeedbackTreinoInputDto` com dor, fadiga, sono e recuperação grava as quatro colunas;
       valor 0 ou 11 → 400; sem RPE → 400 como hoje; segundo envio sem os quatro os limpa (substitui
@@ -222,8 +236,8 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       verify: 1.6, 1.14, 1.15, 1.17, 1.19 e 1.20 verdes
 - [ ] 2.10 Contagens de feitos decimais nos DTOs (DoR 0.2c, D13): `Aderencia4SemanasDto.realizado`,
       `AderenciasSemanalDto.totalRealizado` e `DiaAdesaoDto.treinosRealizados` passam a `BigDecimal`,
-      soma sobre a fração cheia e `setScale(1, RoundingMode.HALF_UP)` na saída, como
-      `SeasonPlanServiceImpl.java:393-397`; `@Schema` com exemplo `1.5`; visão da assessoria grava
+      soma sobre a fração cheia, escala 3 (`setScale(3)`), sem arredondar na API (D13, P2 da rodada 2);
+      `@Schema` com exemplo `1.5`; visão da assessoria grava
       `BigDecimal.ZERO`; `SemanaAdesaoDto` não muda.
       verify: 1.18 verde; `CoachDashboardServiceImpl` e `CoachAthleteProfileServiceImpl` compilam sem
       mudança de regra; `clean verify` verde
@@ -259,8 +273,11 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `@Transactional` só, reaproveitando o bloco de vínculo de `TreinoServiceImpl.java:663-672`
       extraído (D17, D18).
       verify: 1.1, 1.2, 1.3, 1.16, 1.24 verdes
-- [ ] 2.13 `TreinoPlanejadoRepository.findByIdForUpdate` com `@Lock(PESSIMISTIC_WRITE)`; `concluir` e
-      `parcial` reavaliam o estado depois do lock (D18).
+- [ ] 2.13 `TreinoPlanejadoRepository.lockRow(id, tenantId)` nativo (`select id from tb_treino_planejado
+      where id = :id and tenant_id = :tenantId for no key update`), no padrão de
+      `AtletaRepository.lockRow`; `concluir` e `parcial`, nessa ordem: `planejadoDeHoje` → `lockRow` →
+      `entityManager.refresh(tp)` → reavaliar o estado (D18; M-A da rodada 2: nada de `@Lock` em
+      `@Query` nem `refresh(tp, PESSIMISTIC_WRITE)`, que devolvem o estado anterior à trava).
       verify: 1.25 verde; `clean verify` verde
 - [ ] 2.14 Fila: `contarNaoCumpridos` conta só `PERDIDO`, contagem separada de `PARCIAL`,
       `avaliarAderencia(long perdidos, long parciais)` com razão, evidências e `sourceRules` do D19.
@@ -282,13 +299,16 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 3.5 Teste de componente: treino já pulado não oferece "Concluí o treino" (N3).
 - [ ] 3.7 Formatador de contagem PT-BR em `src/utils/` (DoR 0.2c, D13):
       `toLocaleString('pt-BR', { maximumFractionDigits: 1 })`.
-      verify: teste unitário: 1.5 → "1,5"; 2 → "2"; 2.0 vindo do JSON → "2"; 0.5 → "0,5"; 1.3 → "1,3"
+      verify: teste unitário: 1.5 → "1,5"; 2 → "2"; 2.0 vindo do JSON → "2"; 0.5 → "0,5"; 1.3 → "1,3"; 1.333 → "1,3"; 1.500 do JSON → "1,5";
+      0.04 → "0"; 0.1 + 0.2 → "0,3"
 - [ ] 3.8 App do atleta: tipos e exibição das contagens decimais (D13, A7d). Comentário em
       `types/AthleteProgress.ts:34` e `types/Metricas.ts:73` dizendo que a contagem pode ser
       fracionária; `AdherenceBlock.tsx:17` ("x de y") e `:30` ("x/y") usam o formatador da 3.7;
-      `buildProgressReadings.ts:131` soma sem arredondar.
+      `buildProgressReadings.ts:131` soma sem arredondar e a soma exibida passa pelo formatador.
       verify: teste de componente de `AdherenceBlock` com semanas 1,5 e 1 de 2 → "2,5 de 4" e "1,5/2";
-      sem parcial → "2 de 4"; teste de `buildAdherenceReading` com `totalRealizado` 1.5;
+      sem parcial → "2 de 4"; teste de `buildAdherenceReading` com `totalRealizado` 1.5; quatro semanas
+      com `totalRealizado` 0.25 e 4 planejados cada → `realizado` 1 e `percentual` 6 (não 1,2 e 8);
+      semanas 0.1 e 0.2 → exibe "0,3";
       `npm run lint && npm run build && npm run test:run` verde
 - [ ] 3.9 App do treinador: tipos e exibição das contagens decimais (D13; C1 decidido em 2026-12-22:
       só formatação, sem UI nova de fração). `types/AtletaPerfilCoach.ts:21` e `:31`, `types/CoachInbox.ts:49` e

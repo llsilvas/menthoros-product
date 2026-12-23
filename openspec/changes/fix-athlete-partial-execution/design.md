@@ -197,25 +197,35 @@ O fundador decidiu "contagem com decimal": o atleta e o treinador veem "1,5 de 4
   Na visão da assessoria (`getAdesaoDiariaAssessoria`, que grava `0` nesse campo) vira
   `BigDecimal.ZERO`, sem outra mudança.
 
-**Tipo.** `BigDecimal` com escala 1, arredondado `HALF_UP` só na saída: a soma é feita sobre as
-frações cheias (`NUMERIC(4,3)`, D10) e o `setScale(1, RoundingMode.HALF_UP)` vem no fim, como no volume
-semanal (`SeasonPlanServiceImpl.java:393-397`: soma `BigDecimal` por semana e escala 1 na saída). O
-código usa `Double` para razões e percentuais (`DiaAdesaoDto.percentual`,
+**Tipo.** `BigDecimal` com escala 3, a da fração (`NUMERIC(4,3)`, D10), **sem arredondar na API**: a
+soma de valores de escala 3 é exata, e o arredondamento a uma casa é só de exibição, no formatador do
+front. O código usa `Double` para razões e percentuais (`DiaAdesaoDto.percentual`,
 `SemanaAdesaoDiariaDto.percentualGeral`, `AderenciaJanela.aderencia`) e `BigDecimal` para quantidade
 somada e exposta (`CoachAtletaResumoDto.weeklyVolume`, `DistanceSummaryDto`); a contagem é do
-segundo tipo. Com `BigDecimal` escala 1 o JSON sai `1.5` e `2.0`, sem ruído de ponto flutuante
-(`1.3330000000000002`) quando a fração é 1/3. O percentual usa a soma sem escala
-(`soma.doubleValue() * 100.0 / total`), para que a escala 1 da contagem não mude o percentual.
+segundo tipo. Com `BigDecimal` o JSON sai sem ruído de ponto flutuante (`1.333`, não
+`1.3330000000000002`) quando a fração é 1/3; `setScale(3)` garante a escala também nas semanas só com
+inteiros (JSON `2.000`, valor 2). O percentual usa a mesma soma (`soma.doubleValue() * 100.0 / total`).
+*Corrigido no DoR 2026-12-22 rodada 2 (pista P2 do Codex, conferida):* a versão anterior arredondava a
+escala 1 (`HALF_UP`) na saída, mas o app do atleta soma as quatro contagens semanais
+(`buildProgressReadings.ts:130-132`) e calcula o percentual de quatro semanas a partir dessa soma.
+Com escala 1, quatro semanas de um `PARCIAL` 0,25 cada dariam 0,3 × 4 = 1,2 em vez de 1,0, e o
+percentual de 16 planejados sairia 8% em vez de 6%; uma semana só com um `PARCIAL` 0,04 sairia `0.0`
+e o `totalRealizado > 0` de `diagnosisChartsAdapters.ts:84` e `:134` (treinador) a trataria como semana
+sem treino. Sem arredondar na API, as somas do front partem do valor cheio. Decisão de engenharia: o
+que o atleta e o treinador veem continua "1,5 de 4" (o formatador arredonda a uma casa).
 
 **Contrato.** Mudança de contrato declarada no proposal ("Impacto de contrato"). Para o front o campo
-continua `number`; o que muda é poder vir fracionário. Teste de contrato assere o JSON `1.5`.
+continua `number`; o que muda é poder vir fracionário. Teste de contrato assere o valor numérico
+(`1.5`, serializado `1.500`).
 
 **Front.** Um formatador de contagem PT-BR em `src/utils/` (o app do atleta não importa
 `features/coach/adapters/format.ts`): `v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })`, que
 dá "1,5" e "2" (inteiro sem casa). Usado em `AdherenceBlock.tsx:17` e `:30` (atleta) e em
 `diagnosisChartsAdapters.ts:245` e `:285` (treinador: só formatação, C1 decidido em 2026-12-22). Somas no front
-(`buildProgressReadings.ts:131`, `aderenciaAdapter.ts`) continuam somando `number`; o percentual do
-atleta (`buildProgressReadings.ts:132`) já arredonda. `AderenciaJanela.cumpridos` não chega ao front.
+(`buildProgressReadings.ts:131`, `aderenciaAdapter.ts`) continuam somando `number` cheio; o percentual
+do atleta (`buildProgressReadings.ts:132`) já arredonda, e a soma exibida passa pelo formatador, que
+absorve o ruído de ponto flutuante da soma em JS (0,1 + 0,2). `AderenciaJanela.cumpridos` não chega
+ao front.
 
 Fora do D13: `SemanaAdesaoDto.treinosRealizados` (`calcularSemana`, `MetricasAdesaoService.java:276-301`)
 conta realizados por consulta, sem ler status; não é leitor da Q2 e fica `Integer`. O mesmo vale
@@ -279,6 +289,15 @@ anterior fica registrada.
 | Marcar perdido com planejado explícito | `TreinoServiceImpl.java:452-472` (`marcarTreinoPerdido`, `POST .../marcar-perdido`) | recusa só `REALIZADO`; `PARCIAL → PERDIDO` passa | Treinador (`atletaResolver.atuaComoTreinador()`): **marca perdido** (decisão do fundador, DoR 2026-12-22, alterando a proposta da rodada 1): `PERDIDO`, `fracao_execucao = null`, fração anterior em log estruturado (ver abaixo). Atleta: **recusa** 422 em `PARCIAL`, como o pulo de hoje (N8) |
 | Marcação em lote e fechamento semanal | `TreinoServiceImpl.java:493-500`, `EncerramentoSemanaServiceImpl.java:190` | filtram `PENDENTE` | Sem mudança |
 | Criação de treino pelo treinador | `TreinoPlanejadoServiceImpl.java:390` | grava `PENDENTE` em treino novo | Não é sobrescrita; sem mudança |
+| Criação por mapper e default da entidade | `TreinoMapper.java:143` e `:230` (`toEntity`, só entidade nova), `TreinoPlanejado.java:71` e `:197-199` (default e `@PrePersist` `PENDENTE`) | só em treino novo; não há mapper de atualização (`@MappingTarget` só em `linkEtapas`, `:313`) | Sem mudança |
+
+*Completude conferida no DoR 2026-12-22 rodada 2 (pista P3 do Codex):* os únicos `setStatusTreino` de
+`src/main` são `ReconciliationDecisionExecutor.java:127`, `AtletaTreinoHojeServiceImpl.java:72`,
+`ManualReconciliationServiceImpl.java:90`, `TreinoPlanejadoServiceImpl.java:390` e
+`TreinoServiceImpl.java:179`, `:469`, `:500` e `:664`, todos na tabela. Não há `UPDATE` JPQL ou nativo
+de `status_treino`, `toBuilder`/`BeanUtils.copyProperties` sobre `TreinoPlanejado` nem mapper que copie
+o status para uma entidade existente. A exclusão de treino (`TreinoPlanejadoServiceImpl.java:206-227`)
+recusa plano aprovado e reaberto, onde o `PARCIAL` vive.
 
 **Por que contrariar o comentário do `CandidateSelector`** ("Critério é o vínculo, não
 status_treino", `:64`): o critério existe porque o status é efeito colateral do vínculo e pode
@@ -381,18 +400,35 @@ declarada (correção = o treinador promove ou marca perdido, D16, ou nada).
 ### D18. Idempotência, concorrência e transação (N2, N5, R6)
 
 - **Mecanismo: lock pessimista na linha do planejado**, não `@Version` + retentativa. Método novo
-  `TreinoPlanejadoRepository.findByIdForUpdate` com `@Lock(LockModeType.PESSIMISTIC_WRITE)`, como
-  `PlanoSemanalRepository.java:148` e `:252` e `AtletaRepository.java:111`. `concluir` e `parcial`
-  resolvem o planejado de hoje, travam a linha e **reavaliam o estado depois do lock**: a segunda de
-  duas chamadas simultâneas espera a primeira commitar e cai na linha "`REALIZADO` com vínculo → 200
-  idempotente" da tabela do D17. Isso devolve o realizado vencedor, que o `@Version` sozinho não faz
-  (R6). O `@Version` do planejado (`TreinoPlanejado.java:33`) continua como guarda contra escritores
-  que não usam o lock (conciliação automática): o perdedor recebe 409, sem estado parcial.
+  `TreinoPlanejadoRepository.lockRow(UUID id, UUID tenantId)`, nativo, no padrão de
+  `AtletaRepository.lockRow` (`AtletaRepository.java:118-128`): `select id from tb_treino_planejado
+  where id = :id and tenant_id = :tenantId for no key update`, sem carregar a entidade e sem
+  `@Transactional` próprio. `concluir` e `parcial` resolvem o planejado de hoje com `planejadoDeHoje`
+  (`AtletaTreinoHojeServiceImpl.java:85-90`), travam a linha com `lockRow` e **só então** fazem
+  `entityManager.refresh(tp)` e reavaliam o estado, nessa ordem, como `UsuarioSyncServiceImpl.java:156-161`
+  e `OnboardingServiceImpl.java:281-286`. *Corrigido no DoR 2026-12-22 rodada 2 (M-A):* a versão
+  anterior previa `findByIdForUpdate` com `@Lock(PESSIMISTIC_WRITE)`; como `planejadoDeHoje` já pôs o
+  `TreinoPlanejado` no contexto de persistência, a consulta travaria a linha mas devolveria a
+  instância velha (`AtletaRepository.java:101-108`), e a segunda chamada seguiria com `PENDENTE` em
+  memória, criaria um segundo realizado e terminaria em 409 no `@Version`. `refresh(tp,
+  PESSIMISTIC_WRITE)` também não serve (follow-on locking, lê antes de travar). Com a ordem fixada, a
+  segunda de duas chamadas simultâneas espera a primeira commitar, o `refresh` lê `REALIZADO` com
+  vínculo e ela cai na linha "`REALIZADO` com vínculo → 200 idempotente" da tabela do D17. Isso
+  devolve o realizado vencedor, que o `@Version` sozinho não faz (R6). O `@Version` do planejado
+  (`TreinoPlanejado.java:33`) continua como guarda contra escritores que não usam o lock (conciliação
+  automática): o perdedor recebe 409, sem estado parcial. `FOR NO KEY UPDATE` conflita com o `UPDATE`
+  desses escritores, então eles também esperam.
 - **Fronteira transacional:** um único `@Transactional` no método de serviço
   (`AtletaTreinoHojeServiceImpl`), que inclui lock, `ingestaoTreinoRealizadoService.registrar`
-  (participa da mesma transação; o evento publicado por ele, `IngestaoTreinoRealizadoServiceImpl.java:87`,
-  segue a regra atual do seam), vínculo, atualização do plano semanal e da prova. Qualquer exceção
+  (participa da mesma transação), vínculo, atualização do plano semanal e da prova. Qualquer exceção
   desfaz tudo (N5). Nada é chamado fora da transação.
+- **Evento do realizado criado por "Concluí"** (DoR 2026-12-22 rodada 2, m1): `registrar` publica
+  `TreinoRegistradoEvent` dentro da transação (`IngestaoTreinoRealizadoServiceImpl.java:86-89`). O único
+  ouvinte é `WorkoutAnalysisListener.onTreinoRegistrado` (`WorkoutAnalysisListener.java:90-93`),
+  `@TransactionalEventListener(phase = AFTER_COMMIT)` com `@Async`: só roda depois do commit. Um
+  rollback (422, 409, exceção no vínculo) descarta o evento e não deixa efeito externo (nenhuma
+  análise de IA, nenhum custo). Sem mudança de código; o teste 1.25 confere que a chamada perdedora
+  não dispara análise.
 - **Teste em PostgreSQL real** (`TestcontainersConfiguration`): duas threads chamam `concluir` no
   mesmo planejado; o lock não é simulável com H2/mocks.
 - **Limite declarado:** retry depois de resposta perdida é coberto pela linha idempotente; não há
@@ -411,11 +447,20 @@ verificável; o observável, coerente com (b), é:
 - Com sinal, a razão diz "N treino(s) perdido(s) nos últimos 14 dias" e, se `parciais > 0`, "; M
   parcial(is), fora da contagem"; as evidências passam a ser duas: "Treinos perdidos (14d)" e
   "Treinos parciais (14d)"; `sourceRules` troca `PERDIDO|PARCIAL` por `PERDIDO`.
+- **Onde cada severidade é observável** (DoR 2026-12-22 rodada 2, pista P1 do Codex, conferida): a
+  fila só exibe itens com severidade ≥ `ALTA` (`CoachAttentionQueueServiceImpl.java:71-72`, filtro em
+  `:128` e `:159`). Um sinal `ADERENCIA` `MEDIA` existe no `CoachAttentionSignalEvaluator`, mas não
+  chega à resposta da fila. Por isso `MEDIA` se assere no `avaliarAderencia` (unitário), e a fila se
+  assere por presença ou ausência do item `ALTA`. Consequência de (b), já decidida e sem mudança de
+  regra aqui: hoje 2 `PERDIDO` + 1 `PARCIAL` somam 3 e o item sai `ALTA`; depois, só os 2 contam, o
+  sinal é `MEDIA` e o atleta não aparece na fila. É o fixture que discrimina a mudança.
 - **Definição de divergência aderência × fila** para um `PARCIAL`: (i) a aderência diária daquele dia
   conta o treino pela fração (ou 0,5), nunca 0 nem 1; **e** (ii) a fila não o conta em
   "Treinos perdidos (14d)" nem gera sinal por ele. Divergência = 0 quando os dois valem. Teste: task
-  1.6 (fixture com um `PARCIAL` 0,5 e nenhum `PERDIDO` → dia 50% e nenhum `ADERENCIA`; mais um
-  `PERDIDO` → `MEDIA` com "Treinos perdidos (14d)" = 1 e "Treinos parciais (14d)" = 1).
+  1.6 (fixture com um `PARCIAL` 0,5 e nenhum `PERDIDO` → dia 50% e `avaliarAderencia(0, 1)` vazio;
+  na fila, 2 `PERDIDO` + 1 `PARCIAL` → nenhum item `ADERENCIA`, e 3 `PERDIDO` + 1 `PARCIAL` → item
+  `ALTA` com "Treinos perdidos (14d)" = 3 e "Treinos parciais (14d)" = 1; no evaluator,
+  `avaliarAderencia(1, 1)` → `MEDIA` com as duas evidências = 1).
 - Contrato com `fix-weekly-close-jump-reason`, que também muda `avaliarAderencia(long)`: a assinatura
   de contagens separadas nasce aqui; a outra rebaseia (D21).
 
@@ -494,7 +539,9 @@ realizado, e vincular o avulso faria dele um `PARCIAL` com vínculo, contrário 
 sem o treinador seria escrita que "automático evita" (D16) não deixa fazer. O avulso fica como está
 (inclusive na lista de pendentes do treinador), entra no volume como hoje, e o dia vale a fração (D15).
 Quem junta os dois é o treinador, por `linkManually`, que promove (D16). Avulso importado **depois** do
-parcial: N11.
+parcial: N11, com o mesmo efeito. **Limite declarado** (DoR 2026-12-22 rodada 2, m2): nas duas ordens o
+avulso fica `NAO_PLANEJADO` na lista de pendentes do treinador (`ReconciliacaoPendentesServiceImpl.java:55`)
+até ele vincular à mão ou ignorar; esta change não o tira da lista nem o liga ao `PARCIAL`.
 
 **Concorrência com a conciliação** (D18): o lock pessimista no planejado faz o listener do Garmin
 (`FitWorkoutReconciliationListener`) esperar e falhar no `@Version` do planejado se `concluir` commitou

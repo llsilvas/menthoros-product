@@ -20,7 +20,8 @@ da visão da assessoria; change única L com deploy coordenado); DoR 2026-12-22 
 (atleta não corrige a fração, fração 0 recusada e "Concluí" com prescrito: confirmados; treinador pode
 marcar `PERDIDO` um `PARCIAL`: alterado; "Concluí" vincula o avulso do dia: R5; design D16, D17, D22); DoR 2026-12-22 resíduo R5 e auditoria
 da fração (concluir → importar: limite declarado + change derivada; fração anterior do `PARCIAL`
-marcado `PERDIDO` pelo treinador: log estruturado, sem schema novo; design D16, D17, D22)
+marcado `PERDIDO` pelo treinador: log estruturado, sem schema novo; design D16, D17, D22); Codex dispensado pelo fundador em 2026-12-22 (limite de uso até 26/12; passada interrompida sem
+veredito, pistas conferidas)
 INI-04 = predicado único de visibilidade e publicação ao atleta (fatia nova). GAP-148 = P1 · CONFIRMED
 · FRAGMENTED · HIGH · TWO_ROUTES.
 **Fonte canônica do gap:** `menthoros-brain` ›
@@ -185,21 +186,22 @@ Mudança de contrato da API, declarada: três campos de contagem passam de intei
 
 | Campo | Endpoint de origem | Antes | Depois |
 |---|---|---|---|
-| `Aderencia4SemanasDto.realizado` | perfil do atleta no app do treinador (`AtletaPerfilCoachOutputDto.aderencia4Semanas`) | `int` | `BigDecimal` escala 1 |
-| `AderenciasSemanalDto.totalRealizado` | `AtletaProgressController.java:207` e `AtletaPerfilCoachOutputDto.aderenciaSemanal` | `int` | `BigDecimal` escala 1 |
-| `DiaAdesaoDto.treinosRealizados` | `MetricasController.java:65` (aderência diária) | `Integer` | `BigDecimal` escala 1 |
+| `Aderencia4SemanasDto.realizado` | perfil do atleta no app do treinador (`AtletaPerfilCoachOutputDto.aderencia4Semanas`) | `int` | `BigDecimal` escala 3, sem arredondar |
+| `AderenciasSemanalDto.totalRealizado` | `AtletaProgressController.java:207` e `AtletaPerfilCoachOutputDto.aderenciaSemanal` | `int` | `BigDecimal` escala 3, sem arredondar |
+| `DiaAdesaoDto.treinosRealizados` | `MetricasController.java:65` (aderência diária) | `Integer` | `BigDecimal` escala 3, sem arredondar |
 
 Contrato novo e aditivo (rodada 1 do DoR, design D17): rotas `POST .../me/treinos/hoje/concluir` e
 `POST .../me/treinos/hoje/parcial`; `TreinoHojeDto` ganha `fracaoExecucao` e `treinoRealizadoId`;
 `FeedbackTreinoInputDto` ganha `nivelDor`, `nivelFadiga`, `qualidadeSonoNoiteAnterior` e
 `nivelRecuperacao` (opcionais, 1 a 10). Nenhum consumidor quebra: são campos e rotas novos.
 
-Exemplo: 1 cumprido + 1 `PARCIAL` 0,5 sai como `"realizado": 1.5`; sem parcial, `"realizado": 2.0`.
-`percentual` continua inteiro. O tipo segue o padrão do código para quantidade decimal somada e
-exposta: soma em `BigDecimal` e `setScale(1, RoundingMode.HALF_UP)` (`SeasonPlanServiceImpl.java:393-397`,
-volume semanal); `Double` fica para razões e percentuais (`DiaAdesaoDto.percentual`,
+Exemplo: 1 cumprido + 1 `PARCIAL` 0,5 sai com valor 1.5 (`"realizado": 1.500`); sem parcial, valor 2
+(`2.000`). `percentual` continua inteiro. O tipo segue o padrão do código para quantidade decimal
+somada e exposta: soma em `BigDecimal` com a escala 3 da fração, sem arredondar na API, porque o app do
+atleta soma as contagens semanais e recalcula o percentual de quatro semanas (design D13, DoR
+2026-12-22 rodada 2, P2); o arredondamento a uma casa é do formatador do front; `Double` fica para razões e percentuais (`DiaAdesaoDto.percentual`,
 `AderenciaJanela.aderencia`). Compatibilidade: para o front (TypeScript `number`) o JSON continua
-número, então o front antigo não quebra com o backend novo, só mostra "1.5" com ponto até o front novo
+número, então o front antigo não quebra com o backend novo, só mostra "1.5" (ou "1.333") com ponto até o front novo
 subir. Consumidores conferidos:
 
 - **Front, app do atleta:** `types/AthleteProgress.ts:34`, `adapters/buildProgressReadings.ts:124-132`
