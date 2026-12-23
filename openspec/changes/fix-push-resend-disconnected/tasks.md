@@ -83,18 +83,24 @@ código esperada (o chip já cobre o estado).
 
 ## 1. RED — backend
 
-- [ ] 1.1 Teste: aprovação sem canal deixa o treino, em banco, no estado de não sincronizado e fora
+- [x] 1.1 Teste: aprovação sem canal deixa o treino, em banco, no estado de não sincronizado e fora
       dos três estados de retry (A1, A5, A6).
-- [ ] 1.2 Teste: conectar o Garmin reenvia os treinos nesse estado uma única vez e eles passam a
+      — 2026-12-23: `CanalConectadoReenvioIT.aprovacaoSemCanalFicaNaoSincronizado` (Postgres real; treino com status default, `reprocessarPlano` sem conexão).
+- [x] 1.2 Teste: conectar o Garmin reenvia os treinos nesse estado uma única vez e eles passam a
       `SINCRONIZADO` (A2, A7).
-- [ ] 1.3 Teste: conectar o intervals.icu reenvia os treinos nesse estado uma única vez e eles passam a
+      — 2026-12-23: `CanalConectadoReenvioIT.conectarGarminReenvia` (`ativar` real, listener AFTER_COMMIT).
+- [x] 1.3 Teste: conectar o intervals.icu reenvia os treinos nesse estado uma única vez e eles passam a
       `SINCRONIZADO` (A2, A7).
-- [ ] 1.4 Teste: vários treinos, um envio por treino com o mesmo `externalId`; segunda conexão não
+      — 2026-12-23: `CanalConectadoReenvioIT.conectarIntervalsIcuReenvia`.
+- [x] 1.4 Teste: vários treinos, um envio por treino com o mesmo `externalId`; segunda conexão não
       reenvia `SINCRONIZADO` de plano sem treino pendente (A4, N3, N7); plano cujo único treino
       `NAO_SINCRONIZADO` é DESCANSO não é selecionado na segunda conexão (0.7).
-- [ ] 1.5 Teste: retry dos três estados atuais inalterado e consulta do scheduler sem `PENDENTE`,
+      — 2026-12-23: mesmo IT do Garmin (um push por treino; segunda conexão só com DESCANSO pendente não reenvia).
+- [x] 1.5 Teste: retry dos três estados atuais inalterado e consulta do scheduler sem `PENDENTE`,
       `NAO_SINCRONIZADO` e `SINCRONIZANDO` (A3, A8).
-- [ ] 1.6 Teste: plano não aprovado não entra (N4); sem conexão posterior, nunca `SINCRONIZADO` (N1).
+      — 2026-12-23: regressão já coberta por `IntervalsIcuRetrySchedulerImplTest` (`:355`, texto real do `@Query`); scheduler sem diff.
+- [x] 1.6 Teste: plano não aprovado não entra (N4); sem conexão posterior, nunca `SINCRONIZADO` (N1).
+      — 2026-12-23: N1 no teste da 1.1; N4 na 1.12 (plano reaberto não é selecionado).
 - [ ] 1.7 Teste: falha temporária no reenvio leva ao retry existente (N2); conexão caindo no meio do
       lote não marca envio sem sucesso (N5). A revogação da conexão durante o lote é a 1.11.
 - [ ] 1.8 Teste de concorrência: conexão chegando enquanto o listener processa o mesmo plano empurra
@@ -131,7 +137,7 @@ código esperada (o chip já cobre o estado).
       pelas duas entradas (evento de conexão e `onPlanoAprovado`, este com espera por polling como em
       `PostApprovalEditPushIT`); relê a linha de `tb_integracao_externa` e asserta `ativo = false`,
       `access_token` nulo e `ultima_sincronizacao` inalterada
-- [ ] 1.12 Teste da query de seleção (R10, Q5): só planos do atleta e do tenant, `reviewStatus =
+- [x] 1.12 Teste da query de seleção (R10, Q5): só planos do atleta e do tenant, `reviewStatus =
       APROVADO`, `semanaFim >= hoje` e com treino `NAO_SINCRONIZADO` exportável
       (`tipoTreino <> DESCANSO`, 0.7); plano reaberto (`AGUARDANDO_REVISAO`), de outro atleta, de
       outro tenant, passado, sem pendente ou só com DESCANSO pendente não entra; plano com
@@ -139,6 +145,7 @@ código esperada (o chip já cobre o estado).
       verify: IT de repositório em PostgreSQL real (`AbstractIntegrationTest`, `@Transactional`), no
       padrão de `TreinoPlanejadoRepositoryTest` e `PlanoSemanalRepositoryVigenteRealizadoIT`, com um
       plano por caso de exclusão e um que entra
+      — 2026-12-23: `PlanoSemanalRepositoryReenvioCanalIT`.
 - [ ] 1.13 Teste (R13, troca de canal): treino `SINCRONIZADO` com id gravado pelo **outro** canal,
       reenviado pelo canal novo, não fica em erro nem sobrescreve item alheio. Garmin (id do
       intervals.icu): `GET workout/{id}` com 404 ou 403 leva a uma criação; workout devolvido com
@@ -151,13 +158,15 @@ código esperada (o chip já cobre o estado).
 
 ## 2. GREEN — backend
 
-- [ ] 2.1 Descarte por ausência de canal mantém `NAO_SINCRONIZADO` (Q1, reuso: garantir que não muda;
+- [x] 2.1 Descarte por ausência de canal mantém `NAO_SINCRONIZADO` (Q1, reuso: garantir que não muda;
       sem migration).
-- [ ] 2.2 Publicar o evento de canal conectado (atleta + tenant) nos dois pontos de ativação, dentro
+      — 2026-12-23: sem código; coberto pela 1.1.
+- [x] 2.2 Publicar o evento de canal conectado (atleta + tenant) nos dois pontos de ativação, dentro
       da transação: `GarminConnectionServiceImpl.ativar` (`:42-44`, depois do `setAtivo(true)` `:61`)
       e `IntervalsIcuOAuthServiceImpl.exchangeCodeForToken` (`:118-120`, depois de `:174`) (Q2, R7).
       verify: teste de cada service asserta a publicação; rollback da ativação não dispara o listener
-- [ ] 2.3 Query de seleção em `PlanoSemanalRepository` (0.5, R10, Q5): tenant + atleta +
+      — 2026-12-23: `CanalConectadoEvent`; testes dos dois services assertam a publicação; IT de rollback não dispara o reenvio. No intervals.icu publicado depois do `garminConnectionService.desconectar`, ainda na TX.
+- [x] 2.3 Query de seleção em `PlanoSemanalRepository` (0.5, R10, Q5): tenant + atleta +
       `reviewStatus = APROVADO` + `semanaFim >= :hoje` + `EXISTS` treino `NAO_SINCRONIZADO` com
       `tipoTreino <> DESCANSO` (exportável, 0.7), no formato de `:267-275` (R3, N9). `:hoje` é o dia
       no fuso do atleta, `AtletaHojeResolver.hojeDe(atleta)` (`AtletaHojeResolver.java:34-36`; padrão
@@ -166,11 +175,13 @@ código esperada (o chip já cobre o estado).
       plano da semana vigente no domingo depois das 21h.
       verify: 1.12 verde; teste do listener com `Clock` fixo em domingo 22h de São Paulo (segunda em
       UTC) seleciona o plano que termina no domingo
-- [ ] 2.4 Listener do evento de canal conectado (`@Async("intervalsIcuPushExecutor")` +
+      — 2026-12-23: `findIdsAprovadosVigentesComTreinoNaoSincronizado`; `IntervalsIcuCanalConectadoListenerTest` com Clock em domingo 22h SP.
+- [x] 2.4 Listener do evento de canal conectado (`@Async("intervalsIcuPushExecutor")` +
       `@TransactionalEventListener(AFTER_COMMIT)`): para cada plano da 2.3, chama `reprocessarPlano`
       (`IntervalsIcuPushListener.java:87`) sem alteração, com o plano inteiro (A2, A7, A11, S1, R6).
       Sem varredura no scheduler.
       verify: 1.2, 1.3, 1.8 e 1.9 verdes; `reprocessarPlano` sem diff
+      — 2026-12-23: classe própria `IntervalsIcuCanalConectadoListener` (não muda o construtor do `IntervalsIcuPushListener`); `reprocessarPlano` sem diff.
 - [ ] 2.5 Idempotência no Garmin: sem código novo — S2 confirmada, o adapter já atualiza pelo id
       armazenado (`GarminTrainingAdapter.java:121-130`) (A12, R4).
       verify: 1.10 verde para o Garmin
@@ -188,7 +199,7 @@ código esperada (o chip já cobre o estado).
       continua `ERRO_AUTENTICACAO`. O erro da criação é o desfecho final (credencial de fato inválida continua
       `ERRO_AUTENTICACAO`). Sem coluna nova e sem mudar o processor.
       verify: 1.13 verde; testes atuais dos dois adapters continuam verdes
-- [ ] 2.8 Rejeição do `intervalsIcuPushExecutor` (R11): o executor não define
+- [x] 2.8 Rejeição do `intervalsIcuPushExecutor` (R11): o executor não define
       `RejectedExecutionHandler` (`IntervalsIcuPushAsyncConfig.java:18-27`), então vale o
       `AbortPolicy` do `ThreadPoolTaskExecutor` — com 4 threads ocupadas e 100 tarefas na fila, a
       submissão do listener `@Async` lança `TaskRejectedException` no `afterCommit` da ativação.
@@ -197,6 +208,7 @@ código esperada (o chip já cobre o estado).
       é o limite R11, com log).
       verify: teste com executor de capacidade 0 (ou `TaskExecutor` que rejeita) — a ativação
       retorna sucesso, a conexão fica ativa e o log registra o reenvio não agendado
+      — 2026-12-23: a exceção chegava ao callback (afterCommit propaga; IT com 4 ativos + 100 na fila falhou sem handler). Handler no `intervalsIcuPushExecutor` loga ERROR e descarta. Vale também para aprovação, edição pós-aprovação e plano deletado (mesmo executor): com fila cheia deixam de devolver erro depois do commit. IT `executorSaturadoNaoQuebraAAtivacao` (só Garmin; intervals.icu usa o mesmo evento e executor).
 
 ## 3. Leitura do estado (A9)
 
