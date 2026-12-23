@@ -117,17 +117,22 @@ código esperada (o chip já cobre o estado).
       — as duas ordens; na segunda o claim perdido barra o envio. Um treino, um `push`, termina
       `SINCRONIZADO`.
 
-- [ ] 1.9 Teste (R6, reescrito no DoR de 2026-12-22): plano parcialmente sincronizado (um
+- [x] 1.9 Teste (R6, reescrito no DoR de 2026-12-22): plano parcialmente sincronizado (um
       `SINCRONIZADO` com id gravado, um `NAO_SINCRONIZADO`) — ao conectar, o pendente é criado, o
       sincronizado é atualizado pelo id e nenhum `SINCRONIZADO` é removido pela reconciliação de
       órfãos; treino pendente de plano fora da janela da Q5 não é reenviado (A11, N8, N9, S1, R5, R6).
       verify: mock do `WorkoutChannel` — uma criação, um update, `removerOrfaos` chamado com os dois
       ids nos conjuntos de preservação; plano com `semanaFim < hoje` sem chamada ao canal
-- [ ] 1.10 Teste por canal: segundo envio de um treino **com id gravado** não cria segundo item no
+      feito 2026-12-23: `CanalConectadoReenvioIT.planoParcialmenteSincronizado` — um `push` com o id
+      500 (update), um sem id (criação), os dois ids no conjunto de preservação de `removerOrfaos`;
+      o plano passado não gera chamada.
+- [x] 1.10 Teste por canal: segundo envio de um treino **com id gravado** não cria segundo item no
       provedor — intervals.icu atualiza pelo `eventId`, Garmin pelo workout id armazenado (A12, A4,
       S2, R4). Resposta perdida fora do teste (limite R8/R9).
       verify: mock do adapter/client de cada canal — uma criação no primeiro envio, zero no segundo
       (só update pelo id)
+      feito 2026-12-23: `GarminTrainingAdapterTest.segundoEnvioNaoCriaOutroWorkout` e
+      `IntervalsIcuAdapterTest.segundoEnvioNaoCriaOutroEvento`.
 - [x] 1.11 Teste (R12): conexão revogada durante o lote de `reprocessarPlano` continua revogada
       depois dele — `ativo = false` e credenciais zeradas; `ultima_sincronizacao` não é gravada nela.
       Cobrir o caminho do reenvio e o da aprovação (A13, N5). Também: a revogação no meio do lote não
@@ -154,7 +159,7 @@ código esperada (o chip já cobre o estado).
       padrão de `TreinoPlanejadoRepositoryTest` e `PlanoSemanalRepositoryVigenteRealizadoIT`, com um
       plano por caso de exclusão e um que entra
       — 2026-12-23: `PlanoSemanalRepositoryReenvioCanalIT`.
-- [ ] 1.13 Teste (R13, troca de canal): treino `SINCRONIZADO` com id gravado pelo **outro** canal,
+- [x] 1.13 Teste (R13, troca de canal): treino `SINCRONIZADO` com id gravado pelo **outro** canal,
       reenviado pelo canal novo, não fica em erro nem sobrescreve item alheio. Garmin (id do
       intervals.icu): `GET workout/{id}` com 404 ou 403 leva a uma criação; workout devolvido com
       `workoutProvider` diferente de Menthoros não recebe `PUT` e leva a uma criação. intervals.icu
@@ -163,6 +168,10 @@ código esperada (o chip já cobre o estado).
       devolve `workoutProvider` no `GET` para o cenário de item alheio.
       verify: `GarminTrainingAdapterTest` e `IntervalsIcuAdapterTest` com o client mockado — uma
       criação e zero `PUT` em cada caso de id alheio; caso de 403 na criação mapeado como hoje
+      feito 2026-12-23: Garmin — `get403DeOutroCanalCria`, `put403Cria`,
+      `workoutDeOutraOrigemNaoRecebePut`, `get403ECriacao403ViraErroAutenticacao`; a linha 403 saiu
+      de `erroNoGetNaoFazPut` (o 403 agora cria). intervals.icu — `put403DeOutroCanalCria`;
+      `mapeiaErrosSemLancar` com 403 faz a criação recusar também e segue `ERRO_AUTENTICACAO`.
 
 ## 2. GREEN — backend
 
@@ -190,9 +199,10 @@ código esperada (o chip já cobre o estado).
       Sem varredura no scheduler.
       verify: 1.2, 1.3, 1.8 e 1.9 verdes; `reprocessarPlano` sem diff
       — 2026-12-23: classe própria `IntervalsIcuCanalConectadoListener` (não muda o construtor do `IntervalsIcuPushListener`); `reprocessarPlano` sem diff.
-- [ ] 2.5 Idempotência no Garmin: sem código novo — S2 confirmada, o adapter já atualiza pelo id
+- [x] 2.5 Idempotência no Garmin: sem código novo — S2 confirmada, o adapter já atualiza pelo id
       armazenado (`GarminTrainingAdapter.java:121-130`) (A12, R4).
       verify: 1.10 verde para o Garmin
+      feito 2026-12-23: sem código; coberto pela 1.10 do Garmin.
 - [x] 2.6 Update pontual da conexão no fim do lote (R12): trocar o
       `integracaoExternaRepository.save(conexao)` (`IntervalsIcuPushListener.java:123-134`) por query
       `@Modifying` nova que grava `ultima_sincronizacao`/`last_sync_error` com `ativo = true` na
@@ -201,7 +211,7 @@ código esperada (o chip já cobre o estado).
       verify: 1.11 verde; testes atuais do listener na aprovação continuam verdes
       feito 2026-12-23: `IntegracaoExternaRepository.atualizarFimDeLoteSeAtiva` (coalesce mantém o
       campo não informado); testes do listener ajustados para a query nova.
-- [ ] 2.7 Id de outro canal (R13): no `GarminTrainingAdapter.enviar` (`:121-133`), 403 no
+- [x] 2.7 Id de outro canal (R13): no `GarminTrainingAdapter.enviar` (`:121-133`), 403 no
       `GET`/`PUT` do id armazenado, ou workout com `workoutProvider` diferente de Menthoros (lido em
       `corpoDeAtualizacao`, `:143-152`), segue para `criar`, como o 404 já faz; no
       `IntervalsIcuAdapter.atualizarOuRecriar` (`:148-158`), 403 no `PUT` segue para `criarEvento`,
@@ -209,6 +219,10 @@ código esperada (o chip já cobre o estado).
       continua `ERRO_AUTENTICACAO`. O erro da criação é o desfecho final (credencial de fato inválida continua
       `ERRO_AUTENTICACAO`). Sem coluna nova e sem mudar o processor.
       verify: 1.13 verde; testes atuais dos dois adapters continuam verdes
+      feito 2026-12-23: `GarminTrainingAdapter.enviar` (criação fora do `try`, para o 403 dela não
+      voltar a criar; workout sem `workoutProvider` segue o caminho antigo) e
+      `IntervalsIcuAdapter.atualizarOuRecriar`. `GarminTrainingPushIT` e `PostApprovalEditPushIT`
+      verdes.
 - [x] 2.8 Rejeição do `intervalsIcuPushExecutor` (R11): o executor não define
       `RejectedExecutionHandler` (`IntervalsIcuPushAsyncConfig.java:18-27`), então vale o
       `AbortPolicy` do `ThreadPoolTaskExecutor` — com 4 threads ocupadas e 100 tarefas na fila, a
