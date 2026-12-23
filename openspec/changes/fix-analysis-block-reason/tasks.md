@@ -1,9 +1,14 @@
 # Tasks: fix-analysis-block-reason
 
-`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (2026-12-22: Q6 decidida e pre-mortem feito; seguram o DoR a 0.9, a 0.10, a 0.11, a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.10 e 0.11 decididas, seguram a 0.9, a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.9 decidida, seguram a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.4, 0.6 e 0.7 fechadas,
-nenhuma task 0.x aberta; DoR 2026-12-22 rodada 1: spec-reviewer A NOT READY, B READY, Codex NOT
-READY sobre 266e85d4 — correções aplicadas, ver 0.12; DoR 2026-12-22 rodada 2: spec-reviewer
-READY, Codex NOT READY (1 Major) sobre 42f1bfaa — correções aplicadas, ver 0.13). O gap não fecha no
+`IMPLEMENTATION_AUTHORIZATION = GRANTED` pelo `/menthoros-workflow:implement init` de 2026-12-22 (DoR
+fechado; instrução do fundador: init nas changes cujo DoR feche). DoR READY: re-revisão do spec-reviewer
+sobre `a88301bb`; passada final do Codex dispensada pelo fundador. Histórico das rodadas na 0.12 e na
+0.13. Minors da re-revisão com destino: 3.9 (fixture sem RPE, rota que muda depois do POST, path real
+de `AthleteFeedbackService`), 3.1 (condição de `WorkoutDetailDrawer.tsx:80` com os estados novos) e
+2.9 (comentário no código: a consulta do `afterCommit` só lê). Branches
+`fix/fix-analysis-block-reason` no backend (base `621e6fd`) e no front (base `85eb2ab`), worktrees em
+`.worktrees/`. Merge depois de `fix-weekly-close-jump-reason` (4.3); deploy do front antes ou junto do
+backend (D2.1). O gap não fecha no
 merge.
 
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
