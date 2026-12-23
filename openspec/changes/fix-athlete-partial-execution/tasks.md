@@ -307,22 +307,22 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 ## 3. GREEN — front
 
-- [ ] 3.1 "Concluí o treino" chama `POST /api/v1/atletas/me/treinos/hoje/concluir` em vez de navegar
+- [x] 3.1 "Concluí o treino" chama `POST /api/v1/atletas/me/treinos/hoje/concluir` em vez de navegar
       ao log manual (A1); 422 mostra a mensagem do backend; o botão some em `PARCIAL` e `PERDIDO`.
-- [ ] 3.2 Estado parcial visível na tela do treino (A3).
-- [ ] 3.3 Teste existente que assere a navegação para o registro manual é atualizado (A4 preservado
+- [x] 3.2 Estado parcial visível na tela do treino (A3).
+- [x] 3.3 Teste existente que assere a navegação para o registro manual é atualizado (A4 preservado
       para treino avulso).
-- [ ] 3.4 Passo de relato na conclusão direta, na mesma tela, opcional (A9), com teste de componente
+- [x] 3.4 Passo de relato na conclusão direta, na mesma tela, opcional (A9), com teste de componente
       que assere que o passo aparece depois do toque e que pular não bloqueia a conclusão.
-- [ ] 3.6 Declaração de parcial na tela (etapas concluídas, ou duração feita sem etapas), sem custar
+- [x] 3.6 Declaração de parcial na tela (etapas concluídas, ou duração feita sem etapas), sem custar
       mais passos que declarar completo (A3), via `POST .../me/treinos/hoje/parcial` com
       `etapasConcluidas` (contagem) ou `duracaoFeitaMin` (D17).
-- [ ] 3.5 Teste de componente: treino já pulado não oferece "Concluí o treino" (N3).
-- [ ] 3.7 Formatador de contagem PT-BR em `src/utils/` (DoR 0.2c, D13):
+- [x] 3.5 Teste de componente: treino já pulado não oferece "Concluí o treino" (N3).
+- [x] 3.7 Formatador de contagem PT-BR em `src/utils/` (DoR 0.2c, D13):
       `toLocaleString('pt-BR', { maximumFractionDigits: 1 })`.
       verify: teste unitário: 1.5 → "1,5"; 2 → "2"; 2.0 vindo do JSON → "2"; 0.5 → "0,5"; 1.3 → "1,3"; 1.333 → "1,3"; 1.500 do JSON → "1,5";
       0.04 → "0"; 0.1 + 0.2 → "0,3"
-- [ ] 3.8 App do atleta: tipos e exibição das contagens decimais (D13, A7d). Comentário em
+- [x] 3.8 App do atleta: tipos e exibição das contagens decimais (D13, A7d). Comentário em
       `types/AthleteProgress.ts:34` e `types/Metricas.ts:73` dizendo que a contagem pode ser
       fracionária; `AdherenceBlock.tsx:17` ("x de y") e `:30` ("x/y") usam o formatador da 3.7;
       `buildProgressReadings.ts:131` soma sem arredondar e a soma exibida passa pelo formatador.
@@ -333,13 +333,13 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       com `totalRealizado` 0.25 e 4 planejados cada → `realizado` 1 e `percentual` 6 (não 1,2 e 8);
       semanas 0.1 e 0.2 → exibe "0,3";
       `npm run lint && npm run build && npm run test:run` verde
-- [ ] 3.9 App do treinador: tipos e exibição das contagens decimais (D13; C1 decidido em 2026-12-22:
+- [x] 3.9 App do treinador: tipos e exibição das contagens decimais (D13; C1 decidido em 2026-12-22:
       só formatação, sem UI nova de fração). `types/AtletaPerfilCoach.ts:21` e `:31`, `types/CoachInbox.ts:49` e
       `:62` (comentário de contagem fracionária); `diagnosisChartsAdapters.ts:245` (tooltip "Adesão x%
       (a de b)") e `:285` (tile "a de b treinos planejados") usam o formatador da 3.7.
       verify: teste de `describeWeek` e `buildAdherenceTile` com `completed` 1.5 → "1,5 de 4"; com 2 →
       "2 de 4"; `buildWeeklyDiagnosis` mantém `houveTreino` verdadeiro com `totalRealizado` 0.5
-- [ ] 3.10 Teste de regressão do contrato no front (D13).
+- [x] 3.10 Teste de regressão do contrato no front (D13).
       verify: fixtures de MSW/mocks de `aderenciaSemanal`, `aderencia4Semanas` e aderência diária com
       valores decimais (`1.5`) passam em `aderenciaAdapter.test.ts`, nos testes de
       `diagnosisChartsAdapters` e de `AthleteProgressPage`; nenhum `Math.round`/`toFixed` novo sobre as
@@ -347,8 +347,9 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 ## 4. Verificação
 
-- [ ] 4.1 `clean verify` verde no backend; `npm run lint && npm run build && npm run test:run` no front.
+- [x] 4.1 `clean verify` verde no backend; `npm run lint && npm run build && npm run test:run` no front.
       2026-12-23: backend feito — `./mvnw clean verify` verde no commit 61fb00c (Surefire 15954, 0 falhas, 490 skipped; Failsafe 461, 0 falhas). Falta o front; a task fica aberta até ele rodar.
+      2026-12-23: front feito — `npm run lint` (sem problemas), `npm run build` (ok) e `npm run test:run` (336 arquivos, 3465 testes, 0 falhas) verdes no commit 014cef1 do front; E2E `training-loop.spec.ts` e `progress.spec.ts` verdes localmente (10 testes, mocks de rede).
 - [x] 4.2 Nenhum backfill; contagem de realizados sem vínculo inalterada pelo PR.
       2026-12-23: diff `origin/develop...HEAD` do backend: única migration é a V126 (coluna aditiva, sem default nem backfill). Nenhum escritor novo de vínculo em realizado existente além do D22 (`concluir` vincula o avulso do dia); o `linkManually` do treinador já existia e só passou a aceitar `PARCIAL` (1.22).
 - [ ] 4.6 Ordem de deploy: backend e front no mesmo release (o front antigo exibe "1.333" com ponto,
