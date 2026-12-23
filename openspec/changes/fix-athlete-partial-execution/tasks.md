@@ -205,7 +205,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [x] 1.29 Teste: "Concluí" vincula o avulso do dia (R5, D22, N14).
       verify: planejado `PENDENTE` + avulso importado na mesma data, tipo compatível, `AMBIGUO` →
       `concluir` 200 com `treinoRealizadoId` = id do avulso; contagem de `tb_treino_realizado` do atleta
-      inalterada; avulso com `treino_planejado_id`, `VINCULADO_MANUAL`, `reconciledBy` = atleta,
+      inalterada; avulso com `treino_planejado_id`, `VINCULADO_MANUAL`, `reconciledBy` = subject do atleta,
       duração e distância originais; evento `TreinoReconciliacao` `VINCULAR_MANUALMENTE` com
       `ATLETA_CONCLUIU`; o mesmo com `NAO_PLANEJADO` do sistema e com `PENDENTE`; segunda chamada → 200
       com o mesmo id; "Como foi?" nesse id grava os cinco sinais
@@ -352,8 +352,9 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       2026-12-23: front feito — `npm run lint` (sem problemas), `npm run build` (ok) e `npm run test:run` (336 arquivos, 3465 testes, 0 falhas) verdes no commit 014cef1 do front; E2E `training-loop.spec.ts` e `progress.spec.ts` verdes localmente (10 testes, mocks de rede).
 - [x] 4.2 Nenhum backfill; contagem de realizados sem vínculo inalterada pelo PR.
       2026-12-23: diff `origin/develop...HEAD` do backend: única migration é a V126 (coluna aditiva, sem default nem backfill). Nenhum escritor novo de vínculo em realizado existente além do D22 (`concluir` vincula o avulso do dia); o `linkManually` do treinador já existia e só passou a aceitar `PARCIAL` (1.22).
-- [ ] 4.6 Ordem de deploy: backend e front no mesmo release (o front antigo exibe "1.333" com ponto,
+- [x] 4.6 Ordem de deploy: backend e front no mesmo release (o front antigo exibe "1.333" com ponto,
       `proposal.md:203-205`); registrar a ordem no corpo dos PRs. verify: PRs com a nota; release com os dois.
+      2026-12-23: nota no corpo dos PRs backend #297 e front #260 (mesmo release).
 
 ## Validação pós-deploy
 

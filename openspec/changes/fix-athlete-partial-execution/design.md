@@ -516,7 +516,7 @@ no D17.
 
 **O que a escrita grava no avulso** (bloco do vínculo manual, `ManualReconciliationServiceImpl.java:89-118`,
 no mesmo `@Transactional` e sob o lock do D18): planejado `REALIZADO`, `limparPulo`, vínculo;
-`reconciliationStatus = VINCULADO_MANUAL`, `reconciledBy` = id do atleta, `reconciledAt`; evento
+`reconciliationStatus = VINCULADO_MANUAL`, `reconciledBy` = subject do JWT do atleta (como `registrarPromocaoDoParcial`; QA 2026-12-23), `reconciledAt`; evento
 `TreinoReconciliacao` com `VINCULAR_MANUALMENTE`, `reasonCode = "ATLETA_CONCLUIU"`, status anterior e
 ator atleta; `ingestaoTreinoRealizadoService.reprocessar`; `atualizarPlanoSemanalSeAplicavel` e
 `provaResultadoSyncer.aoVincular`. Duração, distância, FC e fonte do avulso **não** mudam: os dados do
