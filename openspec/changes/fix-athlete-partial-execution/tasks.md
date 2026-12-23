@@ -112,7 +112,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       (inclusive FIT `PENDENTE` com listener falho) → 1.29; nos dois, um único `TreinoRealizado` do
       atleta na data. A ordem concluir → importar **não é testada aqui**: é limite declarado
       (resíduo do R5, DoR 2026-12-22) e vai para a change derivada `dedup-concluir-importar-reconciliacao`
-- [ ] 1.6 Teste: divergência aderência × fila = 0 para um `PARCIAL` (A7, design D19).
+- [x] 1.6 Teste: divergência aderência × fila = 0 para um `PARCIAL` (A7, design D19).
       verify: `PARCIAL` 0,5, único do dia, nenhum `PERDIDO` em 14 dias → aderência diária do dia 50%,
       `AdherenceCalculator` soma 0,5 (quatro semanas, semanal, progressão) e
       `avaliarAderencia(0, 1)` vazio; na fila (`CoachAttentionQueueService`, que só exibe severidade
@@ -133,33 +133,33 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       D7, N9, R11).
       verify: realizado manual gravado com `treino_planejado_id` nulo; planejado segue `PARCIAL` com a
       mesma `fracao_execucao`; com o mesmo planejado em `PENDENTE` o match continua vinculando
-- [ ] 1.14 Teste unitário de `CoachAttentionSignalEvaluator.avaliarAderencia` com `PARCIAL` na janela
+- [x] 1.14 Teste unitário de `CoachAttentionSignalEvaluator.avaliarAderencia` com `PARCIAL` na janela
       (DoR (b), D8, A7b; `MEDIA` não chega à fila, D19).
       verify: só `PARCIAL` em 14 dias → nenhum sinal; 1 `PERDIDO` + 2 `PARCIAL` → `MEDIA` e razão com
       os dois separados; 3 `PERDIDO` + `PARCIAL` → `ALTA`
-- [ ] 1.15 Teste: `PARCIAL` com `fracao_execucao` nula vale 0,5 (DoR (c), D9, N10).
+- [x] 1.15 Teste: `PARCIAL` com `fracao_execucao` nula vale 0,5 (DoR (c), D9, N10).
       verify: único planejado do dia → aderência diária 50%; `AdherenceCalculator` (quatro semanas,
       semanal, janela fechada) soma 0,5; a coluna continua nula depois da leitura
 - [x] 1.16 Teste: declarar parcial não cria `TreinoRealizado` (DoR (e), D11, A3).
       verify: contagem de `tb_treino_realizado` do atleta inalterada após a declaração; planejado com
       `PARCIAL`, fração e `treino_realizado` nulo; o `PARCIAL` sem vinculado não cai em `faltas` nem
       `pendentes` na janela fechada
-- [ ] 1.17 Teste: soma da fração com percentual arredondado e inteiro (DoR (f), D12, A7c).
+- [x] 1.17 Teste: soma da fração com percentual arredondado e inteiro (DoR (f), D12, A7c).
       verify: 4 planejados (1 cumprido, 1 `PARCIAL` 0,5, 2 `PERDIDO`) → `percentual` = 38 em
       `Aderencia4SemanasDto` e `AderenciasSemanalDto`; JSON serializado com `percentual` inteiro
-- [ ] 1.18 Teste de contrato: contagens de feitos decimais (DoR 0.2c, D13, A7d).
+- [x] 1.18 Teste de contrato: contagens de feitos decimais (DoR 0.2c, D13, A7d).
       verify: no cenário da 1.17, JSON de `AtletaProgressController` (aderência semanal) com
       `totalRealizado` = 1.5 e do perfil do coach com `realizado` = 1.5 (valor numérico; serializado
       `1.500`); semana sem parcial com 2 cumpridos → 2 (`2.000`); fração 1/3 (0,333) somada a 1 cumprido
       → `1.333`, sem arredondar e sem ruído de ponto flutuante;
       `DiaAdesaoDto.treinosRealizados` serializado como decimal; o mesmo conjunto de campos de antes
-- [ ] 1.19 Teste: dia com `PARCIAL` 0,5 e avulso manual no mesmo dia vale 0,5 na aderência diária
+- [x] 1.19 Teste: dia com `PARCIAL` 0,5 e avulso manual no mesmo dia vale 0,5 na aderência diária
       (DoR 0.2c, D15, A7e).
       verify: único planejado do dia em `PARCIAL` 0,5 + registro manual avulso na mesma data e tipo →
       `treinosRealizados` 0.5 e `percentual` 50.0 no dia; a fila não conta o treino em "Treinos
       perdidos (14d)" e não gera `ADERENCIA` (divergência = 0, D19); dia sem `PARCIAL` com 1 planejado
       e 2 realizados continua como hoje
-- [ ] 1.20 Teste: `AderenciaJanela` com fração sem arredondamento (DoR 0.2c, D14).
+- [x] 1.20 Teste: `AderenciaJanela` com fração sem arredondamento (DoR 0.2c, D14).
       verify: janela fechada com 2 cumpridos, 1 `PARCIAL` 0,5 e 1 falta → `cumpridos` 2.5 e
       `aderencia` = 2,5 ÷ 3,5 (0,714…, sem arredondar); `ProgressaoHistoricoResumo.treinosCumpridos`
       2.5; asserções existentes de `ProgressaoTreinoServiceImplTest` ajustadas só no tipo (3 → 3.0)
@@ -195,7 +195,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       verify: `FeedbackTreinoInputDto` com dor, fadiga, sono e recuperação grava as quatro colunas;
       valor 0 ou 11 → 400; sem RPE → 400 como hoje; segundo envio sem os quatro os limpa (substitui
       tudo)
-- [ ] 1.27 Teste: aderência diária com mais de um planejado e um `PARCIAL` (D15, A7f).
+- [x] 1.27 Teste: aderência diária com mais de um planejado e um `PARCIAL` (D15, A7f).
       verify: dois planejados no dia (`PARCIAL` 0,5 + um com realizado vinculado) e um avulso →
       `treinosRealizados` 1.5, `percentual` 75.0; sem o avulso, o mesmo valor
 - [x] 1.29 Teste: "Concluí" vincula o avulso do dia (R5, D22, N14).
@@ -220,8 +220,9 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       mantém os campos de prova (N7).
 - [ ] 1.11 Teste: pulo do dia recusado em `PARCIAL` (N8, R9); conclusão concorrente com o fechamento
       semanal não perde o estado.
-- [ ] 1.12 Teste: readiness com vários realizados no mesmo dia lê o RPE da regra determinística
+- [x] 1.12 Teste: readiness com vários realizados no mesmo dia lê o RPE da regra determinística
       definida (R7).
+      2026-12-22: regra fixada pela engenharia (a spec não a definia): último dia com treino; nele, o realizado mais recente com RPE (`criadoEm`, depois `id`); dia sem RPE → fator ausente (A9b), sem herdar de dia anterior.
 
 ## 2. GREEN — backend
 
@@ -235,7 +236,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [x] 2.3 Escrita de `PARCIAL` + fração pela tela, declarada pelo atleta, só no planejado, sem criar
       `TreinoRealizado` (DoR (e)); usa a coluna da 2.9. A importação não grava `PARCIAL`.
       verify: 1.3 e 1.16 verdes
-- [ ] 2.4 Aderência diária e `AdherenceCalculator` leem o status `PARCIAL` e a fração do planejado
+- [x] 2.4 Aderência diária e `AdherenceCalculator` leem o status `PARCIAL` e a fração do planejado
       (0,5 se nula), antes do teste de vínculo; percentual com a soma fracionária e
       `(int) Math.round(x * 100.0 / total)` (`AdherenceCalculator.java:75`, `:109`), percentual
       inteiro; na aderência diária, dia com `PARCIAL` vale a fração e os realizados do dia contam até o
@@ -244,7 +245,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       parcial do "não cumprido" e o sinal e a severidade contam só `PERDIDO` (A7, DoR (b), (c), (f),
       0.2c).
       verify: 1.6, 1.14, 1.15, 1.17, 1.19 e 1.20 verdes
-- [ ] 2.10 Contagens de feitos decimais nos DTOs (DoR 0.2c, D13): `Aderencia4SemanasDto.realizado`,
+- [x] 2.10 Contagens de feitos decimais nos DTOs (DoR 0.2c, D13): `Aderencia4SemanasDto.realizado`,
       `AderenciasSemanalDto.totalRealizado` e `DiaAdesaoDto.treinosRealizados` passam a `BigDecimal`,
       soma sobre a fração cheia, escala 3 (`setScale(3)`), sem arredondar na API (D13, P2 da rodada 2);
       `@Schema` com exemplo `1.5`; visão da assessoria grava
@@ -292,7 +293,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `entityManager.refresh(tp)` → reavaliar o estado (D18; M-A da rodada 2: nada de `@Lock` em
       `@Query` nem `refresh(tp, PESSIMISTIC_WRITE)`, que devolvem o estado anterior à trava).
       verify: 1.25 verde; `clean verify` verde
-- [ ] 2.14 Fila: `contarNaoCumpridos` conta só `PERDIDO`, contagem separada de `PARCIAL`,
+- [x] 2.14 Fila: `contarNaoCumpridos` conta só `PERDIDO`, contagem separada de `PARCIAL`,
       `avaliarAderencia(long perdidos, long parciais)` com razão, evidências e `sourceRules` do D19.
       verify: 1.6, 1.14 e 1.19 verdes; testes existentes de `CoachAttentionSignalEvaluator` ajustados
       só na assinatura
