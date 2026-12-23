@@ -7,7 +7,7 @@ pesa no mesmo sentido. São quatro superfícies: escrita do desfecho, elegibilid
 tela do atleta, DTO e tela do treinador)
 **Iniciativa:** INI-04
 **Gaps:** GAP-153
-**Decisões:** Q1 a Q5 e Q7 a Q9 (fundador, 2026-12-21, HND-decisoes-onda-atleta-20261221); Q6
+**Decisões:** Q1 a Q5 e Q7 a Q9 (fundador, 2026-12-21, HND-decisoes-onda-atleta-20261221); Q6; DoR 2026-12-22 rodada 2: passada final do Codex dispensada pelo fundador (limite de uso até 26/12; o Codex já rodou duas vezes nesta change); "Como foi?" abre no próprio card pós-.fit em "aguardando relato" (fundador, confirma a A11)
 (fundador, 2026-12-22); DoR 2026-12-22 Q10-Q11 (fundador); DoR 2026-12-22 0.4, 0.6, 0.7 (0.4 e 0.6
 engenharia, aceitas pelo fundador; 0.7 teto do fundador)
 **Evidências:** EV-20261205-318, EV-20261205-297, EV-20261205-341, HND-decisoes-onda-atleta-20261221,
@@ -227,7 +227,8 @@ renumerados aqui para não colidir):
   (`AthleteMessageClassifier.java:40-50`). Sem fila nova e sem notificação. Verifica-se com um cenário
   do treinador.
 - **A15** (Q8, teto fixado na 0.7 em 2026-12-22). Quando uma análise leva o atleta acima de
-  **US$ 1,00 no mês civil** (análises do atleta no mês × custo de referência de US$ 0,037), o sistema
+  **US$ 1,00 no mês civil** (`America/Sao_Paulo`, pelo `analyzed_at` da análise; análises do atleta no
+  mês × custo de referência de US$ 0,037), o sistema
   emite um alerta (counter `atleta_analise_teto_custo_excedido_total` por tenant e log WARN com tenant
   e atleta). Verifica-se por teste do listener e pela leitura de custo por atleta/mês da 5.1.
 - **A10** (HND A5). A spec registra a leitura pós-deploy com a contagem por estado e o total de

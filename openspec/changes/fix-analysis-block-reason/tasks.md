@@ -2,7 +2,9 @@
 
 `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente (2026-12-22: Q6 decidida e pre-mortem feito; seguram o DoR a 0.9, a 0.10, a 0.11, a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.10 e 0.11 decididas, seguram a 0.9, a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.9 decidida, seguram a 0.4, a 0.6 e a 0.7; 2026-12-22 DoR: 0.4, 0.6 e 0.7 fechadas,
 nenhuma task 0.x aberta; DoR 2026-12-22 rodada 1: spec-reviewer A NOT READY, B READY, Codex NOT
-READY sobre 266e85d4 — correções aplicadas, ver 0.12). O gap não fecha no merge.
+READY sobre 266e85d4 — correções aplicadas, ver 0.12; DoR 2026-12-22 rodada 2: spec-reviewer
+READY, Codex NOT READY (1 Major) sobre 42f1bfaa — correções aplicadas, ver 0.13). O gap não fecha no
+merge.
 
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 `src/features/athlete` e `src/features/coach` (Q2 decidida: sim).
@@ -104,6 +106,16 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       repositório é `AiWorkoutAnalysisRepository` e o índice é `idx_treino_realizado_atleta` (V1:305);
       `idx_realizado_atleta_data` não existe.
 
+- [x] 0.13 DoR 2026-12-22 rodada 2: spec-reviewer READY, Codex NOT READY (1 Major) sobre 42f1bfaa —
+      correções aplicadas. Conferido em backend `621e6fd` e front `85eb2ab`. Major confirmado: o
+      `estado` não chegava ao `buildWorkoutAnalysisView` (`:95` mapeia não-`COMPLETED` para
+      `pending`), usado também no pós-registro (`ManualTrainingFormPage.tsx:40-48`) → D2.1, A4.1, 3.10.
+      Minors: prova do commit no IT por conexão independente e erro SQL real → 2.9; mês derivado do
+      `analyzed_at` gravado (`WorkoutAnalysisListener.java:225`, e `:182` no `FAILED`), em
+      `America/Sao_Paulo`, com teste de virada → D5, N11, 2.9, 5.1; consulta só de leitura e sem
+      filtro de tenant do Hibernate (não existe) → D5; afterCommit provado em IT, não em Mockito →
+      1.14; reanálise conta uma vez, limite aceito (o texto já dizia isso; agora explícito) → D5, spec.
+
 ## 1. RED — backend
 
 - [ ] 1.1 Teste: bloco bloqueado grava motivo e a leitura o devolve ao diagnóstico (A1).
@@ -139,7 +151,9 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       listener registra um `afterCommit`; executá-lo com contagem de 28 → counter
       `atleta_analise_teto_custo_excedido_total` +1 e WARN com `tenantId` e `atletaId`; com 27 → counter
       inalterado; a análise é gravada `COMPLETED` como sem o teto (`ModelRouter` chamado) e a contagem
-      não é chamada antes do commit. A contagem por atleta, tenant e mês está na 2.9.
+      não é chamada antes do commit. A contagem por atleta, tenant e mês está na 2.9. O teste unitário
+      só executa a sincronização à mão (Mockito não faz commit nem dispara `afterCommit`); que ela
+      roda depois do commit real é provado no IT da 2.9.
 
 ## 2. GREEN — backend
 
@@ -213,19 +227,29 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       desfecho, e o caso em processamento dentro da janela segue `204` (A5).
 - [ ] 2.9 Alerta do teto de custo no `WorkoutAnalysisListener` (design D5; A15, N9, N10): depois de
       `createPending`, registrar uma `TransactionSynchronization.afterCommit` (padrão de
-      `BatchPlanServiceImpl.java:63-68`) com `tenantId`, `atletaId` e o mês capturados (o
-      `TenantContext` já está limpo quando ela roda). Nela, contar as análises do atleta no mês civil
-      corrente por `analyzed_at` (consulta nova em `AiWorkoutAnalysisRepository`, junção em
-      `tb_treino_realizado.atleta_id`, tenant por parâmetro); se `contagem × custo-referencia-usd >
+      `BatchPlanServiceImpl.java:63-68`) com `tenantId`, `atletaId` e a entidade (o `TenantContext`
+      já está limpo quando ela roda). Nela, derivar os limites `[início, fim)` do mês civil em
+      `America/Sao_Paulo` a partir do `analyzedAt` já gravado (`WorkoutAnalysisListener.java:225` e
+      `:182`; não capturar o mês antes do LLM) e contar as análises do atleta com `analyzed_at` nesses
+      limites (consulta nova, só leitura, em `AiWorkoutAnalysisRepository`, junção em
+      `tb_treino_realizado.atleta_id`, tenant por parâmetro, sem depender de filtro do Hibernate); se `contagem × custo-referencia-usd >
       teto-atleta-mes-usd` (propriedades novas em `WorkoutAnalysisProperties`, padrão 0,037 e 1,00),
       incrementar `atleta_analise_teto_custo_excedido_total` (tag `tenant`) e logar WARN. Nunca corta a
       análise; exceção no `afterCommit` é capturada e logada. Limites declarados no D5: reanálise de
       `FAILED` conta uma vez; alerta concorrente pode duplicar.
       verify: 1.14 verde; IT do repositório (PostgreSQL/Testcontainers) — a contagem só soma análises
-      do atleta e do tenant com `analyzed_at` no mês corrente (outro atleta, outro tenant e mês
-      anterior fora); IT do listener (base `AtletaTreinoFeedbackAnaliseIT`) — a contagem lança: no
-      `doAnswer` da contagem, um `JdbcTemplate` lê a linha e já a vê `COMPLETED` (prova que roda depois
-      do commit) e então lança `DataAccessException` → a análise segue `COMPLETED` no banco; IT
+      do atleta e do tenant com `analyzed_at` nos limites (outro atleta, outro tenant e mês anterior
+      fora); teste unitário dos limites — `analyzedAt = 2027-01-01T02:59:59Z` (31/12 23:59:59 em
+      Brasília) cai em dezembro e `2027-01-01T03:00:00Z` cai em janeiro; IT de virada — análise com
+      `analyzed_at` de 01/01 00:00:30 em Brasília e outra de dezembro → a contagem do afterCommit
+      soma só a de janeiro (N11); IT do listener (base `AtletaTreinoFeedbackAnaliseIT`, transação
+      real) — no `doAnswer` da contagem (bean espiado), uma leitura em **outra thread** (um
+      `CompletableFuture` com `JdbcTemplate` sobre o `DataSource`, que pega conexão própria do pool,
+      não a vinculada à thread do listener) vê a linha `COMPLETED`, o que prova o commit; depois, a
+      mesma chamada executa SQL inválido no PostgreSQL (por exemplo `SELECT 1/0` pelo `JdbcTemplate`
+      da thread) e deixa a exceção real sair → após o listener terminar, leitura por conexão
+      independente vê a análise `COMPLETED`, com o bloco, e uma segunda análise no mesmo pool conclui
+      normalmente; IT
       concorrente — 26 análises commitadas no mês e duas análises do mesmo atleta em paralelo, com o
       `ModelRouter` segurado por latch até as duas estarem em voo → counter ≥ 1 depois das duas (N10).
       Comando: `./mvnw verify`.
@@ -300,6 +324,23 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       tests/e2e/coach/execucao-treino.spec.ts` verde; no teste do atleta, a rota de `.../analise`
       registra as chamadas e a asserção confere duas consultas com o mesmo id, antes e depois do POST.
 
+- [ ] 3.10 `buildWorkoutAnalysisView` e cards pós-registro leem o `estado` (D2.1, A4.1; DoR rodada 2).
+      O adapter mapeia `AGUARDANDO_RELATO` e `SEM_ANALISE` para status próprios da
+      `WorkoutAnalysisViewStatus` (hoje `:95` cai em `pending`); o `WorkoutAnalysisCard` os renderiza
+      com o texto da 3.2. Consumidores: `WorkoutDetailDrawer.tsx:40-41`, `AthleteHomePage.tsx:91-93`
+      (`TodayCompletedCard`) e `ManualTrainingFormPage.tsx:41-48` (`PostWorkoutFeedbackCard` e
+      `FitUploadResultCard`). No pós-registro, "aguardando relato" abre o "Como foi?" como no drawer
+      (D2.2: `TodayFeedbackCard` com `{ id: realizadoId }`, `useAthleteFeedback().enviar` e a
+      reconsulta da 3.6).
+      verify: `buildWorkoutAnalysisView.test.ts` — `estado = AGUARDANDO_RELATO` → status próprio,
+      `SEM_ANALISE` → status próprio, `PENDING` → `pending`, `COMPLETED` → `done`;
+      `ManualTrainingFormPage.test.tsx` — importação .fit sem RPE com leitura `AGUARDANDO_RELATO` → o
+      card mostra "aguardando relato" e o "Como foi?", sem "Analisando…", e `getByRealizado` chamado
+      uma vez depois de `INTERVALO_MS * MAX_CONSULTAS`; registro manual com leitura `SEM_ANALISE`
+      (geração bloqueada ou falha) → "sem análise", sem "Analisando…"; envio do "Como foi?" no
+      pós-.fit → nova consulta com o mesmo id; `AthleteHomePage.test.tsx` — `SEM_ANALISE` no
+      `TodayCompletedCard` mostra "sem análise".
+
 ## 4. Verificação
 
 - [ ] 4.1 `clean verify` verde no backend; `npm run lint && npm run build && npm run test:run` e
@@ -332,7 +373,8 @@ Leitura do GAP-153 (A10, handoff HND-bloco-analise-20261220 A5). O gap não fech
         `treino_planejado_id` não nulo; o total de avulsos do recorte é registrado à parte;
       - por estado: em `tb_analise_workout` dessas linhas, contagem por desfecho gravado (bloqueado,
         vazio, falha), mais os realizados sem RPE (sem relato);
-      - custo por atleta/mês (Q8, teto de US$ 1,00 da 0.7): por mês civil do recorte, custo unitário
+      - custo por atleta/mês (Q8, teto de US$ 1,00 da 0.7): por mês civil do recorte (em
+        `America/Sao_Paulo`, pelo `analyzed_at`, como o alerta), custo unitário
         real = `sum(cost_usd)` de `tb_llm_call` nas rotas `complex` e `simple` ÷ análises do mês
         (`tb_analise_workout` com `status` `COMPLETED` ou `FAILED`); por atleta, análises do mês
         (`tb_analise_workout` → `tb_treino_realizado.atleta_id`) × custo unitário. Registrar o custo

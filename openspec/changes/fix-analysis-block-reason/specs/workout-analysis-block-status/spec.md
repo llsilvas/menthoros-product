@@ -41,6 +41,13 @@ público da Q3: "aguardando relato", "em análise" ou "sem análise".
 - **When** o atleta abre o treino
 - **Then** a tela mostra o estado correspondente com texto público, sem detalhe interno
 
+#### Scenario: A4.1 — card pós-registro (manual e .fit)
+- **Given** o atleta acabou de registrar um treino manual ou importar um .fit
+- **When** a leitura devolve `estado = AGUARDANDO_RELATO` (.fit sem RPE) ou `SEM_ANALISE` (bloco
+  bloqueado, vazio ou falha de geração)
+- **Then** o card pós-registro mostra "aguardando relato" (com o "Como foi?", A11) ou "sem análise",
+  nunca "Analisando…", e não reconsulta
+
 #### Scenario: A6 — estado público por caso (Q1, Q3)
 - **Given** cinco treinos realizados dentro da janela de idade: um sem RPE, um em processamento, um
   com bloco bloqueado, um com bloco vazio e um com análise `FAILED`
@@ -119,7 +126,13 @@ público da Q3: "aguardando relato", "em análise" ou "sem análise".
 ## Requirement: O custo da análise por atleta é vigiado contra o teto (Q8, 0.7)
 
 O sistema DEVE emitir um alerta quando as análises do atleta no mês civil passam do teto de
-US$ 1,00 (análises × custo de referência), sem cortar a análise.
+US$ 1,00 (análises × custo de referência), sem cortar a análise. O mês é o do `analyzed_at` gravado
+na análise, em `America/Sao_Paulo`. A reanálise que reaproveita a linha conta uma vez (limite aceito).
+
+#### Scenario: N11 — virada de mês
+- **Given** uma análise cujo LLM começa em 31/12 às 23:59 e que conclui em 01/01 (horário de Brasília)
+- **When** a contagem roda
+- **Then** a análise conta em janeiro, junto com as de janeiro, e não em dezembro
 
 #### Scenario: A15 — alerta acima do teto
 - **Given** um atleta cujas análises no mês corrente já valem mais de US$ 1,00 pelo custo de referência

@@ -130,6 +130,16 @@ e o tipo da prop é `AthleteRealizadoHoje`. Reusar a partir do drawer é suposi�
   ele; hoje qualquer `status` diferente de `COMPLETED` vira `pending` e reconsulta 12 vezes
   (`useAthleteWorkoutAnalysis.ts:54-62`). Por isso o front sobe antes do backend (ou no mesmo deploy):
   um front antigo leria `status` nulo como "Analisando…".
+- **Adapter e consumidores (DoR rodada 2):** o `estado` passa também pelo
+  `buildWorkoutAnalysisView` (`buildWorkoutAnalysisView.ts:95` hoje mapeia tudo que não é
+  `COMPLETED` para `pending`, "Analisando…"). `WorkoutAnalysisViewStatus` ganha os dois estados, e o
+  `WorkoutAnalysisCard` renderiza cada um (3.2). Consumidores conferidos em front `85eb2ab`:
+  `useAthleteWorkoutAnalysis` é chamado em `WorkoutDetailDrawer.tsx:40`, `AthleteHomePage.tsx:91` e
+  `ManualTrainingFormPage.tsx:41`; `buildWorkoutAnalysisView` nos mesmos três (`:41`, `:93`, `:45`), e
+  a view chega a `TodayCompletedCard`, `PostWorkoutFeedbackCard` (registro manual) e
+  `FitUploadResultCard` (importação .fit), todos via `WorkoutAnalysisCard`. O registro manual sempre
+  manda RPE (`ManualTrainingForm.tsx`), então ali só aparece "sem análise"; o .fit sem RPE dá
+  "aguardando relato" e, pela A11, abre o "Como foi?" com o mesmo mecanismo do drawer (D2.2).
 
 ### D2.2 "Como foi?" no drawer e na Home (DoR rodada 1)
 
@@ -232,12 +242,23 @@ como o `createPending` só fica visível no commit, duas análises concorrentes 
 
 - Forma: o listener registra, depois de `createPending`, uma
   `TransactionSynchronization.afterCommit` (padrão de `BatchPlanServiceImpl.java:63-68`) com
-  `tenantId`, `atletaId` e o mês capturados; o `TenantContext` já foi limpo no `finally` (`:186`)
-  quando o `afterCommit` roda, então a consulta recebe o tenant por parâmetro. Rollback não dispara o
-  `afterCommit`; `COMPLETED` e `FAILED` disparam (as duas tiveram custo de LLM).
+  `tenantId`, `atletaId` e a referência da própria `AnaliseWorkout`; o `TenantContext` já foi limpo
+  no `finally` (`:186`) quando o `afterCommit` roda, então a consulta recebe o tenant por parâmetro.
+  Rollback não dispara o `afterCommit`; `COMPLETED` e `FAILED` disparam (as duas tiveram custo de LLM).
+- **Mês da contagem (DoR rodada 2):** o `analyzed_at` nasce ao concluir, depois do LLM
+  (`WorkoutAnalysisListener.java:225` em `COMPLETED`, `:182` em `FAILED`), não no registro. Um mês
+  capturado antes do LLM erra a análise que cruza a meia-noite do último dia. Por isso o
+  `afterCommit` lê o `analyzedAt` já gravado na entidade e deriva dele os limites `[início, fim)` do
+  mês civil em `America/Sao_Paulo` (o fuso de servidor do backend, `SeasonWeekLock.FUSO`,
+  `TsbDecaimentoDiarioScheduler.FUSO_SERVIDOR`), convertidos em `Instant` para a consulta. A 5.1 usa
+  o mesmo fuso.
+- **A consulta só lê e não depende de filtro de tenant do Hibernate** (não há `@Filter` nem
+  `enableFilter` no backend em `621e6fd`; o isolamento é por parâmetro, como em
+  `findByTreinoRealizadoIdAndTenantId`). Roda depois do commit, sem a transação da análise; não grava
+  nada, então não precisa de `REQUIRES_NEW`.
 - Consulta em `AiWorkoutAnalysisRepository` (o repositório da tabela; não existe
   `AnaliseWorkoutRepository`): conta as linhas de `tb_analise_workout` do tenant cujo
-  `tb_treino_realizado.atleta_id` é o do treino e cujo `analyzed_at` cai no mês civil corrente (a
+  `tb_treino_realizado.atleta_id` é o do treino e cujo `analyzed_at` cai nos limites do mês acima (a
   análise é cobrada quando roda, não pela `data_treino`). Índices existentes: `uq_analise_treino`
   (V26:17) e `idx_treino_realizado_atleta` (V1:305).
 - Se `contagem × custo-referencia-usd > teto-atleta-mes-usd`, incrementa
@@ -252,8 +273,9 @@ como o `createPending` só fica visível no commit, duas análises concorrentes 
 Limites declarados: o custo de referência é estimado, não o real da chamada. A 5.1 confere o custo
 unitário real pelo ledger por mês e, se divergir, a referência é ajustada na configuração. Sem
 mudança no ledger nem no `CostTrackingAdvisor`. A reanálise de uma `FAILED` reaproveita a linha
-(`createPending`, `:190-200`), então conta uma vez embora tenha chamado o LLM duas: a contagem
-subestima quem tem falhas repetidas. O counter conta disparos acima do teto, não atletas.
+(`createPending`, `:190-200`), então conta uma vez embora tenha chamado o LLM duas: **a contagem não
+inclui as chamadas de reanálise** (limite aceito) e subestima quem tem falhas repetidas. Se a
+reanálise cair em outro mês, a linha passa a contar só no mês novo. O counter conta disparos acima do teto, não atletas.
 
 ## D4. Falha de tradução
 
