@@ -121,9 +121,10 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       parciais (14d)" = 1, `sourceRules` sem `PARCIAL`; no evaluator, `avaliarAderencia(1, 1)` → `MEDIA`
       com as duas evidências = 1
 - [x] 1.7 Teste: atividade importada em dia de treino planejado fica `REALIZADO`, nunca `PARCIAL` (A8).
-- [ ] 1.8 Teste: o "Como foi?" aceita os cinco sinais (RPE, dor, fadiga, sono, recuperação) e o
+- [x] 1.8 Teste: o "Como foi?" aceita os cinco sinais (RPE, dor, fadiga, sono, recuperação) e o
       realizado de conclusão direta aceita o relato; o readiness lê o RPE (A9); sem RPE, o fator vem
       ausente, não zero (A9b).
+      2026-12-23: `AtletaTreinoExecucaoIT.Contrato.conclusaoDiretaAceitaRelato` (realizado do "Concluí" nasce com RPE nulo e aceita os cinco sinais); a leitura do RPE pelo readiness e o fator ausente sem RPE estão nos testes da 1.12 (`AtletaProgressServiceImplTest`).
 - [x] 1.9 Teste de regressão: a conciliação automática existente continua vinculando planejado
       `PENDENTE` e não duplica ao reprocessar (A8b). Não é escrita nova.
       verify: atividade importada compatível com planejado `PENDENTE` → `VINCULADO_AUTOMATICO`,
@@ -193,10 +194,11 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       incrementado uma vez só (a segunda não regravou); um único `TreinoRegistradoEvent` tratado pelo
       `WorkoutAnalysisListener` (D18, m1)
       2026-12-22: `AtletaTreinoExecucaoIT.concorrencia`; o evento é contado por um ouvinte de teste `AFTER_COMMIT` (spy do `WorkoutAnalysisListener` não funciona no proxy `@Async`). Sem o `refresh` depois do `lockRow` o teste falha (mutação conferida).
-- [ ] 1.26 Teste: "Como foi?" com os cinco sinais (D17, C6, A9).
+- [x] 1.26 Teste: "Como foi?" com os cinco sinais (D17, C6, A9).
       verify: `FeedbackTreinoInputDto` com dor, fadiga, sono e recuperação grava as quatro colunas;
       valor 0 ou 11 → 400; sem RPE → 400 como hoje; segundo envio sem os quatro os limpa (substitui
       tudo)
+      2026-12-23: `AtletaTreinoFeedbackServiceImplTest` (grava os quatro; segundo envio os limpa) e `AtletaTreinoControllerTest.PostFeedback.retorna400SinalForaDaFaixa` (0 e 11 nos quatro); sem RPE → 400 já coberto.
 - [x] 1.27 Teste: aderência diária com mais de um planejado e um `PARCIAL` (D15, A7f).
       verify: dois planejados no dia (`PARCIAL` 0,5 + um com realizado vinculado) e um avulso →
       `treinosRealizados` 1.5, `percentual` 75.0; sem o avulso, o mesmo valor
@@ -208,6 +210,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `ATLETA_CONCLUIU`; o mesmo com `NAO_PLANEJADO` do sistema e com `PENDENTE`; segunda chamada → 200
       com o mesmo id; "Como foi?" nesse id grava os cinco sinais
       2026-12-22: falta só o trecho "Como foi?" com os cinco sinais nesse id, que depende da 2.7 (fora da seção A); o id devolvido é o do avulso.
+      2026-12-23: trecho fechado em `AtletaTreinoExecucaoIT.AvulsoDoDia.vinculaAvulso` (o "Como foi?" no id do avulso grava os cinco sinais).
 - [x] 1.30 Teste: escolha determinística e elegibilidade do avulso (D22, N14b, N14c).
       verify: dois elegíveis com scores diferentes → vincula o de maior score; scores iguais → o de
       `criadoEm` mais antigo; mesmo `criadoEm` → menor `id`; o outro segue sem vínculo. Não elegíveis,
@@ -261,7 +264,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       ocupação; o comentário "Critério é o vínculo" passa a dizer por que o `PARCIAL` é a exceção
       (D16). O vínculo automático já existe e não muda; visibilidade é do GAP-159.
       verify: 1.7, 1.9 e 1.21 verdes
-- [ ] 2.7 `FeedbackTreinoInputDto` e `AtletaTreinoFeedbackServiceImpl` aceitam dor, fadiga, sono e
+- [x] 2.7 `FeedbackTreinoInputDto` e `AtletaTreinoFeedbackServiceImpl` aceitam dor, fadiga, sono e
       recuperação além do RPE (A9; contrato no D17).
       verify: 1.8 e 1.26 verdes
 - [x] 2.8 Re-match manual mantém `PARCIAL` fora de `statusesElegiveis` (`TreinoServiceImpl.java:632-633`),
@@ -345,7 +348,9 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 ## 4. Verificação
 
 - [ ] 4.1 `clean verify` verde no backend; `npm run lint && npm run build && npm run test:run` no front.
-- [ ] 4.2 Nenhum backfill; contagem de realizados sem vínculo inalterada pelo PR.
+      2026-12-23: backend feito — `./mvnw clean verify` verde no commit 61fb00c (Surefire 15954, 0 falhas, 490 skipped; Failsafe 461, 0 falhas). Falta o front; a task fica aberta até ele rodar.
+- [x] 4.2 Nenhum backfill; contagem de realizados sem vínculo inalterada pelo PR.
+      2026-12-23: diff `origin/develop...HEAD` do backend: única migration é a V126 (coluna aditiva, sem default nem backfill). Nenhum escritor novo de vínculo em realizado existente além do D22 (`concluir` vincula o avulso do dia); o `linkManually` do treinador já existia e só passou a aceitar `PARCIAL` (1.22).
 - [ ] 4.6 Ordem de deploy: backend e front no mesmo release (o front antigo exibe "1.333" com ponto,
       `proposal.md:203-205`); registrar a ordem no corpo dos PRs. verify: PRs com a nota; release com os dois.
 
