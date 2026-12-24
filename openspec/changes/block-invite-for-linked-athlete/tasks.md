@@ -17,8 +17,9 @@ TDD (teste primeiro). Um worktree por repositório; branch `fix/block-invite-for
 - [ ] 1.2 Guarda em `invite()` logo após carregar o atleta e **antes** da checagem de e-mail, com `log.warn` (`atletaId`, `tenantId`,
       sem e-mail) e a mensagem do proposal.
       verify: `./mvnw test -Dtest=AthleteInviteServiceImplInviteTest` verde
-- [ ] 1.3 Teste HTTP de `POST /api/v1/atletas/{id}/convite` (padrão dos testes de controller do módulo): 409 com
-      `code` e `message` no corpo para atleta vinculado; 404 para outro tenant (`B1`, `B3`).
+- [ ] 1.3 Teste HTTP de `POST /api/v1/atletas/{id}/convite`, **arquivo novo** `AtletaControllerConviteTest` (não existe `AtletaControllerTest`),
+      `@WebMvcTest` + MockMvc + `@MockBean` do service, `jwt()` explícito (modelo: `InjuryClearanceControllerAuthTest`, que já faz
+      `doThrow(DomainConflictCodeException)` e confere o corpo): 409 com `code` e `message` para atleta vinculado; 404 para outro tenant (`B1`, `B3`).
       verify: `./mvnw test -Dtest=AtletaControllerConviteTest` verde
 - [ ] 1.4 Documentar o 409 em `AtletaController.convidarAtleta` (`@ApiResponses`) e no `@throws` de `AtletaServiceImpl.gerarConvite`.
       verify: `./mvnw clean test` verde
@@ -28,15 +29,18 @@ TDD (teste primeiro). Um worktree por repositório; branch `fix/block-invite-for
 - [ ] 2.1 Testes (RED) em `CoachAthletesPage.test.tsx` com `ApiError` real: 409 com `code` `ATLETA_JA_VINCULADO` mostra o texto
       exato (`B4`); 409 sem `code` mostra a mensagem genérica (`B5`).
       verify: `npm run test:run -- CoachAthletesPage.test` com os casos novos falhando
-- [ ] 2.2 `confirmarConvite` decide pelo `code` do corpo (no padrão de `describeAthleteSaveError`); o 422 de e-mail ausente segue.
+- [ ] 2.2 `confirmarConvite` lê `(err as ApiError).body?.code` direto. **Não reusar `describeAthleteSaveError`**: sem `code` ele devolve o `message` do
+      servidor e quebraria o `B5`. O 422 de e-mail ausente segue.
       verify: `npm run lint && npm run build && npm run test:run` verde
 - [ ] 2.3 E2E do roster (regra do `CLAUDE.md` do front: cruza o contrato da API): coach confirma convite de atleta vinculado e vê a
-      mensagem. Seguir o padrão de `tests/e2e/auth/convite-atleta.spec.ts`.
-      verify: `npm run test:e2e -- convite` verde
+      mensagem. `tests/e2e/auth/convite-atleta.spec.ts` serve só de modelo de `page.route`; ele cobre o aceite público, não o roster.
+      Localizar a fixture de coach autenticado em `tests/e2e` (citar o arquivo aqui antes de escrever), interceptar o roster e
+      `**/api/v1/atletas/*/convite` respondendo 409 com `code` `ATLETA_JA_VINCULADO`.
+      verify: `npm run test:e2e -- convite` verde (o filtro roda também o spec de aceite, inofensivo)
 
 ## Validação pós-deploy
 
 - [ ] V.1 Produção: tentar convidar um atleta de teste já vinculado devolve 409 com `code` `ATLETA_JA_VINCULADO`, não cria linha nova em
       `tb_athlete_invite` para o atleta e nenhum e-mail chega à caixa de teste.
-- [ ] V.2 Produção, 7 dias depois do deploy: `select count(*) from tb_athlete_invite i join tb_atleta a on a.id=i.atleta_id join tb_usuario u on u.id=a.usuario_id
-      where i.created_at > u.created_at and i.created_at > '<data do deploy>'` = 0.
+- [ ] V.2 Produção, 7 dias depois do deploy: contar no log os `Convite recusado: atleta já vinculado` (informativo, sem meta) e confirmar com o
+      fundador que nenhum atleta reclamou de link de convite inútil. Sem query em `tb_athlete_invite`: não há timestamp do vínculo (ver proposal).

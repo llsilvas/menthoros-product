@@ -61,16 +61,23 @@ emissões (`AthleteInviteServiceImpl.java:143`, sem `code`), então o front não
 
 ## Métrica de sucesso
 
-Zero convites emitidos para atleta já vinculado. Observada **no momento da emissão**, não no estado final: convites
-com `created_at` posterior ao do `Usuario` vinculado ao atleta (o `aceitar` cria o `Usuario` e vincula na mesma
-transação), criados depois do deploy, = 0. Para o treinador: some o caso em que a atleta recebe um link inútil.
+Nenhum atleta já vinculado recebe e-mail de convite. Não existe timestamp do vínculo para provar isso por SQL: o
+vínculo nasce no `aceitar` e também no primeiro acesso (`UsuarioSyncServiceImpl.vincularAtletaSeNecessario`, por e-mail), e
+o `Usuario.created_at` não marca nenhum dos dois. A evidência é, portanto, a recusa observável: o `log.warn` da guarda
+(contagem de recusas, informativa, sem meta) e a ausência de queixa de link inútil em 30 dias.
 
 ## Open Questions & Assumptions
 
 - **Corrida emissão x aceite, risco aceito:** a guarda é leitura sem lock. Se um `aceitar` terminar entre a leitura e
-  o e-mail, sai um link que o `aceitar` recusa depois com "já vinculado". Dados não corrompem; o sintoma é o do
-  incidente, numa janela de milissegundos. Quem decide mudar: engenharia, se a janela se mostrar real.
-- Corrigido em relação ao rascunho: convite aberto remanescente depois de vínculo não nasce só de SQL, a corrida acima
-  também o produz. Como o `aceitar` já recusa o vínculo duplicado, o convite aberto é inofensivo e expira.
+  o e-mail, sai um link que o `aceitar` recusa depois com "já vinculado". O sintoma é o do incidente, numa janela de
+  milissegundos.
+- **Corrida já existente em `aceitar`, fora desta change:** `aceitar` relê o atleta com lock mas faz
+  `setUsuario(usuario)` sem revalidar `getUsuario() == null` (`AthleteInviteServiceImpl.java:~245`). Dois tokens do
+  mesmo atleta aceitos em paralelo (reemissão no meio de um aceite) podem criar dois usuários no Keycloak e o segundo
+  sobrescrever o vínculo. Esta change não a cria nem a corrige; a guarda só tira a reemissão para atleta já vinculado.
+  Tratamento: change própria (revalidar sob lock e compensar o usuário do Keycloak), a abrir pelo fundador.
+- Corrigido em relação ao rascunho: convite aberto remanescente depois de vínculo não nasce só de SQL; o primeiro
+  acesso (`UsuarioSyncServiceImpl`) e a corrida acima também o produzem. O `aceitar` recusa o vínculo duplicado, então o
+  convite aberto é inofensivo e expira.
 - Assumido: "vinculado" é `tb_atleta.usuario_id` não nulo, o mesmo critério do `aceitar`. Atleta INATIVO com
   `usuario` também é recusado (é o caso da Carla durante a inativação).
