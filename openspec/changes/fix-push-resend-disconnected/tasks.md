@@ -246,6 +246,13 @@ código esperada (o chip já cobre o estado).
       `NAO_SINCRONIZADO` de `PlanoSemanalRepository.findIdsAprovadosVigentesComTreinoNaoSincronizado`;
       nenhum DTO no diff. `SyncStatusChip.test.tsx` mantém `NAO_SINCRONIZADO` → "Envio pendente" e
       `atletaConectado=false` → "Não conectado". Chip sem mudança; front fora do PR.
+- [x] 3.2 Achado do QA (code-reviewer, 2026-12-24), decisão do fundador em 2026-12-24: o reenvio
+      reconfere `reviewStatus = APROVADO`, com tenant, antes de enviar cada plano selecionado. Plano
+      reaberto entre a seleção e o envio é pulado. Não muda a seleção (1.12) nem o push da aprovação.
+      verify: `IntervalsIcuCanalConectadoListenerTest.planoReabertoDepoisDaSelecaoEPulado`
+      — 2026-12-24: backend a817f72; `clean verify` exit 0, 15.742 unitários (490 skipped) e 430
+      ITs, 0 falhas. Uma rodada anterior falhou em `StravaActivityPullTest.violacaoDeConstraintContaTentativa`
+      (fora do diff, depende do relógio); a classe passou 3 vezes isolada e a rodada seguinte completa passou.
 
 ## 4. Verificação
 
