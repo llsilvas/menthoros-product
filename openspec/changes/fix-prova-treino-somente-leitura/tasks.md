@@ -60,29 +60,29 @@ Ordem: seção 1, depois 2 (depende de 1.4), depois 3 (3.1 a 3.5 e 3.8 são inde
 
 ## 3. Front (`D4`)
 
-- [ ] 3.1 `PlanoDetalhePanel`: treino da prova sem editar/excluir/abrir, com "Editar prova"; treino
+- [x] 3.1 `PlanoDetalhePanel`: treino da prova sem editar/excluir/abrir, com "Editar prova"; treino
       comum e `PROVA` sem `provaId` inalterados (`P4`, `P9`).
       verify: `npx vitest run PlanoDetalhePanel` verde
-- [ ] 3.2 `CoachPlanReviewPage`: monta o `ProvasDialog`, recarrega pendentes ao fechar; exclusão
+- [x] 3.2 `CoachPlanReviewPage`: monta o `ProvasDialog`, recarrega pendentes ao fechar; exclusão
       mostra a mensagem do backend (`P5`).
       verify: `npx vitest run CoachPlanReviewPage` verde
-- [ ] 3.3 `CurrentWeekPlan`: `podeEditar` respeita `editable` em revisão; "Editar prova" para
+- [x] 3.3 `CurrentWeekPlan`: `podeEditar` respeita `editable` em revisão; "Editar prova" para
       `PROVA_VINCULADA` (`P4`).
       verify: `npx vitest run CurrentWeekPlan` verde
-- [ ] 3.4 `CoachAthleteProfilePage`: monta o `ProvasDialog`, abre também pelo card "Provas"
+- [x] 3.4 `CoachAthleteProfilePage`: monta o `ProvasDialog`, abre também pelo card "Provas"
       ("Gerenciar provas"), recarrega perfil e provas ao fechar; a confirmação de exclusão diz que a
       prova será cancelada para quem não é ADMIN (`P5`, `P5a`).
       verify: `npx vitest run CoachAthleteProfilePage` verde
-- [ ] 3.5 Rótulo `PROVA_VINCULADA` em `watchChannel.ts`; teste no `TreinoCard` de planos.
+- [x] 3.5 Rótulo `PROVA_VINCULADA` em `watchChannel.ts`; teste no `TreinoCard` de planos.
       verify: `npx vitest run TreinoCard watchChannel` verde
-- [ ] 3.6 E2E como TECNICO: na revisão e no perfil, "Editar prova" abre o diálogo e, salvo o tempo
+- [x] 3.6 E2E como TECNICO: na revisão e no perfil, "Editar prova" abre o diálogo e, salvo o tempo
       objetivo, o card mostra a duração nova (o ritmo não aparece no card). API simulada por
       `page.route`; o recálculo é coberto no backend.
       verify: `npm run test:e2e` verde, com o spec novo na lista
-- [ ] 3.7 Tipo e rótulo de `TEMPO_ALTERADO` na fila e no painel de provas, com teste (`P10`); o aviso de
+- [x] 3.7 Tipo e rótulo de `TEMPO_ALTERADO` na fila e no painel de provas, com teste (`P10`); o aviso de
       `AthleteRaceFormPage.tsx:75` passa a citar o tempo objetivo.
       verify: `npx vitest run coachRaceAdapters AthleteRaceFormPage` verde
-- [ ] 3.8 `ProvaFormDialog`: trocar "Distância" limpa `distanciaKm` fora de `CUSTOMIZADA` (`P6a`) e o
+- [x] 3.8 `ProvaFormDialog`: trocar "Distância" limpa `distanciaKm` fora de `CUSTOMIZADA` (`P6a`) e o
       tempo objetivo é normalizado para `HH:mm:ss` no payload; teste que afirma o payload nos dois casos.
       verify: `npx vitest run ProvaFormDialog` verde
 
