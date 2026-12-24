@@ -7,6 +7,9 @@ atleta)
 **Evidências:** EV-20261205-256, EV-20261205-257, EV-20261205-342,
 HND-vinculo-atividade-20261220, HND-decisoes-onda-atleta-20261221 (adendo do CPO de 2026-12-20,
 `menthoros-brain/10-Product/Engineering Handoffs/INI-04/HND-vinculo-atividade-20261220.md`)
+**Decisões:** Q1–Q6 (2026-12-21); Q7–Q11 (2026-12-24, DoR do init: o fundador aprovou as recomendações).
+Waiver de 2026-12-24 (fundador): a re-passada do Codex sobre a spec corrigida foi dispensada; a passada do
+Codex da rodada sobre `42303797` rodou e seus 5 achados entraram aqui. O spec-reviewer continua no gate.
 INI-04 = predicado único de visibilidade e publicação ao atleta. GAP-159 = P2 · CONFIRMED ·
 FRAGMENTED · HIGH · TWO_ROUTES.
 **Fonte canônica do gap:** `menthoros-brain` ›
@@ -41,6 +44,10 @@ FRAGMENTED · HIGH · TWO_ROUTES.
   revisão de 12-21 (N5, N6, N7, dois níveis); não se roda outro.
 - **Estado: Refine; aguarda init na 5ª posição da onda** (`/menthoros-workflow:implement init`, que
   roda o DoR). `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED` até o init.
+- **2026-12-24 — DoR do init: NOT READY** sobre `42303797` (duas passadas do spec-reviewer e uma do
+  Codex). Corrigida com Q7–Q11: D1 fechada no backend, contrato `planLink` (D6), triagem do treinador,
+  dia de descanso e atividade cancelada sem estado (N8–N10), entrada da lista fora de escopo, métrica
+  re-cortada. Linhas reconferidas em backend develop `47c5bce` e front develop `e104b11`.
 
 ## Problema
 
@@ -49,7 +56,12 @@ O atleta não vê o vínculo entre a atividade importada e o treino planejado, e
 - O DTO que o atleta lê para as próprias atividades, `TreinoRealizadoOutputDto`, não tem campo de
   treino planejado nem de conciliação (busca por `treinoPlanejado`/`reconciliation` no arquivo: 0
   ocorrências em `4596100`). Ele sai em `GET /api/v1/atletas/me/treinos`
-  (`AtletaTreinoController.java:182`, lista; mapeado por `TreinoMapper.java:271`).
+  (`AtletaTreinoController.java:253`, lista; mapeado por `TreinoMapper.java:271`).
+- *Correção do DoR de 2026-12-24:* `TreinoRealizadoOutputDto` **não é DTO só do atleta**. O mesmo record
+  sai em `POST /me/treinos` e no feedback do atleta, em `FitUploadController`, `IntervalsIcuActivityController`,
+  `TreinoRealizadoController`, nos endpoints de `ManualReconciliationController` (treinador) e no contexto
+  do prompt do plano (`DadosPlanoDto`, `PlanGenerationContextLoader`). O mapper não consulta repositório.
+  Onde entra o campo novo e quem o preenche: `design.md` D6.
 - *Correção do refine de 2026-12-20:* a versão anterior dizia que **nenhum** DTO de leitura do atleta
   expunha o vínculo. Existe o caminho inverso: `GET /api/v1/planos/{id}` aceita `ATLETA`
   (`PlanoTreinoController.java:79-80`, só plano `APROVADO`, só o plano atual, dono conferido) e cada
@@ -57,8 +69,8 @@ O atleta não vê o vínculo entre a atividade importada e o treino planejado, e
   usa esse caminho para o card de compartilhamento (`useShareWorkout.ts:75-86`). Não cobre semana
   anterior nem a lista de atividades.
 - *Correção do refine de 2026-12-20:* o handoff diz que `/me/treinos/hoje`
-  (`AtletaTreinoController.java:83`) também devolve `TreinoRealizadoOutputDto`; em `4596100` ele
-  devolve `TreinoHojeDto` (o planejado de hoje, `:96`). Só a lista `:182` é leitura de atividade.
+  (`AtletaTreinoController.java:87`) também devolve `TreinoRealizadoOutputDto`; ele devolve
+  `TreinoHojeDto` (o planejado de hoje). Só a lista `:253` é leitura de atividade.
 - Os endpoints de `/api/v1/reconciliation` são **7**, todos com
   `@PreAuthorize("hasAnyRole('TECNICO', 'ADMIN')")` (`ManualReconciliationController.java:63, 86, 120,
   151, 183, 230, 252`), e não aceitam `ATLETA`. *Correção do refine de 2026-12-20:* a versão anterior
@@ -79,7 +91,7 @@ ele (handoff, seção 2).
 
 - **Superfície (revisão de 2026-12-21, `design.md` D4):** o atleta não tem tela de detalhe da
   atividade. A única leitura das próprias atividades é o item da lista `RecentTrainingsList`, na página
-  `/athlete/training/log` (`ManualTrainingFormPage.tsx:181`, alimentada por `GET /me/treinos` com
+  `/athlete/training/log` (`ManualTrainingFormPage.tsx:205`, alimentada por `GET /me/treinos` com
   janela de 7 dias via `useManualTraining(7)`); o item não é clicável. O `WorkoutDetailDrawer` de
   `/athlete/plan` parte do planejado do plano atual, não da atividade. Decisão desta change: o
   planejado correspondente e o estado aparecem **no item da lista**; não se cria tela de detalhe.
@@ -88,6 +100,11 @@ ele (handoff, seção 2).
   houver vínculo e o planejado for visível ao atleta nos dois níveis (ver N5).
 - Exibir o estado "não vinculada" só nos termos de A2/A6 (Q1), com a linha de orientação de A8 (Q2).
 - Leitura apenas: nenhum endpoint novo de escrita, nenhuma mudança de papel.
+- **Contrato (D1 e D6, decididas em 2026-12-24):** campo opcional aninhado `planLink` no
+  `TreinoRealizadoOutputDto`, preenchido **só** em `GET /me/treinos` por uma consulta em lote por
+  atleta e janela; ausente (omitido pelo `NON_NULL`) em todas as outras respostas e no prompt (A10).
+- **Ordem de deploy:** backend antes do front; o front não mostra nada quando `planLink` falta, então
+  as duas ordens são seguras.
 
 ## Fora de escopo
 
@@ -99,13 +116,20 @@ ele (handoff, seção 2).
   (`EncerramentoSemanaServiceImpl.java:188`, conferido em `4596100`) fecha só pelo status. Medido: 3
   dos 30 `PERDIDO` tinham atividade sem vínculo no mesmo dia. Derivada **D4, candidata a Gate 3 (T2),
   sem change aberta** (ROI do CPO 1,6; Q3 decidida em 2026-12-21); não entra nesta change.
+- **Entrada permanente para a lista de atividades** (Q10, 2026-12-24; achado do Codex no DoR). A
+  `RecentTrainingsList` só é alcançável pela tela de registro, aberta pela Home, pelo Plano ou pelo
+  modo treino quando o dia ainda pede registro; a navegação fixa (`AthleteBottomNav.tsx:10-14`) não
+  chega nela. Depois de um dia já feito o atleta não tem como consultar o vínculo. Fica registrado
+  como limite desta change (R4) e candidato a derivada, sem change aberta.
 
 ## Critérios de aceite
 
 - **A1.** Atividade vinculada mostra o estado e o planejado correspondente.
 - **A2** (Q1 decidida: A com o corte do A6). Atividade sem vínculo **em dia com treino planejado
-  visível ao atleta** (dois níveis, ver N5) e ainda sem atividade vinculada (ver N7) mostra o estado
-  "não vinculada" de forma explícita. A2 não vale para dia sem plano (A6).
+  visível ao atleta** (dois níveis, ver N5), **devido** (tipo diferente de `DESCANSO`, N9) e ainda sem
+  atividade vinculada (ver N7) mostra o estado "não vinculada" de forma explícita. A2 não vale para dia
+  sem plano (A6), para atividade que o treinador triou como não planejada (N8) nem para atividade
+  cancelada na origem (N10).
 - **A3.** Nenhum endpoint novo de escrita; os endpoints existentes mantêm `hasAnyRole` atual.
 - **A4.** A resposta do atleta não expõe dado de outro atleta (tenant e atleta do principal).
 
@@ -118,8 +142,8 @@ renumerados aqui para não colidir):
   mesmo dia, treino planejado do atleta visível nos **dois níveis**: plano em
   `PlanoSemanalRepository.VISIVEL_AO_ATLETA` **e** treino fora de revisão
   (`TreinoPlanejadoRepository.TREINO_VISIVEL_AO_ATLETA` = `tp.revisaoPendente = false`,
-  `TreinoPlanejadoRepository.java:21`; o match manual já aplica os dois em `:153-154`). Dia sem esse
-  treino não é exibido como falta de vínculo. Verifica-se com atividade em dia sem planejado.
+  `TreinoPlanejadoRepository.java:21`; o match manual já aplica os dois em `:186-187`) e de tipo diferente
+  de `DESCANSO` (N9). Dia sem esse treino não é exibido como falta de vínculo. Verifica-se com atividade em dia sem planejado.
 - **A7** (HND A3). Nenhum estado interno de conciliação (`NAO_PLANEJADO`, `AMBIGUO`, `PENDENTE`, nem
   os demais valores de `ReconciliationStatus`) é exibido ao atleta: o DTO do atleta não carrega o enum
   e o texto da tela não o reproduz. Verifica-se por revisão de DTO e texto, com teste.
@@ -129,7 +153,12 @@ renumerados aqui para não colidir):
   com treino planejado sem vínculo), não a razão bruta 8 de 71. A leitura e a consulta ficam na
   `## Validação pós-deploy` do `tasks.md`. Q4 decidida: **sem limiar de efeito**; a leitura é
   conferência do recorte, vinculadas em dia com plano visível (dois níveis) ÷ (vinculadas + sem
-  vínculo em dia com plano visível) **≥ 80% em 30 dias** a partir do deploy; baseline 8/12 = 67%.
+  vínculo elegíveis a A2) **≥ 80% em 30 dias** a partir do deploy. Denominador alinhado a A2 em
+  2026-12-24 (Q11): só entram as sem vínculo que A2 marcaria (planejado livre, devido, sem triagem do
+  treinador, não cancelada). A razão não reprova a change; quem confere a change é a amostra da tela.
+- **A10** (D6, 2026-12-24). `planLink` só é preenchido em `GET /me/treinos`. As outras respostas que
+  usam `TreinoRealizadoOutputDto` (treinador, importação, `POST /me/treinos`) e o contexto do prompt do
+  plano não o carregam. Verifica-se com teste do mapper e do serviço de contexto do plano.
 
 ## Cenários negativos
 
@@ -151,6 +180,18 @@ renumerados aqui para não colidir):
 - **N7.** Atividade sem vínculo em dia cujo planejado visível já está vinculado a **outra** atividade
   do atleta (acrescentado na revisão de 2026-12-21; Q6 decidida): o planejado não é atribuído à
   segunda atividade e ela **não mostra nada** — nem planejado, nem "não vinculada".
+- **N8** (Q7, 2026-12-24). Atividade que o treinador marcou como não planejada
+  (`reconciliation_status = NAO_PLANEJADO` com `reconciled_by` diferente de `SYSTEM`, o mesmo critério de
+  `AdherenceCalculator.java:210-213` e `AtletaTreinoHojeServiceImpl.java:158`): não mostra nada, mesmo
+  com planejado livre no dia. `NAO_PLANEJADO` gravado pelo sistema não conta como triagem.
+- **N9** (Q8, 2026-12-24). Dia cujo único planejado visível livre é `DESCANSO`: não conta como dia com
+  plano (mesma regra de devido de `AdherenceCalculator.java:199-201`); a atividade avulsa não mostra nada.
+- **N10** (Q9, 2026-12-24). Atividade com `status_sincronizacao = CANCELADO` (excluída na origem,
+  `StravaWebhookServiceImpl.java:113`): continua na lista como hoje e não recebe `planLink`.
+- **N11** (leitura literal de A2, sem decisão nova). Duas atividades sem vínculo no mesmo dia com um
+  planejado livre e devido: as duas mostram "não vinculada". O status do planejado (`PERDIDO`,
+  `PULADO`, `PARCIAL`) não entra na regra; só o vínculo, o tipo e os dois níveis. Plano reaberto que
+  sai de `VISIVEL_AO_ATLETA` faz o estado sumir até voltar: o cálculo é na leitura, aceito.
 
 ## Métrica de sucesso
 
@@ -163,7 +204,8 @@ Do handoff (seção 3), lidas em produção, por tenant:
 conciliação nem faz backfill. A leitura pós-deploy (A9) serve para confirmar que o estado exibido
 corresponde ao re-corte, não para medir melhora. Q4 decidida em 2026-12-21: **sem limiar de efeito**;
 a leitura é conferência do recorte — vinculadas em dia com plano visível ≥ 80% em 30 dias a partir do
-deploy (baseline 8/12 = 67%: 8 vinculadas e 4 sem vínculo em dia com plano, 90 dias até 2026-12-20).
+deploy (baseline 8/12 = 67%: 8 vinculadas e 4 sem vínculo em dia com plano, 90 dias até 2026-12-20,
+medido com a definição anterior ao Q11; a leitura recalcula o baseline com o denominador de A2).
 
 **Sinal indireto candidato** (acrescentado na revisão de 2026-12-21; **a forma de medir é a
 confirmar**): o que indicaria que mostrar o vínculo serviu ao atleta e ao treinador. Candidatos: (a)
@@ -202,6 +244,19 @@ Todas são do fundador. **Todas decididas em 2026-12-21** (HND-decisoes-onda-atl
   conferência do recorte (vinculadas em dia com plano visível ≥ 80% em 30 dias, baseline 8/12).
   Entrou em A9, Métrica de sucesso e `tasks.md` 5.1.
 
+Decididas em 2026-12-24 no DoR do init (fundador aprovou as recomendações; achados do Codex e do
+spec-reviewer sobre `42303797`):
+
+- **Q7. Atividade triada pelo treinador como não planejada:** não mostrar nada. Entrou em A2 e N8.
+- **Q8. Dia só com `DESCANSO` planejado:** não é dia com plano (regra de devido da aderência). Entrou
+  em A2, A6 e N9.
+- **Q9. Atividade cancelada na origem:** sem estado de vínculo; a lista não muda. Entrou em N10.
+- **Q10. Entrada permanente para a lista:** fora desta change, registrada como limite (R4) e derivada.
+- **Q11. Métrica 5.1:** denominador alinhado a A2 (Q6, Q7–Q9), prazo D0 + 30 dias com data absoluta
+  gravada quando o deploy em `main` acontecer; abaixo de 80% não reprova a change.
+- **D1/D6 (engenharia, recomendação aceita):** backend; campo `planLink` no DTO compartilhado,
+  preenchido só em `GET /me/treinos`.
+
 - **Q5. Ordem na onda** (acrescentada na revisão de 2026-12-21): a change entra na onda agora ou é
   adiada para depois da proposta derivada (alerta antes do fechamento, ROI 1,6, seção 8 do handoff)?
   É a pergunta de fundo do veredito RECONSIDER. Do fundador; não muda o escopo desta change, muda
@@ -230,8 +285,13 @@ Premissas:
 - **R3.** Calcular "havia treino planejado no dia" fora da regra de visibilidade expõe plano não
   aprovado ou treino em revisão. A regra tem dois níveis (plano e treino); aplicar só o do plano vaza
   treino com `revisaoPendente = true`. Mitigação: N5 e N6, reaproveitando os dois predicados como o
-  match manual (`TreinoPlanejadoRepository.java:153-154`).
+  match manual (`TreinoPlanejadoRepository.java:186-187`).
+- **R4.** A lista só é alcançável pela tela de registro (Q10): o atleta que já registrou o dia não
+  chega ao vínculo. Mitigação: nenhuma nesta change; derivada registrada em Fora de escopo.
+- **R5.** O campo novo vazar para o treinador ou para o prompt do plano pelo DTO compartilhado.
+  Mitigação: preenchido só no serviço de `GET /me/treinos`, `NON_NULL` no record, teste de A10.
 
 ## Rollback
 
-Reverter o PR. Leitura somente.
+Reverter o PR. Leitura somente e campo aditivo opcional: o front sem `planLink` não mostra nada, então
+reverter só o backend também é seguro.

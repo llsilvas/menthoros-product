@@ -43,22 +43,35 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       vinculado a uma atividade, não expõe data, tipo nem estado (N6, N5).
 - [ ] 1.9 Teste: atividade sem vínculo em dia cujo planejado visível já está vinculado a outra
       atividade não recebe o planejado da outra nem o estado "não vinculada" (N7, Q6).
+- [ ] 1.10 Teste: atividade triada pelo treinador como não planejada não recebe estado, e a gravada
+      pelo sistema como `NAO_PLANEJADO` segue a regra de A2 (N8, Q7).
+- [ ] 1.11 Teste: dia cujo único planejado livre é `DESCANSO` não dá "não vinculada" (N9, Q8).
+- [ ] 1.12 Teste: atividade `CANCELADO` continua na lista sem `planLink` (N10, Q9).
+- [ ] 1.13 Teste: duas atividades sem vínculo com um planejado livre e devido no dia recebem as duas
+      "não vinculada" (N11).
+- [ ] 1.14 Teste: `planLink` ausente nas respostas fora de `GET /me/treinos` (mapper e contexto do
+      prompt do plano) (A10, D6).
+- [ ] 1.15 Teste: a lista faz uma única consulta de planejados por requisição, qualquer que seja o
+      número de atividades (D6).
 
 ## 2. GREEN — backend
 
 - [ ] 2.1 Expor o estado do vínculo e o planejado (data e tipo) na leitura da atividade do atleta
-      (A1, A5; fonte conforme `design.md` D1).
+      (A1, A5; contrato `planLink` de `design.md` D6, preenchido só em `listarTreinosRecentes`).
 - [ ] 2.2 Regra do "dia com plano visível" para o estado "não vinculada" com os dois níveis,
       reaproveitando `PlanoSemanalRepository.VISIVEL_AO_ATLETA` e
       `TreinoPlanejadoRepository.TREINO_VISIVEL_AO_ATLETA` como o match manual (A2, A6, N5, N6, Q1); o planejado vinculado só é exposto se passar nos dois (A1, A5).
 - [ ] 2.4 Atividade extra em dia já cumprido por outra atividade: nenhum estado nem planejado (N7, Q6).
+- [ ] 2.5 Regra completa de `design.md` D7 (triagem do treinador, `DESCANSO`, `CANCELADO`) com a
+      consulta em lote de D6 (N8–N11, A10).
 - [ ] 2.3 Manter `hasAnyRole` dos endpoints de conciliação (A3).
 
 ## 3. GREEN — front
 
 - [ ] 3.0 Teste de componente (RED): o item da `RecentTrainingsList` mostra data e tipo do planejado
       quando vinculado, "não vinculada" só quando o DTO indica dia com plano e nada nos demais casos
-      (A1, A5, A2, A6, N6, N7; superfície `design.md` D4).
+      (A1, A5, A2, A6, N6, N7; superfície `design.md` D4), e nada quando `planLink` falta (ordem de
+      deploy).
 - [ ] 3.1 Item da `RecentTrainingsList` (`/athlete/training/log`) mostra estado e planejado
       correspondente com data e tipo (A1, A5); sem tela de detalhe nova (D4).
 - [ ] 3.2 Estado "não vinculada" só nos casos de A2/A6 (Q1).
@@ -77,10 +90,12 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 Leitura do GAP-159 (A9, handoff HND-vinculo-atividade-20261220 A5), re-cortada. O gap não fecha no
 merge.
 
-- [ ] 5.1 Leitura em produção, por tenant, 90 dias até a data da leitura e a partir do deploy em
-      `main` (D0): atividades vinculadas e atividades em dia com treino planejado visível sem vínculo,
-      com os números absolutos (baseline 2026-12-20: 8 de 71 vinculadas; 4 de 71 em dia planejado sem
-      vínculo). Não usar a razão bruta vinculadas ÷ total.
+- [ ] 5.1 Leitura em produção, por tenant, nos 30 dias a partir do deploy em `main` (D0; a data
+      absoluta D0 + 30 é gravada aqui no `/done` que registrar o deploy): atividades vinculadas e
+      atividades sem vínculo elegíveis a A2, com os números absolutos (baseline 2026-12-20, definição
+      anterior ao Q11: 8 de 71 vinculadas; 4 de 71 em dia planejado sem vínculo). Não usar a razão bruta
+      vinculadas ÷ total. Abaixo de 80%: não reprova a change (Q4/Q11); o número vai ao fundador como
+      sinal para a derivada D4. Amostra da tela divergente da regra: defeito da change.
       **Limiar (Q4, decidida em 2026-12-21; sem limiar de efeito, conferência do recorte):**
       vinculadas em dia com plano visível (dois níveis) ÷ (essas vinculadas + sem vínculo em dia com
       plano visível) **≥ 80% nos 30 dias a partir de D0**; baseline 8/12 = 67% (90 dias até 2026-12-20).
@@ -88,9 +103,12 @@ merge.
       - vinculadas: em `tb_treino_realizado`, `count(*)` com `treino_planejado_id is not null`;
         para o limiar, só as que têm o planejado de plano visível ao atleta e `revisao_pendente = false`
         (os dois níveis);
-      - em dia planejado sem vínculo: em `tb_treino_realizado` com `treino_planejado_id is null`, as que
-        têm em `tb_treino_planejado` um treino do mesmo atleta na mesma `data_treino`, de plano visível
-        ao atleta e com `revisao_pendente = false` (os dois níveis, N5/N6);
+      - sem vínculo elegíveis (Q11, alinhado a A2/D7): em `tb_treino_realizado` com
+        `treino_planejado_id is null`, `status_sincronizacao` diferente de `CANCELADO` e fora de
+        (`reconciliation_status = 'NAO_PLANEJADO'` com `reconciled_by` diferente de `SYSTEM`), as que têm
+        em `tb_treino_planejado` um treino do mesmo atleta na mesma `data_treino`, de plano visível ao
+        atleta, `revisao_pendente = false`, `tipo_treino` diferente de `DESCANSO` e sem realizado
+        vinculado (nenhum `tb_treino_realizado.treino_planejado_id` apontando para ele);
       - conferência da tela: para uma amostra de cada grupo, a tela do atleta mostra planejado (data e
         tipo) nas vinculadas, "não vinculada" só no segundo grupo e nada nas atividades em dia sem
         plano.

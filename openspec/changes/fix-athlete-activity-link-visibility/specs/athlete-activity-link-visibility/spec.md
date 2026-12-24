@@ -30,14 +30,15 @@ estiver, qual planejado é, com data e tipo.
 - **Then** a tela mostra a data e o tipo do treino planejado, não só "vinculado"
 
 #### Scenario: A2 — atividade sem vínculo em dia com plano (Q1: A com o corte do A6)
-- **Given** uma atividade sem `treino_planejado_id` numa data em que o atleta tem treino planejado
-  visível (dois níveis) ainda sem atividade vinculada
+- **Given** uma atividade sem `treino_planejado_id`, não cancelada e não triada pelo treinador como não
+  planejada, numa data em que o atleta tem treino planejado visível (dois níveis), de tipo diferente de
+  `DESCANSO` e ainda sem atividade vinculada
 - **When** o atleta vê a atividade na lista
 - **Then** a tela mostra explicitamente "não vinculada"
 
 #### Scenario: A6 — dia sem treino planejado não é falta de vínculo (Q1: A com o corte do A6)
 - **Given** uma atividade sem vínculo numa data em que o atleta não tem treino planejado visível
-  (dois níveis)
+  (dois níveis) de tipo diferente de `DESCANSO`
 - **When** o atleta vê a atividade na lista
 - **Then** a tela não mostra "não vinculada" nem outro estado de falta de vínculo
 
@@ -87,6 +88,36 @@ planejado de plano fora da regra de visibilidade.
 - **When** o atleta vê a segunda atividade na lista
 - **Then** ela não mostra o planejado da primeira como seu e não mostra nada: nem planejado, nem
   "não vinculada"
+
+#### Scenario: N8 — triagem do treinador (Q7)
+- **Given** uma atividade sem vínculo que o treinador marcou como não planejada (`NAO_PLANEJADO` com
+  autor diferente de `SYSTEM`) e um planejado livre e devido no mesmo dia
+- **When** o atleta vê a atividade na lista
+- **Then** ela não mostra nada
+
+#### Scenario: N9 — dia de descanso (Q8)
+- **Given** uma atividade sem vínculo numa data cujo único planejado visível livre é `DESCANSO`
+- **When** o atleta vê a atividade na lista
+- **Then** ela não mostra "não vinculada"
+
+#### Scenario: N10 — atividade cancelada na origem (Q9)
+- **Given** uma atividade com `status_sincronizacao = CANCELADO`
+- **When** o atleta lista as próprias atividades
+- **Then** ela continua na lista e não traz estado de vínculo
+
+#### Scenario: N11 — duas atividades sem vínculo no mesmo dia
+- **Given** duas atividades sem vínculo e um planejado livre e devido na mesma data
+- **When** o atleta vê as atividades na lista
+- **Then** as duas mostram "não vinculada"
+
+## Requirement: O campo do vínculo só sai na lista do atleta
+
+O estado do vínculo (`planLink`) DEVE ser preenchido só em `GET /api/v1/atletas/me/treinos`.
+
+#### Scenario: A10 — sem vazamento pelo DTO compartilhado
+- **Given** as outras respostas que usam `TreinoRealizadoOutputDto` e o contexto do prompt do plano
+- **When** elas são montadas
+- **Then** nenhuma carrega `planLink`
 
 ## Requirement: Endpoints de conciliação inalterados
 
