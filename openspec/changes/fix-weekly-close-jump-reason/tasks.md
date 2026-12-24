@@ -408,6 +408,8 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       feito 2026-12-24: a base já tinha `fix-athlete-partial-execution` (backend #297, front #260): contrato com 5 campos em 899b173; front com `declaredSkips` opcional.
 ## Validação pós-deploy
 
+**Estado:** VALIDATION_PENDING
+
 Métrica de sucesso do handoff HND-pulo-declarado-20261220 (seção 3). O gap não fecha no merge (Q4).
 
 - [ ] 5.1 Leitura em produção, por semana, a partir do deploy em `main` (D0): taxa de `PERDIDO`

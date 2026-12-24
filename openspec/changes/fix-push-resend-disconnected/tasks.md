@@ -267,6 +267,8 @@ código esperada (o chip já cobre o estado).
 
 ## Validação pós-deploy
 
+**Estado:** VALIDATION_PENDING
+
 Leitura do GAP-147 (A10, handoff HND-push-sem-canal-20261220 A5). O gap não fecha no merge.
 
 - [ ] 5.0 Pré-condição da 5.1 (era a 0.4, movida no DoR de 2026-12-22): conferir o recorte da
