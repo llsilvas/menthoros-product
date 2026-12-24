@@ -13,6 +13,8 @@ TDD (teste primeiro). Um worktree por repositório; branch `feat/add-self-servic
 Ordem por valor: a seção 3 (esqueci a senha) vai primeiro e é entregue antes das seções 1 e 2.
 
 - [ ] 0.1 Confirmar no Keycloak de desenvolvimento que o access token traz `auth_time` (decodificar um token real).
+      Evidência estática (2026-12-24): `menthoros-web` e `menthoros-api` têm o escopo `basic` em `defaultClientScopes`
+      (`menthoros-realm.json`), que no Keycloak 26 carrega o mapper de `auth_time`. Falta só a confirmação em token real.
       verify: claim presente; se ausente, parar e reabrir D2
 - [ ] 0.2 Decidir D4 (encerrar todas as sessões ou preservar a atual) com o fundador.
       verify: decisão registrada no proposal
