@@ -1,70 +1,116 @@
 # Design: fix-prova-treino-somente-leitura
 
-Linhas medidas em `develop` do backend em `e98328ea` e do front em `8a5d89f` (2026-12-15).
+Linhas em `develop`: backend `a58f08a`, front `21a39dc` (2026-12-24). D1 a D4 independem das perguntas
+abertas; D5 depende da Q2 e D6 da Q1.
 
-## D1 — O treino PROVA é somente leitura na API de treinos
+## D1 — Recusa na API de treinos
 
-`TreinoPlanejadoServiceImpl.editarTreino`, depois de carregar o treino e antes de qualquer
-escrita, recusa `treino.isVinculadoAProva()` com `DomainRuleViolationException` (422):
+`editarTreino` recusa `treino.isVinculadoAProva()` com `DomainRuleViolationException` (422) logo depois de
+carregar o treino e **antes** da validação de data, da captura do aprovado
+(`TreinoPlanejadoServiceImpl.java:154-157`) e do `checkBeforePatch`:
 
-> "O treino da prova é gerado pelo cadastro da prova. Edite a prova para alterar data, distância
-> ou ritmo."
+> "O treino da prova é gerado pelo cadastro da prova. Edite a prova para alterar data, distância ou
+> tempo objetivo."
 
-Vale em `AGUARDANDO_REVISAO`, `APROVADO` e plano reaberto. A recusa não passa pela policy de plano
-aprovado porque o problema não é status nem data: é a origem do conteúdo. `excluirTreino` recebe a
-mesma guarda, antes da checagem de plano reaberto, para que a remoção só aconteça pelos fluxos da
-Prova (`removerProva`, `cancelarProva`, `deletarProva`, troca de data em `atualizarProva`).
+A guarda fica no service, e não só na policy, porque a policy não roda em `AGUARDANDO_REVISAO`.
 
-`isVinculadoAProva()` (`TreinoPlanejado.java:109-111`) já exige `tipoTreino == PROVA` e `prova !=
-null`; treino `PROVA` órfão (sem registro) segue a regra comum.
+`excluirTreino`: a busca do treino sobe para antes das checagens de plano aprovado e reaberto, e a guarda
+vem em seguida. Motivo: a mensagem atual de plano reaberto manda "editar o treino" ou "trocar por descanso"
+(`:46-48`), o que para a prova também será recusado. A exclusão tem mensagem própria:
+
+> "O treino da prova é gerado pelo cadastro da prova. Para retirá-lo do plano, cancele a prova."
+
+Efeito colateral aceito: treino inexistente em plano
+aprovado ou reaberto passa a responder 404 em vez de 422.
+
+A remoção do treino continua só pelos fluxos da Prova (cancelar, excluir, trocar data). `PROVA` sem vínculo
+segue a regra comum.
+
+A cláusula `isVinculadoAProva()` de `marcarRevisaoSePlanoReaberto` (`:247`) fica inalcançável por
+`editarTreino`. Mantida como defesa; não remover nesta change.
 
 ## D2 — Contrato de editabilidade
 
-`ApprovedWorkoutEditPolicy.EditRejection` ganha `PROVA_VINCULADA`, com a mensagem curta do
-cadeado. `avaliar` retorna essa recusa antes de status e data. `ApprovedWorkoutEditContext.enrich`
-passa a expor `editable=false`/`editRejection=PROVA_VINCULADA` no plano aprovado. `AGUARDANDO_REVISAO`
-não usa `editable`, então o front precisa da regra própria do D3.
+- `EditRejection.PROVA_VINCULADA`; `avaliar` a devolve antes de status e data. Com isso,
+  `ApprovedWorkoutEditContext.enrich` (listagem) e o perfil em plano aprovado já respondem certo.
+- **Perfil em revisão:** `CoachAthleteProfileServiceImpl.recusaDeEdicao` devolve hoje "tudo editável" fora
+  de `APROVADO`. Passa a devolver `PROVA_VINCULADA` para o treino vinculado. Uma autoridade só para a
+  semana vigente.
+- **`provaId` no perfil:** campo novo em `TreinoPlanejadoResumoDto`, preenchido só quando
+  `isVinculadoAProva()`. Ler o id do proxy não gera consulta.
+- Atualizar os `@Schema` de `editable` e `editRejection`, que dizem "em revisão, sempre" e listam três motivos.
+- A listagem da revisão (`/coach/planos/pendentes`) não traz `editable`; o front usa a regra do D3.
 
-## D3 — Card e ações no front
+## D3 — Front
 
-`CurrentWeekPlan`:
-- `podeEditar` passa a excluir treino com `provaId` também em `AGUARDANDO_REVISAO` (hoje `() =>
-  true`, `:295-297`);
-- a ação de mover data e a de excluir seguem a mesma condição (a exclusão já é ação do card de
-  treino; bloquear no front além do 422).
+Regra única num helper: `isTreinoDaProva(t)` = tipo `PROVA` **e** `provaId`. Espelha `isVinculadoAProva()`.
 
-`TreinoCard`: o lápis (`:151`) exige `!treino.provaId`; para `PROVA` mostra um texto curto de
-orientação com link para a tela de Provas do atleta, sem prometer edição ali.
+| Tela | Hoje | Passa a |
+|---|---|---|
+| `PlanoDetalhePanel` (revisão) | `onEditar`/`onExcluir` em todo treino em revisão (`:614-627`); corpo clicável | Sem os dois callbacks para o treino da prova, o que também tira o clique do corpo; cadeado com rótulo |
+| `CurrentWeekPlan` (perfil) | Em revisão, `podeEditar = () => true` (`:295-297`) e cadeado só fora da revisão (`travado`, `:178`) | `editable !== false` em revisão; cadeado quando `editRejection = PROVA_VINCULADA`, também em revisão |
+| `TreinoCard` (`PlanosDialog`) | Lápis só com `editable === true`; cadeado pelo `editRejection` | Só ganha o rótulo novo |
+
+Rótulo em `ROTULO_RECUSA` (`watchChannel.ts`): `PROVA_VINCULADA: 'Treino da prova — edite pela prova'`.
+Mover data não tem ação própria: é campo do `TreinoEditDialog`, que deixa de abrir.
 
 ## D4 — A Prova é a única fonte
 
-Sem campo novo e sem sincronização nova em regra: o caminho já existe.
+O caminho já existe: data diferente remove e reinsere, reabrindo a revisão; sem troca de data,
+`atualizarTreinoVinculado` reescreve descrição, zona, ritmo, duração e distância.
 
-- `atualizarProva` com data diferente → `removerProvaDeSemanaExistente` na data antiga +
-  `aplicarProvaEmSemanaExistente` na nova (`ProvaServiceImpl:258-262`);
-- `atualizarProva` sem mudar data → `atualizarTreinoVinculado` (`:264`), que reescreve descrição
-  (nome), zona, ritmo, duração e distância (`ProvaNoPlanoService:301-310`);
-- `removerProva`/`cancelarProva`/`deletarProva` → `removerProvaDeSemanaExistente`.
+Lacuna: ele não toca `etapas`. Um treino da prova editado antes desta change pode ter etapas próprias, e o
+conversor as prefere à distância do treino (`IntervalsIcuWorkoutConverter.java:92-98`): o relógio receberia
+a versão velha. `atualizarTreinoVinculado` passa a esvaziar a coleção (a relação tem `orphanRemoval`), igual
+ao treino recém-criado.
 
-Os testes do D4 são de caracterização do espelho depois de cada alteração, não de regra nova; se
-algum campo ficar defasado, a correção entra aqui.
+Limite aceito: TSS, percepção de esforço e observação de uma edição antiga não vêm da Prova e ficam.
 
-## D5 — O que não muda
+## D5 — Reenvio ao relógio (só se Q2 = nesta change)
 
-- Volume planejado e volume alvo no fluxo da prova: ficam com `add-reopened-plan-derived-views`
-  (task 0.5, `D2` de lá). Esta change não toca escrita nem recálculo de volume; o mecanismo é
-  decisão daquela change.
-- Treino `PROVA` sem vínculo a prova e treinos comuns seguem a policy atual.
-- Tela de Provas: nenhuma alteração de UX obrigatória; o link do card usa a rota existente.
+Onde: `atualizarTreinoVinculado`, depois de reescrever os campos.
 
-## D6 — Ordem com `add-reopened-plan-derived-views`
+**Condições, todas necessárias:** plano `APROVADO`; treino `PENDENTE`; data futura no fuso do atleta, ou
+hoje sem relógio; conexão de canal ativa; e mudança real em algum campo copiado da Prova ou nas etapas
+removidas. Plano em revisão não envia: a aprovação já envia o plano.
 
-As duas changes mexem em `TreinoPlanejadoServiceImpl.editarTreino` (a guarda daqui entra depois de
-carregar o treino; a captura de volume de lá entra antes da mutação) e no card de treino. Não há
-dependência funcional: qualquer ordem funciona, com conflito trivial de merge nas linhas vizinhas.
+**Como:** extrair de `PostApprovalEditCoordinator.applyAfterPatch` (`:123-146`) o trecho final (resolver
+canal, `reiniciarSincronizacao`, publicar o evento) para um método reutilizado pelos dois caminhos. A classe
+é de pacote (`services.impl`) e `ProvaNoPlanoService` está em `services.plano`: expor o reenvio num
+componente público próprio, sem abrir o coordinator.
 
-Se esta entrar primeiro, o treino `PROVA` vinculado passa a recusar PATCH com 422 e os casos de
-`add-reopened-plan-derived-views` que dependiam dessa edição (volume de treino vinculado editado,
-mudança de dia do treino vinculado, conversão `PROVA` → comum) ficam inalcançáveis pela API de
-treinos. O fluxo da Prova continua sendo o único escritor do espelho. A ordem preferida é esta
-change primeiro (S, sem migration), e a derived-views trata esses casos como teste da guarda.
+**Não reaproveitar do PATCH:**
+- `editedAfterApprovalAt` e o registro de edição: diriam que o treinador editou o treino, e quem muda a
+  Prova pode ser o atleta.
+- A recusa por resultado não exportável: a Prova não pode deixar de salvar por causa do canal. Nesse caso,
+  registrar em log e não enviar.
+
+**Envio em andamento (`SINCRONIZANDO` na janela):** o PATCH responde 409; a Prova não deve falhar por isso.
+Grava só o conteúdo, sem reiniciar nem publicar. A marcação do envio em curso vê a versão nova do treino e
+o devolve a `AGUARDANDO_RETRY` (`IntervalsIcuPushProcessor.java:277-289`), que o scheduler reenvia.
+
+**Evento:** reutilizar `WorkoutEditedAfterApprovalEvent`; ajustar o JavaDoc, que cita só a edição do
+treinador. O listener reenvia apenas aquele treino.
+
+**Limite declarado:** alterar só o tempo objetivo reenvia um conteúdo igual ao que já está no relógio, porque
+o treino sem etapas não leva ritmo (`IntervalsIcuWorkoutConverter.java:181-196`).
+
+## D6 — Caminho para a Prova (só se Q1 = abrir a edição)
+
+Componente fino do shell do treinador, com `atletaId`, `provaId` e `onSaved`: busca a Prova por
+`ProvaService.buscarProvaPorId`, abre o `ProvaFormDialog` existente e salva com `atualizarProva`. Usa o
+formulário, e não o `ProvasDialog`, porque este é a lista e exigiria achar a prova de novo.
+
+- Ação "Editar prova" ao lado do cadeado na revisão, na semana vigente e no `PlanosDialog`, só com treino
+  `PENDENTE` ou `PERDIDO` (os que `atualizarTreinoVinculado` atualiza).
+- Ao salvar, cada tela recarrega: `reviewFetchPendentes`, `onTreinoEditado` (o `fetchProfile`) e `recarregar`.
+- Trocar a data pode reabrir o plano e remover os treinos pendentes do novo dia: avisar antes de salvar (R9). O
+  recarregamento mostra o resultado.
+- Falha ao buscar ou salvar: mensagem na própria tela, sem fechar o formulário com dados digitados.
+
+## D7 — Relação com as changes do plano reaberto
+
+`add-reopened-plan-workout-freeze` e `add-reopened-plan-derived-views` já estão em `develop`. Para o treino
+vinculado, a API deixa de produzir captura, marcador e conversão de tipo; o fluxo da Prova é o único
+escritor. Nenhum código delas é removido. O delta de spec substitui `N7i'` e a parte de `N7i''` sobre a
+conversão do treino vinculado.
