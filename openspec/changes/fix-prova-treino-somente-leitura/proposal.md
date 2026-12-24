@@ -9,7 +9,7 @@
 ## Status
 
 - Proposta em 2026-12-15; refeita em 2026-12-24 depois de DoR NOT READY.
-- **`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.** DoR da versão nova pendente; Codex dispensado.
+- **`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.** DoR **READY** em 2026-12-24 sobre `333420f1` (quatro Minor com destino no `tasks.md`); Codex dispensado.
 - Premissas conferidas em `develop`: backend `a58f08a`, front `21a39dc`.
 
 ## Problema
