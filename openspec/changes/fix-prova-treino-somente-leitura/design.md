@@ -1,7 +1,6 @@
 # Design: fix-prova-treino-somente-leitura
 
-Linhas em `develop`: backend `a58f08a`, front `21a39dc` (2026-12-24). D1 a D4 independem das perguntas
-abertas; D5 depende da Q2 e D6 da Q1.
+Linhas em `develop`: backend `a58f08a`, front `21a39dc` (2026-12-24). Q1, Q2 e Q4 decididas em 2026-12-24.
 
 ## D1 — Recusa na API de treinos
 
@@ -11,6 +10,8 @@ carregar o treino e **antes** da validação de data, da captura do aprovado
 
 > "O treino da prova é gerado pelo cadastro da prova. Edite a prova para alterar data, distância ou
 > tempo objetivo."
+
+Vale para qualquer campo, inclusive só etapas ou só observação (`P9`, Q4): não há edição parcial.
 
 A guarda fica no service, e não só na policy, porque a policy não roda em `AGUARDANDO_REVISAO`.
 
@@ -59,54 +60,52 @@ Mover data não tem ação própria: é campo do `TreinoEditDialog`, que deixa d
 O caminho já existe: data diferente remove e reinsere, reabrindo a revisão; sem troca de data,
 `atualizarTreinoVinculado` reescreve descrição, zona, ritmo, duração e distância.
 
-Lacuna: ele não toca `etapas`. Um treino da prova editado antes desta change pode ter etapas próprias, e o
-conversor as prefere à distância do treino (`IntervalsIcuWorkoutConverter.java:92-98`): o relógio receberia
-a versão velha. `atualizarTreinoVinculado` passa a esvaziar a coleção (a relação tem `orphanRemoval`), igual
-ao treino recém-criado.
+Ele não toca `etapas` nem `observacao`. Decisão (Q4, E6): não limpar. Um treino da prova recém-criado não tem
+nenhum dos dois, a guarda impede que ganhe, e a produção não tem caso.
 
-Limite aceito: TSS, percepção de esforço e observação de uma edição antiga não vêm da Prova e ficam.
+## D5 — Reenvio ao relógio (Q2)
 
-## D5 — Reenvio ao relógio (só se Q2 = nesta change)
+Onde: `atualizarTreinoVinculado` (`ProvaNoPlanoService.java:274-312`), só com plano `APROVADO`. Em revisão não
+envia: a aprovação já envia o plano.
 
-Onde: `atualizarTreinoVinculado`, depois de reescrever os campos.
+**Caminho:** o mesmo do PATCH.
+1. Snapshot do treino antes de reescrever os campos.
+2. Reescrever os campos, como hoje.
+3. Se `inalterado`, parar: sem registro e sem envio (`N1`).
+4. `applyAfterPatch` com motivo nulo (E2): marca `editedAfterApprovalAt`, grava o registro, confere o canal, reinicia
+   a sincronização e publica `WorkoutEditedAfterApprovalEvent`, consumido após o commit.
 
-**Condições, todas necessárias:** plano `APROVADO`; treino `PENDENTE`; data futura no fuso do atleta, ou
-hoje sem relógio; conexão de canal ativa; e mudança real em algum campo copiado da Prova ou nas etapas
-removidas. Plano em revisão não envia: a aprovação já envia o plano.
+A comparação de snapshot não está dentro de `applyAfterPatch`: hoje quem chama `checkBeforePatch` e `inalterado` é o
+`TreinoPlanejadoServiceImpl` (`:158-175`). O fluxo da prova precisa das três peças.
 
-**Como:** extrair de `PostApprovalEditCoordinator.applyAfterPatch` (`:123-146`) o trecho final (resolver
-canal, `reiniciarSincronizacao`, publicar o evento) para um método reutilizado pelos dois caminhos. A classe
-é de pacote (`services.impl`) e `ProvaNoPlanoService` está em `services.plano`: expor o reenvio num
-componente público próprio, sem abrir o coordinator.
+**Entrada pública:** `PostApprovalEditCoordinator` é de pacote em `services.impl`, e o fluxo da prova está em
+`services.plano`. Expor uma operação própria para a prova, sem tornar públicos os métodos do PATCH. As dependências
+do coordinator não chegam a `ProvaNoPlanoService`; não há ciclo.
 
-**Não reaproveitar do PATCH:**
-- `editedAfterApprovalAt` e o registro de edição: diriam que o treinador editou o treino, e quem muda a
-  Prova pode ser o atleta.
-- A recusa por resultado não exportável: a Prova não pode deixar de salvar por causa do canal. Nesse caso,
-  registrar em log e não enviar.
+**Diferenças em relação ao PATCH.** Salvar a Prova nunca falha por causa do relógio, então `checkBeforePatch` (422 e
+409) não é chamado:
 
-**Envio em andamento (`SINCRONIZANDO` na janela):** o PATCH responde 409; a Prova não deve falhar por isso.
-Grava só o conteúdo, sem reiniciar nem publicar. A marcação do envio em curso vê a versão nova do treino e
-o devolve a `AGUARDANDO_RETRY` (`IntervalsIcuPushProcessor.java:277-289`), que o scheduler reenvia.
+| Situação | PATCH | Alteração da Prova |
+|---|---|---|
+| Hoje com relógio, dia passado ou treino `PERDIDO` | 422 | Atualiza o treino; não registra nem envia (E5) |
+| Envio em andamento (`SINCRONIZANDO` na janela) | 409 | Atualiza, marca e registra; não reinicia nem publica. A marcação do envio em curso vê a versão nova e agenda o retry (`IntervalsIcuPushProcessor.java:277-289`) |
+| Resultado não exportável | 422 | Atualiza, marca e registra; log e sem envio |
 
-**Evento:** reutilizar `WorkoutEditedAfterApprovalEvent`; ajustar o JavaDoc, que cita só a edição do
-treinador. O listener reenvia apenas aquele treino.
+O JavaDoc do evento, que cita só a edição do treinador, precisa ser ajustado.
 
-**Limite declarado:** alterar só o tempo objetivo reenvia um conteúdo igual ao que já está no relógio, porque
-o treino sem etapas não leva ritmo (`IntervalsIcuWorkoutConverter.java:181-196`).
+## D6 — Caminho para a Prova (Q1)
 
-## D6 — Caminho para a Prova (só se Q1 = abrir a edição)
+Ação "Editar prova" junto do cadeado, em `PlanoDetalhePanel` e `CurrentWeekPlan`, só com treino `PENDENTE` ou
+`PERDIDO` (os que a Prova atualiza) e com `atletaId` disponível. Cada um guarda o estado de abertura e renderiza o
+`ProvasDialog`.
 
-Componente fino do shell do treinador, com `atletaId`, `provaId` e `onSaved`: busca a Prova por
-`ProvaService.buscarProvaPorId`, abre o `ProvaFormDialog` existente e salva com `atualizarProva`. Usa o
-formulário, e não o `ProvasDialog`, porque este é a lista e exigiria achar a prova de novo.
-
-- Ação "Editar prova" ao lado do cadeado na revisão, na semana vigente e no `PlanosDialog`, só com treino
-  `PENDENTE` ou `PERDIDO` (os que `atualizarTreinoVinculado` atualiza).
-- Ao salvar, cada tela recarrega: `reviewFetchPendentes`, `onTreinoEditado` (o `fetchProfile`) e `recarregar`.
-- Trocar a data pode reabrir o plano e remover os treinos pendentes do novo dia: avisar antes de salvar (R9). O
-  recarregamento mostra o resultado.
-- Falha ao buscar ou salvar: mensagem na própria tela, sem fechar o formulário com dados digitados.
+- **Abrir já na prova certa:** `ProvasDialog` abre hoje na lista. Prop opcional nova com o `provaId`: carregada a
+  lista, abre o formulário daquela prova. Sem a prop, nada muda em `/inicio` e `/atletas`. Prova não encontrada:
+  fica na lista.
+- **Recarregar ao fechar:** o diálogo não avisa mudança, então o fechamento sempre recarrega. `CurrentWeekPlan` já
+  tem `onTreinoEditado`; `PlanoDetalhePanel` ganha um callback que a `CoachPlanReviewPage` liga a
+  `reviewFetchPendentes`.
+- **`PlanosDialog` fica só com o cadeado:** ele é aberto nas telas que já têm o `ProvasDialog`.
 
 ## D7 — Relação com as changes do plano reaberto
 

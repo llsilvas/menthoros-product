@@ -4,7 +4,7 @@
 > comum. "Treino da prova" = tipo `PROVA` **e** vínculo com uma Prova.
 >
 > **Change:** `fix-prova-treino-somente-leitura`. **Handoff:** HND-prova-treino-leitura-20261224 (A1 a A6).
-> Os requisitos marcados com Q1 e Q2 só valem se o fundador escolher a opção (a).
+> Q1, Q2 e Q4 decididas pelo fundador em 2026-12-24.
 
 ## ADDED Requirements
 
@@ -18,6 +18,11 @@ status de plano. A recusa DEVE acontecer antes de qualquer mutação.
 - **When** o coach envia PATCH de qualquer campo, inclusive data ou tipo
 - **Then** a API responde 422 com mensagem que aponta o cadastro da Prova
 - **And** o treino, a Prova, os volumes e a versão aprovada capturada ficam inalterados
+
+#### Scenario: P9 — sem edição parcial
+- **Given** o treino da prova em qualquer status de plano
+- **When** o coach envia PATCH só com etapas ou só com observação
+- **Then** a API responde o mesmo 422 e nada muda
 
 #### Scenario: P2 — exclusão recusada
 - **Given** o treino da prova em plano `AGUARDANDO_REVISAO`, reaberto ou `APROVADO`
@@ -54,7 +59,7 @@ da semana.
 #### Scenario: P5 — alteração da Prova
 - **Given** uma Prova com treino pendente em semana com plano
 - **When** data, distância, nome ou tempo objetivo da Prova muda
-- **Then** o treino da prova reflete os novos valores e não mantém etapas de edições anteriores
+- **Then** o treino da prova reflete os novos valores
 - **And** o volume planejado da semana é recalculado
 
 #### Scenario: N3 — treino já realizado
@@ -62,7 +67,7 @@ da semana.
 - **When** a Prova é alterada
 - **Then** o treino não muda e não é enviado ao relógio
 
-### Requirement: Caminho do treino para a Prova (Q1)
+### Requirement: Caminho do treino para a Prova
 
 O card do treino da prova ainda não realizado DEVE abrir a edição da Prova vinculada sem sair da tela.
 
@@ -70,9 +75,9 @@ O card do treino da prova ainda não realizado DEVE abrir a edição da Prova vi
 - **Given** o card do treino da prova pendente
 - **When** o coach aciona "Editar prova", altera a Prova e salva
 - **Then** a edição abre já com aquela Prova
-- **And** o plano recarrega com o treino atualizado
+- **And** ao fechar o diálogo, o plano recarrega com o treino atualizado
 
-### Requirement: A alteração da Prova chega ao relógio (Q2)
+### Requirement: A alteração da Prova chega ao relógio
 
 Com o plano `APROVADO` e canal ativo, alterar a Prova sem trocar a data DEVE reenviar só o treino da prova,
 depois do commit, atualizando o item existente no canal.
@@ -81,7 +86,7 @@ depois do commit, atualizando o item existente no canal.
 - **Given** um plano `APROVADO`, o treino da prova pendente com data futura e canal ativo
 - **When** nome, distância ou tempo objetivo da Prova muda
 - **Then** só o treino da prova é reenviado, com o mesmo identificador externo
-- **And** o treino não é marcado como editado pelo treinador após a aprovação
+- **And** o treino é marcado como editado após a aprovação, com registro do autor e sem motivo
 
 #### Scenario: P8' — alteração feita pelo atleta
 - **Given** o mesmo cenário, com o próprio atleta alterando a distância da Prova
@@ -90,7 +95,7 @@ depois do commit, atualizando o item existente no canal.
 
 #### Scenario: N1 — alteração sem efeito no treino
 - **When** só campos que o treino não copia são alterados na Prova
-- **Then** nenhum envio é feito
+- **Then** nenhum envio é feito e nenhuma edição é registrada
 
 #### Scenario: N2 — atleta sem canal
 - **Given** um atleta sem conexão de canal
