@@ -1,6 +1,6 @@
 # Tasks: fix-prova-treino-somente-leitura
 
-`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR READY em 2026-12-24 (spec `333420f1`). TDD (teste primeiro). Um worktree por
+`IMPLEMENTATION_AUTHORIZATION = GRANTED` (fundador, 2026-12-24). DoR READY em 2026-12-24 (spec `333420f1`). TDD (teste primeiro). Um worktree por
 repositório.
 
 - **Backend:** `./mvnw clean test` (inner loop) · `./mvnw clean verify` (gate)
@@ -15,25 +15,25 @@ Ordem: seção 1, depois 2 (depende de 1.4), depois 3 (3.1 a 3.5 e 3.8 são inde
 
 ## 1. Backend — recusa e contrato (`D1`, `D2`)
 
-- [ ] 1.1 Testes: PATCH (distância, data, observação) e exclusão de `PROVA` vinculado recusam com 422
+- [x] 1.1 Testes: PATCH (distância, data, observação) e exclusão de `PROVA` vinculado recusam com 422
       sem alterar treino, volume ou Prova, em revisão, aprovado e reaberto (`P1`, `P2`).
       verify: `./mvnw test -Dtest=TreinoPlanejadoServiceTest` verde com os casos novos falhando antes de 1.2 (RED)
-- [ ] 1.2 Guarda em `editarTreino` antes de `validarDataDentroDoPlano`; em `excluirTreino` entre as
+- [x] 1.2 Guarda em `editarTreino` antes de `validarDataDentroDoPlano`; em `excluirTreino` entre as
       checagens de `APROVADO` e reaberto.
       verify: `./mvnw test -Dtest=TreinoPlanejadoServiceTest` verde, casos de 1.1 verdes
-- [ ] 1.3 Reescrever os três testes de `D5` para afirmar a recusa.
+- [x] 1.3 Reescrever os três testes de `D5` para afirmar a recusa.
       verify: `./mvnw test -Dtest=TreinoPlanejadoServiceTest` verde; os três testes afirmam a recusa
-- [ ] 1.4 `EditRejection.PROVA_VINCULADA` na ordem de `D2`; testes de policy, incluindo realizado.
+- [x] 1.4 `EditRejection.PROVA_VINCULADA` na ordem de `D2`; testes de policy, incluindo realizado.
       verify: `./mvnw test -Dtest=ApprovedWorkoutEditPolicyTest` verde
-- [ ] 1.5 Perfil do atleta devolve a recusa também fora de `APROVADO`; teste de que treino comum em
+- [x] 1.5 Perfil do atleta devolve a recusa também fora de `APROVADO`; teste de que treino comum em
       revisão continua `editable=true` (`P3`, `P9`).
       verify: `./mvnw test -Dtest=CoachAthleteProfileServiceImplTest` verde
-- [ ] 1.6 `allowableValues` e `@Schema` atualizados.
+- [x] 1.6 `allowableValues` e `@Schema` atualizados.
       verify: `grep -rn PROVA_VINCULADA src/main/java/br/com/menthoros/backend/dto` acha os dois DTOs
-- [ ] 1.7 `TEMPO_ALTERADO` com teste: só o tempo objetivo alterado pelo atleta deixa pendência; pelo
+- [x] 1.7 `TEMPO_ALTERADO` com teste: só o tempo objetivo alterado pelo atleta deixa pendência; pelo
       treinador, não; prova já pendente mantém o motivo (`P10`, `D3b`).
       verify: `./mvnw test -Dtest=ProvaServiceImplTest` verde
-- [ ] 1.8 Acrescentar o stub da carga do treino ao teste de exclusão em plano reaberto
+- [x] 1.8 Acrescentar o stub da carga do treino ao teste de exclusão em plano reaberto
       (`TreinoPlanejadoServiceTest.java:1866-1874`).
       verify: `./mvnw test -Dtest=TreinoPlanejadoServiceTest` verde
 
