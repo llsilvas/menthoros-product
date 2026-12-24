@@ -8,6 +8,17 @@
 
 ## Status
 
+- **ADIADA (fundador, 2026-12-24), pós-piloto.** O "esqueci a senha" já funciona em produção (ver `verify-forgot-password-flow`) e cobre o caso que destrava atleta e treinador; a troca logado resolve um caso raro. Não arquivar: a spec fica como ponto de partida.
+- **Achados do DoR (2026-12-24, 2 passes do `spec-reviewer` + Codex: NOT READY) a tratar quando voltar:**
+  - Alternativa a avaliar primeiro: trocar pelo Keycloak (`kc_action=UPDATE_PASSWORD` iniciado pelo app), só front, sem endpoint. Elimina D2, D4, D5, o 422 e os pontos de LGPD e tenant abaixo.
+  - D2: token roubado dentro da janela basta para trocar a senha de outro; exige aceitar o risco explicitamente ou prova independente do bearer.
+  - D4: o access token já emitido segue válido até expirar (a API valida JWT localmente); "encerrar sessões" não revoga na API. Falta `encerrarSessoes` no gateway e o tratamento de falha parcial.
+  - D5: corpo malformado cai no handler genérico, que loga a mensagem do Jackson (pode conter parte da senha).
+  - Faltam a exceção `REAUTH_REQUIRED`, o handler e o formato do corpo; S2 e S3 não são provados por teste de service; 400 de validação conflita com o 422.
+  - `LgpdConsentInterceptor` barra o PUT do treinador sem consentimento; `JwtTenantFilter` exige tenant (o endpoint não é "qualquer autenticado").
+  - Front: limpar `UserManager` e estado React depois do logout; o formulário digitado se perde no redirect de reautenticação; E2E exigido pelo `CLAUDE.md` do front.
+  - Nota de teste: token de grant de senha não traz `auth_time` (ver 0.1).
+
 - Proposta em 2026-12-24. Premissas conferidas em `develop`: backend `a58f08a`, front `21a39dc`, realm em `menthoros-infra` (arquivo `menthoros-realm.json`).
 - **`IMPLEMENTATION_AUTHORIZATION = GRANTED`** (fundador, 2026-12-24). Falta DoR (`/implement init`). Depende do `auth_time` confirmado em token real (task 0.1).
 - **Revisão de produto (2026-12-24): Refine.** O valor para o treinador está no "esqueci a senha", que destrava o atleta
