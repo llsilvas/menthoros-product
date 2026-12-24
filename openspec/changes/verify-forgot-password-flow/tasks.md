@@ -4,14 +4,15 @@ Realm só pelo `keycloak/sync-realm.sh`; tema só por rebuild da imagem. Branch 
 
 ## 1. Conferência
 
-- [ ] 1.1 Subir o Keycloak local e conferir o link "Esqueceu sua senha?" em pt-BR no login (F1).
+- [x] 1.1 Subir o Keycloak local e conferir o link "Esqueceu sua senha?" em pt-BR no login (F1).
       verify: captura de tela anexada a este tasks
+      Evidência (2026-12-24): imagem construída do `Dockerfile.keycloak` (tema `menthoros` incluído), realm `menthoros-realm.json` importado com valores locais fictícios. A página de login (cliente `menthoros-web`, com PKCE) sai com `lang="pt-BR"`, o texto "Esqueceu sua senha?" e o link `login-actions/reset-credentials`; o link abre o formulário com "Digite seu nome de usuário ou endereço de email e nós lhe enviaremos instruções…", campo `username` e botões "Enviar" e "Voltar ao Login". Conferido por HTML, sem captura de imagem. Container descartado.
 - [ ] 1.2 No `develop` do Railway, com a conta de teste preexistente: pedir a redefinição, conferir o e-mail (remetente, prazo) e o formulário (F2); testar senha de 11 caracteres (recusa) e de 12 (aceita) e o login seguinte (F3).
       verify: capturas anexadas a este tasks, com horário do pedido e do recebimento, a conta de teste usada (a senha dela muda em F3) e se o e-mail dela está verificado (o realm tem `verifyEmail: true`)
 - [ ] 1.3 Se o link, o texto ou o e-mail faltarem: corrigir o realm pelo `sync-realm.sh`, ou o tema com rebuild e redeploy da imagem, e repetir 1.1 e 1.2.
       verify: 1.1 e 1.2 verdes depois da correção (tarefa sem efeito se nada faltou: registrar "nada faltou")
-- [ ] 1.4 Criar `menthoros-infra/docs/runbook-senha-atleta.md` (primeiro runbook da pasta; o nome fica a critério da implementação) (atleta travado -> "Esqueceu sua senha?" no login; link para `keycloak/README.md`, seção SMTP).
-      verify: arquivo versionado
+- [x] 1.4 Criar `menthoros-infra/docs/runbook-senha-atleta.md` (primeiro runbook da pasta; o nome fica a critério da implementação) (atleta travado -> "Esqueceu sua senha?" no login; link para `keycloak/README.md`, seção SMTP).
+      verify: arquivo versionado (`menthoros-infra`, branch `chore/verify-forgot-password-flow`, commit `e167d9a`)
 
 ## Validação pós-deploy
 
