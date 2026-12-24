@@ -311,32 +311,39 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 ## 3. Front (RED → GREEN)
 
-- [ ] 3.1 Teste: `statusDoDia` devolve status distintos para `PERDIDO` com e sem `puladoEm`
+- [x] 3.1 Teste: `statusDoDia` devolve status distintos para `PERDIDO` com e sem `puladoEm`
       (declarado sem motivo incluso); o sem declaração não é `'pulado'` (A7). O predicado é só
       `puladoEm` não nulo (definição única).
       verify: `PERDIDO` + `puladoEm` (com ou sem `motivoPulo`) → `'pulado'`; `PERDIDO` sem `puladoEm`
       → status "sem registro"; rótulo do declarado "pulado · <MOTIVO_PULO_LABELS>" ou só "pulado"
       sem motivo (E4)
-- [ ] 3.2 Teste: hero (`selectTodayState`) não mostra `PULADO` para `PERDIDO` sem declaração e mostra
+      feito 2026-12-24: d8ca606: `dayStatus.test.ts` (status e rótulo).
+- [x] 3.2 Teste: hero (`selectTodayState`) não mostra `PULADO` para `PERDIDO` sem declaração e mostra
       para `PERDIDO` com `puladoEm` sem motivo, lendo `proximoTreino.puladoEm` (A7, R12).
-- [ ] 3.3 Teste de componente: a agenda oferece "pulei" para dia passado na janela nos dois caminhos —
+      feito 2026-12-24: d8ca606: `selectTodayState.test.ts`.
+- [x] 3.3 Teste de componente: a agenda oferece "pulei" para dia passado na janela nos dois caminhos —
       linha expandida (treino sem etapas e sem realizado, que não abre o drawer) e `WorkoutDetailDrawer`
       —, envia o motivo e atualiza a linha; fora da janela não oferece (A6, N1, R14).
       verify: um caso por caminho, mais o caso fora da janela
-- [ ] 3.4 `motivoPulo` e `puladoEm` no tipo `TreinoPlanejado` e `puladoEm` no `proximoTreino` do tipo
+      feito 2026-12-24: 7ac4dbf: `AthletePlanPage.test.tsx` (linha expandida, drawer, fora da janela).
+- [x] 3.4 `motivoPulo` e `puladoEm` no tipo `TreinoPlanejado` e `puladoEm` no `proximoTreino` do tipo
       `AthleteHome`; `dayStatus.ts`, `selectTodayState.ts`, `WeekAgendaRow.tsx` e `WeekOverviewCard.tsx`
       com o rótulo novo "sem registro" (A7, Q8, R12).
-- [ ] 3.5 Entrada de declaração na linha expandida da agenda e no detalhe do dia, reaproveitando
+      feito 2026-12-24: d8ca606: tipos, `dayStatus`, `selectTodayState`, `WeekAgendaRow`, `WeekOverviewCard` (+ `buildWeekOverview.rotulo`).
+- [x] 3.5 Entrada de declaração na linha expandida da agenda e no detalhe do dia, reaproveitando
       `SkipWorkoutDialog` (A6, R14; hoje a linha expandida só tem ação no dia de hoje,
       `WeekAgendaRow.tsx:174`).
       verify: 3.3 verde
-- [ ] 3.6 Teste: `buildAdherenceReading` soma a contagem de pulos declarados das 4 semanas e o
+      feito 2026-12-24: 7ac4dbf: botão "Pulei este treino" na linha e no drawer, `SkipWorkoutDialog` com `title`, hook `useDeclareWorkoutSkip`.
+- [x] 3.6 Teste: `buildAdherenceReading` soma a contagem de pulos declarados das 4 semanas e o
       `AdherenceBlock` a mostra ao lado do "N de M", sem mudar N, M nem o percentual (A3, Q6, R15).
       verify: leitura com 1 pulo declarado mostra a contagem 1; sem o campo (API antiga), nada aparece
-- [ ] 3.7 Campo da contagem em `AthleteAderencia` (`types/AthleteProgress.ts`), em
+      feito 2026-12-24: 9f93b1d: `buildProgressReadings.test.ts` e `AdherenceBlock.test.tsx`.
+- [x] 3.7 Campo da contagem em `AthleteAderencia` (`types/AthleteProgress.ts`), em
       `buildProgressReadings.ts` e em `AdherenceBlock.tsx` (R15).
       verify: 3.6 verde
-- [ ] 3.8 Teste: a fila do treinador mostra o motivo novo com rótulo e texto próprios, sem
+      feito 2026-12-24: 9f93b1d: `declaredSkips?` em `AthleteAderencia`, `pulosDeclarados` na leitura, legenda no bloco.
+- [x] 3.8 Teste: a fila do treinador mostra o motivo novo com rótulo e texto próprios, sem
       `undefined`, no item, no painel e no rascunho de contato; sem plano em revisão a ação primária é
       "Contatar atleta" (A8, Q11); com plano `AGUARDANDO_REVISAO` (reaberto, Q13) + `PULO_DOR`, a ação
       primária é "Aprovar plano" e o `PULO_DOR` aparece no item (Q15 (a); `resolvePrimaryAction` em
@@ -344,45 +351,53 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       verify: `REASON_LABEL`, `MOTIVO_TEXTO` com o motivo novo; `resolvePrimaryAction` com `PULO_DOR`
       dá "Contatar atleta" sem plano em revisão e "Aprovar plano" com plano `AGUARDANDO_REVISAO` (dois
       casos); `tsc` acusa `Record` incompleto se faltar a chave
-- [ ] 3.9 Motivo novo na union de `types/Coach.ts` (`:140-149`), em `REASON_LABEL` e `MOTIVO_TEXTO`
+      feito 2026-12-24: b7809d6: `coachInboxHelpers.test.ts` (rótulo, rascunho, dois casos de ação), `AIInsightCard.test.tsx` (painel), `coachInboxAdapters.test.ts` (item).
+- [x] 3.9 Motivo novo na union de `types/Coach.ts` (`:140-149`), em `REASON_LABEL` e `MOTIVO_TEXTO`
       (`coachInboxHelpers.ts:135`, `:148`) e em `MOTIVOS_DE_ENGAJAMENTO` (`:87`) (A8, Q11, R9). O PR do
       front vai a `main` junto ou antes do PR do backend.
       verify: 3.8 verde
-- [ ] 3.10 E2E Playwright do fluxo agenda → declaração → fila, no padrão de `tests/e2e` (APIs
+      feito 2026-12-24: b7809d6: union, `REASON_LABEL` "Pulo por dor", `MOTIVO_TEXTO`, `MOTIVOS_DE_ENGAJAMENTO`.
+- [x] 3.10 E2E Playwright do fluxo agenda → declaração → fila, no padrão de `tests/e2e` (APIs
       mockadas com `page.route`, como `tests/e2e/athlete/plan.spec.ts:28-55`): em
       `tests/e2e/athlete/`, o atleta abre a agenda, declara o pulo de ontem com motivo `DOR` pela linha
       expandida e a linha passa a "pulado · dor" (POST para `/me/treinos/{id}/pular` conferido); em
       `tests/e2e/coach/`, a fila com um item `PULO_DOR` mostra rótulo e texto próprios, sem
       `undefined` (A6, A7, A8).
       verify: os dois specs verdes no job `E2E (Playwright)` do CI
-- [ ] 3.11 Teste e implementação: estado `SEM_REGISTRO` em `selectTodayState` (`PERDIDO` de hoje sem
+      feito 2026-12-24: 87c7459: `tests/e2e/athlete/plan.spec.ts` e `tests/e2e/coach/inbox.spec.ts`, verdes local; CI a conferir no PR.
+- [x] 3.11 Teste e implementação: estado `SEM_REGISTRO` em `selectTodayState` (`PERDIDO` de hoje sem
       `puladoEm`) renderizado em `AthleteHomePage.tsx` (`:310-323`) e `AthleteWorkoutPage.tsx`
       (`:65-71`) com o `TodaySkippedCard` em variante "sem registro"; "Hoje você pulou" só com
       `puladoEm` (E7, C3, A7).
       verify: Home → treino de hoje `PERDIDO` sem `puladoEm` após o encerramento de domingo: hero
       mostra "sem registro" (não vazio) e a página do treino também; com `puladoEm`, as duas seguem
       "Hoje você pulou"
-- [ ] 3.12 Teste e implementação: a agenda usa `plano.hoje` em `buildWeekAgenda` (data do aparelho só
+      feito 2026-12-24: d8ca606: variante "sem registro" do `TodaySkippedCard` na Home e na página do treino.
+- [x] 3.12 Teste e implementação: a agenda usa `plano.hoje` em `buildWeekAgenda` (data do aparelho só
       sem o campo) para status do dia e para oferecer a entrada (`data < hoje <= semanaFim`); 422 na
       declaração mostra erro e recarrega o plano (E6, C4). Campo `hoje` no tipo `PlanoSemanal`.
       verify: aparelho na segunda e `plano.hoje` no domingo → entrada oferecida; aparelho no domingo e
       `plano.hoje` na segunda → não oferecida; sem `plano.hoje`, comportamento de hoje
-- [ ] 3.13 Teste (sem código de produção; Q14 (a), C2): com a resposta da 2.15 — plano da semana
+      feito 2026-12-24: 7ac4dbf: `buildWeekAgenda` com `plano.hoje` e `podeDeclararPulo`; 422 mostra a mensagem e recarrega.
+- [x] 3.13 Teste (sem código de produção; Q14 (a), C2): com a resposta da 2.15 — plano da semana
       corrente e `plano.hoje` no sábado — `AthletePlanPage` mostra a semana corrente e a linha de
       quinta oferece a entrada de declaração; `selectAthletePlan` devolve o plano único recebido.
       verify: teste de componente verde; `selectAthletePlan.ts` e `useAthletePlan.ts` sem diff
-- [ ] 3.14 Teste (sem código de produção; Q14 (a), cenário "banner da Home segue a semana corrente"):
+      feito 2026-12-24: 7ac4dbf (`AthletePlanPage.test.tsx`) e 96a60a6 (`selectAthletePlan.test.ts`); seletor e hook sem diff.
+- [x] 3.14 Teste (sem código de produção; Q14 (a), cenário "banner da Home segue a semana corrente"):
       `selectWeekClosedInfo` (`selectWeekClosedInfo.ts:23`) lê o status do plano recebido, que com a 2.15
       passa a ser o da semana corrente. Em `AthleteHomePage.test.tsx`, com o plano corrente da resposta
       da 2.15: `CONCLUIDO` com 1 `PERDIDO` mostra o `WeekClosedBanner`; `EM_ANDAMENTO`, com a semana
       seguinte aprovada, não mostra.
       verify: os dois casos verdes; `selectWeekClosedInfo.ts` sem diff
-
+      feito 2026-12-24: 17a0ff8: dois casos em `AthleteHomePage.test.tsx`; `selectWeekClosedInfo.ts` sem diff.
 ## 4. Verificação
 
-- [ ] 4.1 `clean verify` verde no backend; `npm run lint && npm run build && npm run test:run` no front.
-- [ ] 4.2 Nenhum backfill; contagem de `PERDIDO` históricos inalterada.
-- [ ] 4.3 Gate de rebase depois do merge de `fix-athlete-partial-execution` (ordem recomendada em
+- [x] 4.1 `clean verify` verde no backend; `npm run lint && npm run build && npm run test:run` no front.
+      feito 2026-12-24: backend `clean verify` verde em 001eeaf (16003 unit, 479 IT); front lint, build e 3506 testes verdes em 87c7459.
+- [x] 4.2 Nenhum backfill; contagem de `PERDIDO` históricos inalterada.
+      feito 2026-12-24: nenhuma migration de dados; o pulo novo só grava daqui em diante.
+- [x] 4.3 Gate de rebase depois do merge de `fix-athlete-partial-execution` (ordem recomendada em
       Dependências): rebasear sobre `develop` antes do PR; em `AderenciasSemanalDto` manter o
       `totalRealizado` decimal de lá e o campo novo daqui; atualizar o teste de contrato de lá (task
       **1.18**, "o mesmo conjunto de campos de antes") para incluir o campo novo; idem nos
@@ -390,7 +405,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `buildProgressReadings.ts` e `AdherenceBlock.tsx`. Se a ordem se inverter, o ajuste fica com a
       outra change.
       verify: teste de contrato de lá e 1.8 verdes no mesmo `clean verify`; 3.6 verde
-
+      feito 2026-12-24: a base já tinha `fix-athlete-partial-execution` (backend #297, front #260): contrato com 5 campos em 899b173; front com `declaredSkips` opcional.
 ## Validação pós-deploy
 
 Métrica de sucesso do handoff HND-pulo-declarado-20261220 (seção 3). O gap não fecha no merge (Q4).
