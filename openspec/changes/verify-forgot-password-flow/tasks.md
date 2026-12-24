@@ -19,5 +19,5 @@ Realm só pelo `keycloak/sync-realm.sh`; tema só por rebuild da imagem. Branch 
 
 ## Validação pós-deploy
 
-- [ ] V.1 Produção, antes de qualquer outra entrega de senha: conferir a configuração efetiva do SMTP do realm (porta 2587, por leitura na admin API do Keycloak de produção, sem rodar o sync), o link no login e UM e-mail de redefinição recebido pela conta de teste preexistente. Não concluir a troca, não semear conta, não rodar o sync (F4).
+- [x] V.1 Produção, antes de qualquer outra entrega de senha: conferir a configuração efetiva do SMTP do realm (porta 2587, por leitura na admin API do Keycloak de produção, sem rodar o sync), o link no login e UM e-mail de redefinição recebido pela conta de teste preexistente. Não concluir a troca, não semear conta, não rodar o sync (F4).
 - [ ] V.2 Produção, 30 dias depois: registro do fundador de nenhuma redefinição pelo console a pedido de atleta ou treinador. Dono: fundador. Prazo: 30 dias depois do registro de V.1.
