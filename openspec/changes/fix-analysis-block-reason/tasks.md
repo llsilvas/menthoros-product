@@ -35,7 +35,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       2026-12-21. Fica pendente o treino sem RPE fora da janela (ver Q5 do `proposal.md`).
 - [x] 0.5 Respostas do fundador às Q6 a Q9. — 2026-12-21: Q7, Q8 e Q9 registradas (3.4 fica; Q8 vira
       0.7; Q9 entra na 5.1). Q6 fechada pela 0.8 em 2026-12-22.
-- [ ] 0.7 Custo real por análise medido (Sonnet da análise + gerador do bloco + classificador +
+- [x] 0.7 Custo real por análise medido (Sonnet da análise + gerador do bloco + classificador +
       tradução, por relato) e teto fixado (Q8). O envelope de R$1,10 por atleta não foi localizado e
       não serve de referência.
       — 2026-12-22, medido em produção (só leitura, `tb_llm_call` e `tb_analise_workout`, últimos 30
@@ -123,34 +123,34 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 ## 1. RED — backend
 
-- [ ] 1.1 Teste: bloco bloqueado grava motivo e a leitura o devolve ao diagnóstico (A1).
-- [ ] 1.2 Teste: bloco vazio grava desfecho distinguível (A2).
-- [ ] 1.3 Teste: falha distinguível de vazio (A3).
-- [ ] 1.4 Teste: em processamento preservado — `200 PENDING` no atleta, `204` no treinador (A5, N1).
-- [ ] 1.5 Teste: análise sem o campo novo não quebra (N2).
-- [ ] 1.6 Teste: a leitura do atleta devolve "aguardando relato" para sem RPE na janela, "em análise"
+- [x] 1.1 Teste: bloco bloqueado grava motivo e a leitura o devolve ao diagnóstico (A1).
+- [x] 1.2 Teste: bloco vazio grava desfecho distinguível (A2).
+- [x] 1.3 Teste: falha distinguível de vazio (A3).
+- [x] 1.4 Teste: em processamento preservado — `200 PENDING` no atleta, `204` no treinador (A5, N1).
+- [x] 1.5 Teste: análise sem o campo novo não quebra (N2).
+- [x] 1.6 Teste: a leitura do atleta devolve "aguardando relato" para sem RPE na janela, "em análise"
       para processamento e "sem análise" para bloqueado, vazio, `FAILED`, relato fora da janela e sem
       RPE fora da janela (A6, N6, N8; Q1, Q3, Q5, 0.9).
-- [ ] 1.7 Teste: resposta do atleta para análise bloqueada não contém o motivo interno (A9, N4).
-- [ ] 1.8 Teste: `translation_failed = true` com bloco completo segue mostrando o bloco (N3).
-- [ ] 1.9 Teste: recurso desligado mantém o comportamento atual (N5) e não para a escrita do desfecho.
+- [x] 1.7 Teste: resposta do atleta para análise bloqueada não contém o motivo interno (A9, N4).
+- [x] 1.8 Teste: `translation_failed = true` com bloco completo segue mostrando o bloco (N3).
+- [x] 1.9 Teste: recurso desligado mantém o comportamento atual (N5) e não para a escrita do desfecho.
       verify: `AtletaWorkoutAnalysisServiceImplTest` — switch desligado → vazio (`204`) para análise
       bloqueada, sem `estado`; `WorkoutAnalysisListenerTest` — switch desligado, bloco bloqueado →
       `atleta_desfecho = 'BLOQUEADO'` gravado; mesma linha lida com o switch religado → "sem análise"
       ao atleta e "bloqueado" ao treinador.
-- [ ] 1.10 Teste: a leitura do treinador distingue `FAILED`, bloqueado e vazio, com o motivo na
+- [x] 1.10 Teste: a leitura do treinador distingue `FAILED`, bloqueado e vazio, com o motivo na
       bloqueada (A8; Q2 decidida).
-- [ ] 1.11 Teste: a leitura do treinador sinaliza a mensagem da IA retida por sugerir mudança de plano
+- [x] 1.11 Teste: a leitura do treinador sinaliza a mensagem da IA retida por sugerir mudança de plano
       (`PRESCRICAO_CLASSIFICADOR`), distinta do bloqueio do validador, sem o texto retido e sem fila
       nova (A13; Q6 decidida em 2026-12-22).
-- [ ] 1.12 Teste: a leitura (atleta e treinador) não chama LLM (A12, Q8).
-- [ ] 1.13 Teste: a leitura do treinador devolve o desfecho "fora da janela" para treino com RPE, fora
+- [x] 1.12 Teste: a leitura (atleta e treinador) não chama LLM (A12, Q8).
+- [x] 1.13 Teste: a leitura do treinador devolve o desfecho "fora da janela" para treino com RPE, fora
       da janela e sem análise `COMPLETED`/`FAILED` (A14; 0.9).
       verify: teste em `AnaliseWorkoutServiceImplTest` — treino com RPE e `data_treino` de 31 dias
       atrás, sem linha → desfecho "fora da janela"; idem com linha `PENDING` → mesmo desfecho; 31 dias
       com análise `COMPLETED` → análise devolvida como hoje; 29 dias sem linha → vazio (`204`);
       `data_treino` nula sem linha → vazio (`204`).
-- [ ] 1.14 Teste: análise que leva o atleta acima do teto mensal de custo (US$ 1,00) emite o alerta e
+- [x] 1.14 Teste: análise que leva o atleta acima do teto mensal de custo (US$ 1,00) emite o alerta e
       segue normalmente (A15, N9; 0.7, design D5).
       verify: teste em `WorkoutAnalysisListenerTest` — com a sincronização de transação ativa, o
       listener registra um `afterCommit`; executá-lo com contagem de 28 → counter
@@ -162,7 +162,16 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 ## 2. GREEN — backend
 
-- [ ] 2.1 Migration `V127__add_atleta_desfecho_to_tb_analise_workout.sql` (design D1, 0.4) e gravação do
+> 2026-12-24, backend `fix/fix-analysis-block-reason` (base `origin/develop` em dia, V126 já em
+> `develop`, V127 livre). 1.12 provado por construção: nenhuma das leituras recebe `ModelRouter` nem
+> `ChatClient` (teste `leituras_nao_dependem_de_llm`). Contrato dos testes antigos do atleta mudou de
+> propósito (Q3): "sem RPE → 204" e "fora da janela → 204" viraram `AGUARDANDO_RELATO` e
+> `SEM_ANALISE`; o `AthleteMessageGeneratorTest` passou a esperar a exceção (2.6). ITs:
+> `AnaliseWorkoutDesfechoMigrationIT` e `WorkoutAnalysisListenerIT` (concorrência do 2.5, afterCommit com
+> leitura por conexão independente e `SELECT 1/0`, alerta concorrente N10, contagem por atleta/tenant/mês
+> e virada N11).
+
+- [x] 2.1 Migration `V127__add_atleta_desfecho_to_tb_analise_workout.sql` (design D1, 0.4) e gravação do
       desfecho no `WorkoutAnalysisListener`: `PUBLICADO` (bloco gravado), `BLOQUEADO` (validador ou
       classificador, com `atleta_bloqueado_motivo`), `VAZIO` (bloco ausente ou incompleto), `FALHA`
       (gerador falhou, 2.6, ou análise `FAILED`). A escrita ignora o kill switch (N5 é só leitura;
@@ -177,7 +186,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `atleta_desfecho = 'FALHA'` → no `save` do `createPending` o desfecho é nulo, e ao fim é o novo
       desfecho; testes de leitura (1.1, 1.2, 1.3, 1.5, 1.10) verdes lendo a coluna, e linha com coluna
       nula lida como hoje.
-- [ ] 2.2 Exposição do estado na leitura do atleta: elegibilidade com motivo (sem RPE vs. fora da
+- [x] 2.2 Exposição do estado na leitura do atleta: elegibilidade com motivo (sem RPE vs. fora da
       janela; fora da janela vence quando os dois valem) e os três estados públicos da Q3 (design D2).
       Contrato (D2.1): campo `estado` (`AGUARDANDO_RELATO`, `SEM_ANALISE`) com `status` nulo; "em
       análise" segue `status = PENDING` e a pronta `COMPLETED`, sem `estado`; `204` só para o switch e
@@ -186,13 +195,13 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       `FORA_DA_JANELA` (inclusive sem RPE e fora), elegível, e `data_treino` nula elegível;
       `AtletaTreinoControllerTest` — `200` com `estado` e sem `status` para os dois estados novos,
       `200 PENDING` sem `estado`, `204` com o switch desligado.
-- [ ] 2.3 Desfecho e motivo no DTO da leitura do treinador (A8; design D3).
+- [x] 2.3 Desfecho e motivo no DTO da leitura do treinador (A8; design D3).
       verify: 1.10 verde; `AnaliseWorkoutControllerTest` — o JSON traz o desfecho e o motivo da
       bloqueada; linha com `atleta_desfecho` nulo responde como hoje (N2).
-- [ ] 2.4 Sinal da mensagem retida na leitura do treinador (1.11; A13).
+- [x] 2.4 Sinal da mensagem retida na leitura do treinador (1.11; A13).
       verify: 1.11 verde; `AnaliseWorkoutControllerTest` — bloqueada com `PRESCRICAO_CLASSIFICADOR`
       traz o sinal, bloqueada pelo validador não, e nenhuma traz texto do bloco.
-- [ ] 2.5 Re-sync do Strava que preenche o RPE de treino já existente publica `TreinoRegistradoEvent`,
+- [x] 2.5 Re-sync do Strava que preenche o RPE de treino já existente publica `TreinoRegistradoEvent`,
       como o `enriquecerTreinoComStrava` já faz (`StravaActivityServiceImpl.java:414-425`); hoje
       `mergeActivityIntoTreino` (`:672-674`) preenche e `registrar` não publica em UPDATE
       (`IngestaoTreinoRealizadoServiceImpl.java:86-88`). Pre-mortem R-2, risco R6.
@@ -203,7 +212,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       em paralelo com o `ModelRouter` segurado por latch → uma linha só em `tb_analise_workout`
       (`uq_analise_treino`, V26:17), `COMPLETED`, e a execução perdedora só loga (não deixa `FAILED`
       sobre a vencedora). Comando: `./mvnw verify -Dit.test=<IT>` (o `*IT` roda no failsafe).
-- [ ] 2.6 Falha do gerador do bloco gravada como falha de geração, distinta de bloco incompleto
+- [x] 2.6 Falha do gerador do bloco gravada como falha de geração, distinta de bloco incompleto
       (`AthleteMessageGenerator.java:73-76` hoje devolve `Optional.empty()` e o listener grava vazio,
       `WorkoutAnalysisListener.java:242-243`); a análise do treinador continua `COMPLETED`. Forma (D1,
       0.4): a falha grava `atleta_desfecho = 'FALHA'`; o incompleto grava `'VAZIO'`. Pre-mortem R-5,
@@ -216,7 +225,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       gerador devolve bloco incompleto → `'VAZIO'`; gerador devolve vazio → `'VAZIO'`; os três com
       `status = COMPLETED`; `AthleteMessageGeneratorTest` — exceção da chamada propaga, resposta nula →
       vazio.
-- [ ] 2.7 `buscarAnalise` busca a análise existente antes de cortar pela elegibilidade
+- [x] 2.7 `buscarAnalise` busca a análise existente antes de cortar pela elegibilidade
       (`AtletaWorkoutAnalysisServiceImpl.java:79` antes de `:83`): `COMPLETED` com bloco publicado é
       devolvida em qualquer idade; o kill switch (N5) continua cortando antes de tudo; fora da janela
       sem análise pronta (inclusive `PENDING` presa) cai no estado de fora da janela, não em "em
@@ -225,12 +234,12 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       com 31 dias → devolvida; treino com RPE e 31 dias sem análise → estado de fora da janela ("sem
       análise"), sem `PENDING`.
 
-- [ ] 2.8 `AnaliseWorkoutServiceImpl.buscarAnalise` deriva "fora da janela" pela
+- [x] 2.8 `AnaliseWorkoutServiceImpl.buscarAnalise` deriva "fora da janela" pela
       `WorkoutAnalysisEligibility` (motivo da 2.2) sobre o treino já carregado (`:36-38`), sem coluna
       nova, e o expõe no campo de desfecho do `AnaliseWorkoutOutputDto` (2.3). Design D3.1; A14.
       verify: 1.13 verde; `AnaliseWorkoutControllerTest` — o caso fora da janela responde `200` com o
       desfecho, e o caso em processamento dentro da janela segue `204` (A5).
-- [ ] 2.9 Alerta do teto de custo no `WorkoutAnalysisListener` (design D5; A15, N9, N10): depois de
+- [x] 2.9 Alerta do teto de custo no `WorkoutAnalysisListener` (design D5; A15, N9, N10): depois de
       `createPending`, registrar uma `TransactionSynchronization.afterCommit` (padrão de
       `BatchPlanServiceImpl.java:63-68`) com `tenantId`, `atletaId` e a entidade (o `TenantContext`
       já está limpo quando ela roda). Nela, derivar os limites `[início, fim)` do mês civil em
