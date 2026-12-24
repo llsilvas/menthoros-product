@@ -41,5 +41,6 @@ TDD (teste primeiro). Um worktree por repositório; branch `fix/block-invite-for
 
 - [ ] V.1 Produção: tentar convidar um atleta de teste já vinculado devolve 409 com `code` `ATLETA_JA_VINCULADO`, não cria linha nova em
       `tb_athlete_invite` para o atleta e nenhum e-mail chega à caixa de teste.
-- [ ] V.2 Produção, 7 dias depois do deploy: contar no log os `Convite recusado: atleta já vinculado` (informativo, sem meta) e confirmar com o
-      fundador que nenhum atleta reclamou de link de convite inútil. Sem query em `tb_athlete_invite`: não há timestamp do vínculo (ver proposal).
+- [ ] V.2 Produção, 30 dias depois do deploy: contar no log os `Convite recusado: atleta já vinculado` (informativo, sem meta) e confirmar com o
+      fundador que nenhum atleta reclamou de link de convite inútil. A garantia vale para o vínculo lido na emissão; a corrida com um aceite em curso é risco
+      aceito (ver proposal). Sem query em `tb_athlete_invite`: não há timestamp do vínculo.

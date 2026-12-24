@@ -9,7 +9,9 @@
 ## Status
 
 - Proposta em 2026-12-24. **`IMPLEMENTATION_AUTHORIZATION = GRANTED`** (fundador, 2026-12-24). Premissas conferidas em `develop`: backend `a58f08a`, front `21a39dc`.
-- DoR rodada 1 (spec-reviewer e Codex): NOT READY, spec corrigida nesta versão; precisa de nova passada.
+- DoR: rodada 1 NOT READY (spec-reviewer 2 Major, Codex 5 Major), rodada 2 NOT READY só no Codex (2 Major, ambos confirmados no código), **rodada 3 READY nos dois** sobre `d99cd137`
+  (spec-reviewer e Codex `codex exec`, 2026-12-24). Minor com destino: janela de 7 x 30 dias e qualificação da métrica pelo vínculo lido na emissão -> task V.2;
+  fixture de coach autenticado do E2E -> task 2.3.
 
 ## Problema
 
