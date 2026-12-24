@@ -14,8 +14,7 @@ TDD (teste primeiro). Um worktree por repositório; branch `fix/block-invite-for
       convite anterior continua aberto (`B1`); atleta vinculado sem e-mail -> o mesmo 409 (`B1b`); atleta sem `usuario`
       mantém o fluxo (`B2`, os testes existentes); atleta de outro tenant segue `DomainNotFoundException` (`B3`).
       verify: `./mvnw test -Dtest=AthleteInviteServiceImplInviteTest` com os casos novos falhando
-- [ ] 1.2 Guarda em `invite()` logo após carregar o atleta e **antes** da checagem de e-mail, com `log.warn` (`atletaId`, `tenantId`,
-      sem e-mail) e a mensagem do proposal.
+- [ ] 1.2 Guarda em `invite()` logo após carregar o atleta e **antes** da checagem de e-mail, com `log.warn("Convite recusado: atleta já vinculado: atletaId={}, tenantId={}", ...)` (sem e-mail) e a mensagem do proposal.
       verify: `./mvnw test -Dtest=AthleteInviteServiceImplInviteTest` verde
 - [ ] 1.3 Teste HTTP de `POST /api/v1/atletas/{id}/convite`, **arquivo novo** `AtletaControllerConviteTest` (não existe `AtletaControllerTest`),
       `@WebMvcTest` + MockMvc + `@MockBean` do service, `jwt()` explícito (modelo: `InjuryClearanceControllerAuthTest`, que já faz
