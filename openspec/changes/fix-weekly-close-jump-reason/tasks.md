@@ -140,33 +140,42 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       janela o motivo é sobrescrito e o primeiro `pulado_em` mantido, inclusive no pulo de hoje
       repetido; depois do fechamento é recusada (N3, Q10).
       — 2026-12-24: retroativo em `duplicadaMantemCarimbo`; hoje em `AtletaTreinoHojeServiceImplTest.segundoPuloMantemCarimbo`. A recusa depois do fechamento é a janela da 1.2.
-- [ ] 1.5 Teste: fechamento semanal distingue pulo declarado de não executado (A2, A4).
+- [x] 1.5 Teste: fechamento semanal distingue pulo declarado de não executado (A2, A4).
+      — 2026-12-24: `PuloRetroativoIT.Fechamento` — antes e depois do `encerrarSemana`, a fila lê o declarado como pulo ("Pulos declarados (14d)") e o outro como falta ("Treinos perdidos" 0 → 1); depois do fechamento o outro é `PERDIDO` sem `pulado_em`. A resposta e a Home são cobertas por 1.12/1.16; a tela, pela seção 3.
 - [x] 1.6 Teste: plano rejeitado ou em revisão inicial (`AGUARDANDO_REVISAO` sem `motivoReabertura`)
       não recebe declaração; plano reaberto aceita no treino não congelado e recusa no congelado (N4,
       Q13); plano encerrado não é reaberto pela declaração (N5, A9).
       verify: plano reaberto com dois treinos passados na janela, um com `revisaoPendente = true` e
       outro com `false`: o segundo grava `pulado_em`, o primeiro é recusado sem alterar linha
       — 2026-12-24: `PuloRetroativoIT.Visibilidade` (rejeitado e revisão inicial 404; reaberto aceita o não congelado e recusa o congelado; outro atleta 404). O plano encerrado não é reaberto: a declaração não lê nem grava o plano (1.2/Q12).
-- [ ] 1.7 Teste: sinal de aderência com 1 pulo declarado (motivo `DOR`) e 1 falta dá razões
+- [x] 1.7 Teste: sinal de aderência com 1 pulo declarado (motivo `DOR`) e 1 falta dá razões
       separadas, motivo visível e severidade igual à de 2 não cumpridos (A8, Q9 — vale para o sinal
       de aderência).
-- [ ] 1.13 Teste: pulo declarado com `DOR` gera sinal próprio ALTA e chega à fila (A8, Q11, R9).
+      — 2026-12-24: `CoachAttentionSignalEvaluatorTest.puloDeclaradoNoLimiarComRazaoPropria` (1 DOR + 1 falta = severidade de 2 não cumpridos, razões separadas, motivo na razão e na evidência) e `soDeclaradosContamNoLimiar`.
+- [x] 1.13 Teste: pulo declarado com `DOR` gera sinal próprio ALTA e chega à fila (A8, Q11, R9).
       verify: atleta com 1 pulo `DOR` e 1 falta na janela de 14 dias e nenhum outro sinal aparece em
       `getAttentionQueue` com `severity` ALTA e `primaryReason` = motivo novo, `ADERENCIA` em
       `motivos`, e a evidência da data do pulo com `DOR` uma única vez; com motivo `CANSADO` (ou sem
       motivo) no lugar de `DOR`, nenhum sinal próprio e o atleta fora da fila; o
       `SugestaoCoachGeneratorJob` ignora o item sem logar "sem mapeamento"
-- [ ] 1.8 Teste: aderência de semana com 1 pulo declarado e 1 falta tem o mesmo número que sem
+      — 2026-12-24: `CoachAttentionSignalEvaluatorTest.AvaliarPuloComDor`, `CoachAttentionQueueServiceImplTest.puloComDorChegaAFila`/`puloSemDorFicaForaDaFila` (CANSADO e sem motivo) e `SugestaoCoachGeneratorJobTest.ignoraMotivoSemWarn` com `PULO_DOR`.
+- [x] 1.8 Teste: aderência de semana com 1 pulo declarado e 1 falta tem o mesmo número que sem
       declaração e expõe contagem de pulos declarados = 1 em `AderenciasSemanalDto` (A3, Q3, Q6, R15).
       verify: `GET /api/v1/atletas/me/aderencia` devolve o campo novo com 1; `totalPlanejado` e
       `totalRealizado` iguais aos da mesma semana sem declaração
-- [ ] 1.9 Teste: fechamento sobre treino declarado (já `PERDIDO` pela declaração) não o seleciona;
+      — 2026-12-24: `AdherenceCalculatorTest.puloDeclaradoNaoMudaONumero` (mesmo `totalPlanejado`/`totalRealizado`/`percentual` com e sem a declaração; `declaredSkips` 0 → 1) e contrato em `AtletaProgressControllerTest.meAderenciaContagemDecimal`. Nome do campo: `declaredSkips` (a spec não nomeia; identificador novo em inglês pela ADR-0007).
+- [x] 1.9 Teste: fechamento sobre treino declarado (já `PERDIDO` pela declaração) não o seleciona;
       status, `pulado_em` e `motivo_pulo` saem iguais e ele segue lido como declarado (N7 reescrito,
       D-STATUS).
       verify: plano com um `PERDIDO` declarado e um `PENDENTE` passado; depois de `encerrarSemana`,
       o declarado tem a mesma `versao` e o pendente virou `PERDIDO` sem `pulado_em`
-- [ ] 1.10 Teste: declaração sem motivo grava `pulado_em` com `motivo_pulo` nulo e é lida como pulo
+      — 2026-12-24: `PuloRetroativoIT.Fechamento.fechamentoPreservaDeclarado` — o declarado sai com a mesma `versao`, carimbo e motivo; o pendente vira `PERDIDO` sem `pulado_em`.
+- [x] 1.10 Teste: declaração sem motivo grava `pulado_em` com `motivo_pulo` nulo e é lida como pulo
       declarado na resposta e na fila (marcador `pulado_em`, R6).
+      — 2026-12-24: escrita e resposta em `AtletaPuloRetroativoServiceImplTest` e
+      `AtletaTreinoControllerTest.PostPularTreino` (200 sem corpo); fila em
+      `CoachAttentionQueueServiceImplTest.declaradoSemMotivoLidoPeloCarimbo` ("sem motivo", pelo carimbo); Home em
+      `AtletaProgressServiceImplTest.puladoEmSoNoDeclarado`.
 - [x] 1.11 Teste de concorrência com duas transações: declaração retroativa e fechamento semanal no
       mesmo treino terminam no resultado definido no DoR, sem declaração perdida em silêncio (R7).
       verify: teste de integração (Testcontainers/PostgreSQL) com duas threads e um latch, cada uma
@@ -186,15 +195,16 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       (c) conflito forçado nas duas tentativas da declaração (spy
       no save): 409 e, no banco, o treino como o fechamento o deixou (`PERDIDO`, `pulado_em` nulo)
       — 2026-12-24: `PuloRetroativoIT.Disputa` (a), (b), (b) com `hoje < semanaFim` (C6), (b2), (b3) e (c), em PostgreSQL com relógio de teste. A contagem de tentativas é pelo spy do repositório (`save` 2 vezes), não do serviço. **Divergência registrada:** a parcial, mergeada depois do DoR, pôs lock pessimista com refresh no `pularHoje` (D18). A declaração retroativa segue a spec (versão otimista + retentativa); os dois mecanismos convivem.
-- [ ] 1.12 Teste: `GET` da home do atleta expõe `puladoEm` em `proximoTreino` para `PERDIDO` declarado
+- [x] 1.12 Teste: `GET` da home do atleta expõe `puladoEm` em `proximoTreino` para `PERDIDO` declarado
       sem motivo e omite para `PERDIDO` sem declaração (R12, R6).
       verify: os dois casos no mesmo dia; campo aditivo, os demais campos de `ProximoTreino` inalterados
+      — 2026-12-24: `AtletaProgressServiceImplTest.puladoEmSoNoDeclarado` (declarado sem motivo expõe; sem declaração omite; demais campos iguais).
 - [x] 1.14 Teste: `pularHoje` recusa treino de hoje em `PARCIAL` com 422, sem alterar status,
       `pulado_em` nem motivo (E3, R5). Se `fix-athlete-partial-execution` já tiver mergeado, o teste
       de lá (1.11/N8) cobre e este só confere que a guarda é a mesma da retroativa.
       verify: mesmo resultado no `pularHoje` e no endpoint retroativo para `PARCIAL`
       — 2026-12-24: a guarda de `PARCIAL` do `pularHoje` veio da parcial (`AtletaTreinoHojeServiceImplTest.travaAntesDeAvaliar`); a retroativa recusa o mesmo estado com a mesma mensagem ("Execução parcial já declarada").
-- [ ] 1.15 Teste: depois de uma declaração retroativa, o vínculo de um realizado limpa
+- [x] 1.15 Teste: depois de uma declaração retroativa, o vínculo de um realizado limpa
       `pulado_em` e `motivo_pulo` nos quatro pontos — `ManualReconciliationServiceImpl.java:91`,
       `ReconciliationDecisionExecutor.java:128`, `TreinoServiceImpl.java:665` e
       `TreinoServiceImpl.finalizarTreinoPlanejadoSeAplicavel` (`:177-181`, via `addTreino`,
@@ -202,6 +212,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       verify: um caso por ponto; o treino termina `REALIZADO` com os dois campos nulos e sai da
       contagem de declarados; o caso `marcar-realizado` (declaração → `POST
       .../{treinoPlanejadoId}/marcar-realizado`) falha antes da 2.13
+      — 2026-12-24: três pontos já tinham teste de `pulado_em` nulo depois do vínculo (`ManualReconciliationServiceImplTest`, `ReconciliationDecisionExecutorTest`, `AtletaTreinoServiceImplTest` para o `vincularPlanejado`); o quarto é `PuloRetroativoIT.LimpezaDoPulo` (declaração → `marcar-realizado`), visto vermelho antes da 2.13 (`puladoEm` = 2026-12-20T12:00) e verde depois.
 - [x] 1.16 Teste de controller do endpoint novo (E5, design D1):
       `POST /api/v1/atletas/me/treinos/{treinoPlanejadoId}/pular`.
       verify: 200 com e sem corpo; 400 motivo fora da lista; 403 sem papel `ATLETA`/`ADMIN`; 404 para
@@ -210,16 +221,18 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       códigos; treino `PENDENTE` de hoje pelo endpoint novo termina igual ao `pularHoje` (`PERDIDO`,
       `pulado_em`, motivo, plano intacto)
       — 2026-12-24: `AtletaTreinoControllerTest.PostPularTreino` (200 com e sem corpo, 400, 404, 422, 409) e `PuloRetroativoIT.Contrato` (403, 404, 422, endpoint novo = `pularHoje` no treino de hoje). OpenAPI com os mesmos códigos.
-- [ ] 1.17 Teste: `GET /api/v1/planos/{atletaId}` como atleta devolve `hoje` = `hojeResolver.hojeDe(atleta)`
+- [x] 1.17 Teste: `GET /api/v1/planos/{atletaId}` como atleta devolve `hoje` = `hojeResolver.hojeDe(atleta)`
       (E6, C4).
       verify: `Clock` fixo em segunda 01:00 UTC com atleta em `America/Sao_Paulo`: `hoje` é o
       domingo; campo aditivo, demais campos do plano inalterados; leitura do treinador sem regressão
-- [ ] 1.18 Teste: `buscarPlanoPorAtleta` com `apenasAprovados` prefere o plano visível que contém
+      — 2026-12-24: `PlanoServiceImplTest.hojeNoFusoDoAtleta` (segunda 01:00 UTC → domingo) e `treinadorSemHoje`; unitário, sem IT do endpoint.
+- [x] 1.18 Teste: `buscarPlanoPorAtleta` com `apenasAprovados` prefere o plano visível que contém
       `hojeResolver.hojeDe(atleta)` e cai no mais recente só sem ele (Q14 (a), C2, A6).
       verify: `Clock` fixo no sábado, semana corrente e seguinte aprovadas: `GET /api/v1/planos/{atletaId}`
       como atleta devolve a semana corrente, com o treino de quinta; `Clock` na segunda: devolve a
       semana nova; sem plano visível que contenha o "hoje": devolve o mais recente (como hoje); como
       treinador (`apenasAprovados = false`): resultado inalterado
+      — 2026-12-24: `PlanoServiceImplTest.sabadoFicaNaSemanaCorrente`, `segundaVaiParaASemanaNova`, `semSemanaDoHojeCaiNoMaisRecente`; leitura do treinador pelos testes existentes da classe.
 
 ## 2. GREEN — backend
 
@@ -231,18 +244,23 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       contrato do design D1 (E5).
       verify: 1.1, 1.2, 1.6 e 1.16 verdes
       — 2026-12-24: backend `a5176d3`, `AtletaPuloRetroativoServiceImpl` + `findVisivelParaAtleta` + endpoint.
-- [ ] 2.2 Leitura: pulo declarado derivado de `PERDIDO` + `pulado_em`, sem valor novo no enum (Q2).
-- [ ] 2.3 Fila de atenção separa pulo declarado de não executado, mostra o motivo, marca `DOR` e mantém
+- [x] 2.2 Leitura: pulo declarado derivado de `PERDIDO` + `pulado_em`, sem valor novo no enum (Q2).
+      — 2026-12-24: nenhum valor novo em `TreinoExecucaoStatus`; os leitores derivam de `PERDIDO` + `puladoEm`.
+- [x] 2.3 Fila de atenção separa pulo declarado de não executado, mostra o motivo, marca `DOR` e mantém
       o declarado no limiar do sinal de aderência (A8, Q9). Mesmas linhas de `fix-athlete-partial-execution`
       (`CoachAttentionQueueServiceImpl.java:286-291`, `CoachAttentionSignalEvaluator.java:137-148`).
-- [ ] 2.4 Aderência: número inalterado; contagem de pulos declarados exposta ao lado do número (A3,
+      — 2026-12-24: `CoachAttentionQueueServiceImpl.naoCumpridosNaJanela` + `avaliarAderencia(naoDeclarados, declarados, parciais)`; razão e evidência "Pulos declarados (14d)" com o motivo; limiar ≥3 ALTA sobre o total.
+- [x] 2.4 Aderência: número inalterado; contagem de pulos declarados exposta ao lado do número (A3,
       Q6), em `AderenciasSemanalDto` (campo aditivo; R15).
       verify: 1.8 verde; contrato OpenAPI só ganha o campo
-- [ ] 2.5 Fechamento não toca treino declarado (N7, D-STATUS): nenhuma mudança de código no
+      — 2026-12-24: `AderenciasSemanalDto.declaredSkips` preenchido em `AdherenceCalculator.getAderenciaSemanal`; número inalterado.
+- [x] 2.5 Fechamento não toca treino declarado (N7, D-STATUS): nenhuma mudança de código no
       encerramento — `finalizarPendentes` já só lê `PENDENTE` (`EncerramentoSemanaServiceImpl.java:193`).
       verify: 1.9 verde sem diff em `EncerramentoSemanaServiceImpl`
-- [ ] 2.6 Leitores (resposta, fila, contagem) usam `pulado_em` como marcador da declaração, não
+      — 2026-12-24: sem diff em `EncerramentoSemanaServiceImpl`.
+- [x] 2.6 Leitores (resposta, fila, contagem) usam `pulado_em` como marcador da declaração, não
       `motivo_pulo` (R6).
+      — 2026-12-24: fila, aderência e Home filtram por `puladoEm != null` (com `PERDIDO`), nunca pelo motivo.
 - [x] 2.7 Guarda de `PARCIAL` explícita no caminho da declaração retroativa (R5).
       — 2026-12-24: `case PARCIAL` em `AtletaPuloRetroativoServiceImpl.aplicar`.
 - [x] 2.8 Resultado da disputa declaração × fechamento implementado como definido no DoR (R7, 0.10):
@@ -258,26 +276,30 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [x] 2.9 `pularHoje` mantém o primeiro `pulado_em` numa segunda declaração do mesmo treino (hoje
       regrava, `AtletaTreinoHojeServiceImpl.java:74`) (Q10).
       — 2026-12-24: `pularHoje` só carimba quando `puladoEm` é nulo.
-- [ ] 2.10 `puladoEm` em `AtletaHomeDto.ProximoTreino` (`AtletaHomeDto.java:98-104`), preenchido em
+- [x] 2.10 `puladoEm` em `AtletaHomeDto.ProximoTreino` (`AtletaHomeDto.java:98-104`), preenchido em
       `AtletaProgressServiceImpl.java:282-292` (R12).
       verify: 1.12 verde
-- [ ] 2.11 Sinal próprio do pulo com `DOR`: valor novo em `MotivoAtencao` (nome de trabalho
+      — 2026-12-24: `AtletaHomeDto.ProximoTreino.puladoEm`, só para `PERDIDO`.
+- [x] 2.11 Sinal próprio do pulo com `DOR`: valor novo em `MotivoAtencao` (nome de trabalho
       `PULO_DOR`, com `suggestedAction` de conversa), método no `CoachAttentionSignalEvaluator` com
       severidade ALTA e a data do pulo como evidência, chamado em `montarItem` com os pulos já lidos no
       filtro de `contarNaoCumpridos` (sem query nova); evidência do dia com `DOR` emitida só por ele;
       motivo novo em `MOTIVOS_IGNORADOS` do `SugestaoCoachGeneratorJob` (A8, Q11).
       verify: 1.13 e 1.7 verdes; limiar de `avaliarAderencia` inalterado (≥3 ALTA, 1-2 MEDIA)
+      — 2026-12-24: `MotivoAtencao.PULO_DOR` (peso 32, entre `SEM_PLANO` e `ADERENCIA`), `avaliarPuloComDor` com a data como evidência, chamado com a mesma leitura da janela; a data não entra na evidência da aderência; `PULO_DOR` em `MOTIVOS_IGNORADOS`.
 - [x] 2.12 Guarda de `PARCIAL` também no `pularHoje`, no mesmo ponto da guarda retroativa (E3, R5);
       reaproveitar a de `fix-athlete-partial-execution` (2.6 de lá) se já estiver em `develop`.
       verify: 1.14 verde
       — 2026-12-24: sem código; a guarda já estava em `develop` pela parcial.
-- [ ] 2.13 `limparPulo` em `finalizarTreinoPlanejadoSeAplicavel` (`TreinoServiceImpl.java:177-181`),
+- [x] 2.13 `limparPulo` em `finalizarTreinoPlanejadoSeAplicavel` (`TreinoServiceImpl.java:177-181`),
       o quarto escritor de `REALIZADO` (C1, design D2).
       verify: 1.15 verde nos quatro pontos
-- [ ] 2.14 Campo `hoje` em `PlanoSemanalOutputDto`, preenchido com `hojeResolver.hojeDe(atleta)` em
+      — 2026-12-24: `limparPulo()` em `finalizarTreinoPlanejadoSeAplicavel`.
+- [x] 2.14 Campo `hoje` em `PlanoSemanalOutputDto`, preenchido com `hojeResolver.hojeDe(atleta)` em
       `buscarPlanoPorAtleta` quando `apenasAprovados` (E6, C4).
       verify: 1.17 verde; OpenAPI só ganha o campo
-- [ ] 2.15 Em `buscarPlanoPorAtleta` (`PlanoServiceImpl.java:366-371`), com `apenasAprovados`, escolher
+      — 2026-12-24: `PlanoSemanalOutputDto.hoje`, só com `apenasAprovados`.
+- [x] 2.15 Em `buscarPlanoPorAtleta` (`PlanoServiceImpl.java:366-371`), com `apenasAprovados`, escolher
       entre os visíveis de `findVisiveisParaAtletaOrderBySemanaInicioDesc` o que contém o `hoje` da
       2.14, com fallback no primeiro da lista; sem query nova nem mudança de contrato (Q14 (a), C2).
       `PlanoServiceImpl` hoje não usa o `AtletaHojeResolver`: ele entra como `private final` (construtor
@@ -285,6 +307,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       (`PlanoServiceImplTest.java:168`, `PlanoServiceTenantTest.java:99`) ganham o mock.
       verify: 1.18 verde; 1.17 verde; testes existentes da leitura do treinador e os dois testes acima
       compilando e verdes
+      — 2026-12-24: escolha entre os visíveis pelo plano que contém o `hoje`, fallback no primeiro; `AtletaHojeResolver` no construtor. Nos dois testes que instanciam o serviço à mão entrou um resolver real com relógio, não um mock: o 1.17/1.18 precisa do relógio.
 
 ## 3. Front (RED → GREEN)
 
