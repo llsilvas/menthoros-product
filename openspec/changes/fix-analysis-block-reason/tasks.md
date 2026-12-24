@@ -380,6 +380,8 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 ## Validação pós-deploy
 
+**Estado:** VALIDATION_PENDING
+
 Leitura do GAP-153 (A10, handoff HND-bloco-analise-20261220 A5). O gap não fecha no merge.
 
 - [ ] 5.1 Leitura em produção, por tenant, só de treinos realizados **a partir do deploy em `main`**
