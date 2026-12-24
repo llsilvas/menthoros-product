@@ -270,25 +270,25 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 ## 3. GREEN — front
 
-- [ ] 3.1 Renderizar os estados distinguíveis no app do atleta em vez de esconder o card (A4, A6).
+- [x] 3.1 Renderizar os estados distinguíveis no app do atleta em vez de esconder o card (A4, A6).
       `useAthleteWorkoutAnalysis` lê `estado` antes de `status` (design D2.1) e expõe status próprios
       sem polling; `204` segue `empty`.
       verify: `useAthleteWorkoutAnalysis.test.ts` com timers falsos — `estado = AGUARDANDO_RELATO` e
       `SEM_ANALISE` → status próprio, `getByRealizado` chamado uma vez mesmo depois de
       `INTERVALO_MS * MAX_CONSULTAS`; `PENDING` segue reconsultando; `204` → `empty`;
       `WorkoutDetailDrawer.test.tsx` — o card aparece para os dois estados novos e não aparece em `204`.
-- [ ] 3.2 Texto público da Q3 ("aguardando relato", "em análise", "sem análise"), sem motivo interno,
+- [x] 3.2 Texto público da Q3 ("aguardando relato", "em análise", "sem análise"), sem motivo interno,
       sem chamar o guardrail de "bloqueado" e sem prometer aviso ao treinador (A7, A9, N4), com teste
       de componente por estado.
       verify: `WorkoutAnalysisCard.test.tsx` (ou o componente de estado) — um caso por estado com o
       texto da Q3; nenhum texto contém "bloquead", "falha", "treinador foi avisado" nem
       `PRESCRICAO_CLASSIFICADOR`.
-- [ ] 3.3 Mostrar o desfecho no `ExecucaoAnaliseBanner` (bloqueado, vazio, falha, sem relato; hoje a
+- [x] 3.3 Mostrar o desfecho no `ExecucaoAnaliseBanner` (bloqueado, vazio, falha, sem relato; hoje a
       falha some e bloqueado/vazio se juntam) (A8).
       verify: `useAnaliseTreinoRealizado.test.ts` — `FAILED` com desfecho vira status próprio, não
       `erro`; `ExecucaoAnaliseBanner.test.tsx` — um texto distinto por desfecho (bloqueado com motivo,
       vazio, falha) e "sem relato" como hoje; resposta sem desfecho (N2) renderiza como hoje.
-- [ ] 3.4 Teste de componente (RED) e implementação: o estado "aguardando relato" abre o "Como foi?"
+- [x] 3.4 Teste de componente (RED) e implementação: o estado "aguardando relato" abre o "Como foi?"
       existente (`POST /api/v1/atletas/me/realizados/{id}/feedback`), sem pedido ativo do relato (A11;
       Q1 e Q7 decididas; D5 fora). Forma (design D2.2): o drawer renderiza o `TodayFeedbackCard` com
       `realizado={{ id: treinoRealizadoId, percepcaoEsforco: rpeRealizado }}` (a prop só exige `id`),
@@ -298,17 +298,17 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       escolher RPE e enviar → `AthleteFeedbackService.registrarFeedback` chamado com o
       `treinoRealizadoId` do dia e o RPE; com qualquer outro estado o "Como foi?" não aparece;
       `TodayFeedbackCard.test.tsx` segue verde sem mudança.
-- [ ] 3.5 Teste de componente e implementação do sinal da mensagem retida no `ExecucaoAnaliseBanner`
+- [x] 3.5 Teste de componente e implementação do sinal da mensagem retida no `ExecucaoAnaliseBanner`
       ("mensagem ao atleta retida por sugerir mudança de plano"; A13).
       verify: `ExecucaoAnaliseBanner.test.tsx` — bloqueada com sinal do classificador mostra a frase;
       bloqueada pelo validador mostra o texto de bloqueado sem a frase.
-- [ ] 3.6 Depois do envio do "Como foi?" aberto a partir do estado "aguardando relato", a leitura da
+- [x] 3.6 Depois do envio do "Como foi?" aberto a partir do estado "aguardando relato", a leitura da
       análise recomeça (hoje `useAthleteWorkoutAnalysis.ts:76` só reconsulta com ID novo e
       `useAthleteFeedback.ts:10-22` só faz o POST). Pre-mortem R-3, risco R7; A11.
       verify: teste de componente do drawer — POST de feedback com sucesso → nova chamada a
       `AthleteAnalysisService.getByRealizado` com o mesmo ID e o card passa a "em análise".
 
-- [ ] 3.7 `useAnaliseTreinoRealizado` mapeia o desfecho "fora da janela" para status próprio, sem
+- [x] 3.7 `useAnaliseTreinoRealizado` mapeia o desfecho "fora da janela" para status próprio, sem
       polling, e o `ExecucaoAnaliseBanner` mostra "Fora da janela de análise" (A14; design D3.1).
       verify: `useAnaliseTreinoRealizado.test.ts` com timers falsos — resposta com desfecho "fora da
       janela" → status próprio na primeira resposta, `AnaliseService.getAnaliseTreino` chamado
@@ -316,7 +316,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       (não há mais polling de 12 consultas para esse caso); `ExecucaoAnaliseBanner.test.tsx` — o
       status mostra "Fora da janela de análise" e não o texto de "indisponível"; treino sem RPE segue
       `semRpe` sem chamada.
-- [ ] 3.8 Home consulta a análise do realizado de hoje sem depender de `feedbackRegistradoEm`
+- [x] 3.8 Home consulta a análise do realizado de hoje sem depender de `feedbackRegistradoEm`
       (`AthleteHomePage.tsx:88-91`), para o RPE importado (Strava) e o avulso do dia (A6; design D2.2).
       Em `FEITO_SEM_FEEDBACK` o `TodayFeedbackCard` fica como está e o card de estado entra abaixo
       dele quando a leitura não é `AGUARDANDO_RELATO`; `handleFeedbackSubmit` reconsulta a análise com
@@ -326,7 +326,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       análise" abaixo; com `AGUARDANDO_RELATO` → só o "Como foi?"; envio do feedback → nova chamada a
       `getByRealizado` com o mesmo id; estado `FEITO` segue mostrando a análise no
       `TodayCompletedCard`.
-- [ ] 3.9 E2E (`apps/menthoros-front/CLAUDE.md`, "E2E is mandatory on critical flows": o relato
+- [x] 3.9 E2E (`apps/menthoros-front/CLAUDE.md`, "E2E is mandatory on critical flows": o relato
       alimenta o motor e a leitura cruza o contrato da API). Atleta, em
       `tests/e2e/athlete/workout-analysis.spec.ts`: drawer de treino concluído sem RPE → "aguardando
       relato" → "Como foi?" → `POST .../feedback` → nova consulta de `.../analise` com o mesmo id →
@@ -338,7 +338,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       tests/e2e/coach/execucao-treino.spec.ts` verde; no teste do atleta, a rota de `.../analise`
       registra as chamadas e a asserção confere duas consultas com o mesmo id, antes e depois do POST.
 
-- [ ] 3.10 `buildWorkoutAnalysisView` e cards pós-registro leem o `estado` (D2.1, A4.1; DoR rodada 2).
+- [x] 3.10 `buildWorkoutAnalysisView` e cards pós-registro leem o `estado` (D2.1, A4.1; DoR rodada 2).
       O adapter mapeia `AGUARDANDO_RELATO` e `SEM_ANALISE` para status próprios da
       `WorkoutAnalysisViewStatus` (hoje `:95` cai em `pending`); o `WorkoutAnalysisCard` os renderiza
       com o texto da 3.2. Consumidores: `WorkoutDetailDrawer.tsx:40-41`, `AthleteHomePage.tsx:91-93`
@@ -355,18 +355,28 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       pós-.fit → nova consulta com o mesmo id; `AthleteHomePage.test.tsx` — `SEM_ANALISE` no
       `TodayCompletedCard` mostra "sem análise".
 
+
+- 2026-12-24: front feito em `fix/fix-analysis-block-reason` (commits `c853906` atleta, `3cf4fee`
+  treinador), sobre `origin/develop` `b59a289` (0 atrás). Gate: `npm run lint`, `npm run build`,
+  `npm run test:run` (3556 testes) e `npm run test:e2e` (232: 230 na primeira rodada; o
+  `training-loop.spec` falhou porque o coringa de `/api/**` respondia `[]` à análise que a Home agora
+  consulta, e ganhou rota 204; o `smoke-tema.spec` estourou o tempo de fonte no screenshot e passou ao
+  rodar de novo). O teste unitário da Home "sem feedback não consulta" mudou com a 3.8.
+
 ## 4. Verificação
 
-- [ ] 4.1 `clean verify` verde no backend; `npm run lint && npm run build && npm run test:run` e
+- [x] 4.1 `clean verify` verde no backend; `npm run lint && npm run build && npm run test:run` e
       `npm run test:e2e` no front. Deploy: front antes do backend ou no mesmo deploy (design D2.1).
-- [ ] 4.2 Nenhum backfill; análises existentes seguem lendo como hoje.
-- [ ] 4.3 Gate de rebase (0.6): antes do `/pr`, `fix-weekly-close-jump-reason` já está mergeada em
+- [x] 4.2 Nenhum backfill; análises existentes seguem lendo como hoje.
+- [x] 4.3 Gate de rebase (0.6): antes do `/pr`, `fix-weekly-close-jump-reason` já está mergeada em
       `develop` (front e backend, se tocar); as branches desta change fazem rebase sobre `origin/develop`
       e o `WorkoutDetailDrawer` é reconferido (card da análise desta change e entrada da declaração do
       pulo da outra convivem).
       verify: `git log origin/develop` contém o merge de `fix-weekly-close-jump-reason`; a branch não
       fica atrás de `origin/develop`; `WorkoutDetailDrawer.test.tsx` e os testes dos dois fluxos verdes
       depois do rebase. Se a outra change ainda não mergeou, esta não abre PR.
+      — 2026-12-24: #299 (backend) e #261 (front) mergeadas; as duas branches com 0 commits atrás de
+      `origin/develop`; o drawer mantém "Pulei este treino" e o card da análise, testes verdes.
 
 ## Validação pós-deploy
 
