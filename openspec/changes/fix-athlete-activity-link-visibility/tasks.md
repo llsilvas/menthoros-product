@@ -1,7 +1,12 @@
 # Tasks: fix-athlete-activity-link-visibility
 
-`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente. Refine; aguarda init na 5ª posição da
-onda. Q1 a Q6 decididas em 2026-12-21 (Q1: A com o corte do A6). O gap não fecha no merge.
+**DoR READY em 2026-12-24** sobre `08d2c55f` (spec-reviewer; Codex dispensado pelo fundador para as
+re-passadas). Init em 2026-12-24: branch `fix/fix-athlete-activity-link-visibility` em backend
+(`47c5bce`) e front (`e104b11`). Q1–Q12 decididas. O gap não fecha no merge.
+
+**Ordem de execução:** 1.x (RED backend; os IT de 1.6–1.8, 1.11, 1.15, 1.16 num único
+`TreinoPlanejadoVinculoAtletaIT`) → 2.1 (contrato) → 2.2 e 2.5 (consultas (a)/(b) e regra D7) → 2.4 →
+2.3 → 3.0 (RED front) → 3.1–3.5 → 4.x. O front depende só do contrato de 2.1.
 
 TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 `src/features/athlete`.
@@ -32,42 +37,63 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 ## 1. RED — backend
 
 - [ ] 1.1 Teste: DTO do atleta expõe estado do vínculo e planejado (A1).
+      verify: unitário em `TreinoServiceImplTest` (`@Nested ListarTreinosRecentes`, repositórios mockados, DTO real); `./mvnw test -Dtest=TreinoServiceImplTest`; asserta `planLink.state = LINKED`
 - [ ] 1.2 Teste: atividade vinculada traz data e tipo do planejado do próprio atleta (A5), inclusive
       com o planejado de data fora da janela da lista (D6, D7 passo 2).
+      verify: unitário em `TreinoServiceImplTest` (`@Nested ListarTreinosRecentes`, repositórios mockados, DTO real); `./mvnw test -Dtest=TreinoServiceImplTest`; fixture com o planejado vinculado dois dias antes do início da janela
 - [ ] 1.3 Teste: atividade sem vínculo em dia com planejado visível devolve "não vinculada" (A2, A6).
+      verify: unitário em `TreinoServiceImplTest` (`@Nested ListarTreinosRecentes`, repositórios mockados, DTO real); `./mvnw test -Dtest=TreinoServiceImplTest`
 - [ ] 1.4 Teste: atividade sem vínculo em dia sem planejado não devolve "não vinculada" (A6, Q1).
+      verify: unitário em `TreinoServiceImplTest` (`@Nested ListarTreinosRecentes`, repositórios mockados, DTO real); `./mvnw test -Dtest=TreinoServiceImplTest`
 - [ ] 1.5 Teste: o DTO do atleta não carrega `ReconciliationStatus` em nenhum valor (A7).
+      verify: serialização do `TreinoRealizadoOutputDto` com `ObjectMapper` da aplicação, `@ParameterizedTest @EnumSource(ReconciliationStatus)` + nulo: o JSON não tem `reconciliationStatus` nem valor do enum; `./mvnw test -Dtest=TreinoRealizadoOutputDtoJsonTest`
 - [ ] 1.6 Teste: vínculo de outro atleta não é exposto (N1, A4).
+      verify: unitário em `TreinoServiceImplTest` (`@Nested ListarTreinosRecentes`, repositórios mockados, DTO real); `./mvnw test -Dtest=TreinoServiceImplTest` (planejado de outro atleta não entra em (a)/(b)) e `TreinoPlanejadoVinculoAtletaIT` (Testcontainers/Postgres, consultas (a) e (b) de D6 com fixtures de plano visível, reaberto, `AGUARDANDO_REVISAO` sem reabertura e `revisaoPendente`); `./mvnw verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=TreinoPlanejadoVinculoAtletaIT` com dois atletas e dois tenants
 - [ ] 1.7 Teste: planejado de plano fora de `VISIVEL_AO_ATLETA` não conta como dia com plano e não é
       exposto (N5).
+      verify: `TreinoPlanejadoVinculoAtletaIT` (Testcontainers/Postgres, consultas (a) e (b) de D6 com fixtures de plano visível, reaberto, `AGUARDANDO_REVISAO` sem reabertura e `revisaoPendente`); `./mvnw verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=TreinoPlanejadoVinculoAtletaIT`
 - [ ] 1.8 Teste: treino com `revisaoPendente = true` em plano visível não conta como dia com plano e,
       vinculado a uma atividade, não expõe data, tipo nem estado (N6, N5).
+      verify: `TreinoPlanejadoVinculoAtletaIT` (Testcontainers/Postgres, consultas (a) e (b) de D6 com fixtures de plano visível, reaberto, `AGUARDANDO_REVISAO` sem reabertura e `revisaoPendente`); `./mvnw verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=TreinoPlanejadoVinculoAtletaIT`; mais o caso vinculado em unitário em `TreinoServiceImplTest` (`@Nested ListarTreinosRecentes`, repositórios mockados, DTO real); `./mvnw test -Dtest=TreinoServiceImplTest`
 - [ ] 1.9 Teste: atividade sem vínculo em dia cujo planejado visível já está vinculado a outra
       atividade não recebe o planejado da outra nem o estado "não vinculada" (N7, Q6).
+      verify: unitário em `TreinoServiceImplTest` (`@Nested ListarTreinosRecentes`, repositórios mockados, DTO real); `./mvnw test -Dtest=TreinoServiceImplTest`
 - [ ] 1.10 Teste: atividade triada pelo treinador como não planejada não recebe estado, e a gravada
       pelo sistema como `NAO_PLANEJADO` segue a regra de A2 (N8, Q7).
+      verify: unitário em `TreinoServiceImplTest` (`@Nested ListarTreinosRecentes`, repositórios mockados, DTO real); `./mvnw test -Dtest=TreinoServiceImplTest`; `reconciledBy = "SYSTEM"` × id de treinador
 - [ ] 1.11 Teste: dia cujo único planejado livre é `DESCANSO` não dá "não vinculada" (N9, Q8).
+      verify: unitário em `TreinoServiceImplTest` (`@Nested ListarTreinosRecentes`, repositórios mockados, DTO real); `./mvnw test -Dtest=TreinoServiceImplTest` e caso `DESCANSO` em `TreinoPlanejadoVinculoAtletaIT` (Testcontainers/Postgres, consultas (a) e (b) de D6 com fixtures de plano visível, reaberto, `AGUARDANDO_REVISAO` sem reabertura e `revisaoPendente`); `./mvnw verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=TreinoPlanejadoVinculoAtletaIT`
 - [ ] 1.12 Teste: atividade `CANCELADO` continua na lista sem `planLink` (N10, Q9).
+      verify: unitário em `TreinoServiceImplTest` (`@Nested ListarTreinosRecentes`, repositórios mockados, DTO real); `./mvnw test -Dtest=TreinoServiceImplTest`
 - [ ] 1.13 Teste: duas atividades sem vínculo com um planejado livre e devido no dia recebem as duas
       "não vinculada" (N11).
+      verify: unitário em `TreinoServiceImplTest` (`@Nested ListarTreinosRecentes`, repositórios mockados, DTO real); `./mvnw test -Dtest=TreinoServiceImplTest`
 - [ ] 1.14 Teste: `planLink` ausente nas respostas fora de `GET /me/treinos` (mapper e contexto do
       prompt do plano) (A10, D6).
+      verify: teste do mapper (`planLink` nulo em `toOutputDto`) e do `PlanGenerationContextLoader` (os realizados do contexto saem sem `planLink`); serialização sem a chave `planLink`; `./mvnw test -Dtest='TreinoMapper*Test,PlanGenerationContextLoader*Test'`
 - [ ] 1.15 Teste: a lista faz no máximo duas consultas de planejados por requisição (D6 (a) e (b)),
       qualquer que seja o número de atividades, e só a (b) quando nenhuma tem vínculo (D6).
+      verify: `TreinoPlanejadoVinculoAtletaIT` (Testcontainers/Postgres, consultas (a) e (b) de D6 com fixtures de plano visível, reaberto, `AGUARDANDO_REVISAO` sem reabertura e `revisaoPendente`); `./mvnw verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=TreinoPlanejadoVinculoAtletaIT`; conta **statements SQL** com Hibernate statistics (`getPrepareStatementCount`) para 1 e para N atividades, com (a) e (b) em projeção (id, data, tipo, ocupação por `tp.treinoRealizado IS NULL`/`NOT EXISTS`), sem carregar a entidade — destino do Minor da re-revisão de 2026-12-24 (o inverso `@OneToOne` LAZY faz um select por planejado carregado)
 - [ ] 1.16 Teste: planejado vinculado a atividade `CANCELADO` continua ocupado, e outra atividade sem
       vínculo no dia não recebe estado (N12, Q12).
+      verify: unitário em `TreinoServiceImplTest` (`@Nested ListarTreinosRecentes`, repositórios mockados, DTO real); `./mvnw test -Dtest=TreinoServiceImplTest` e caso de ocupação por `CANCELADO` em `TreinoPlanejadoVinculoAtletaIT` (Testcontainers/Postgres, consultas (a) e (b) de D6 com fixtures de plano visível, reaberto, `AGUARDANDO_REVISAO` sem reabertura e `revisaoPendente`); `./mvnw verify -Dtest=none -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=TreinoPlanejadoVinculoAtletaIT`
 
 ## 2. GREEN — backend
 
 - [ ] 2.1 Expor o estado do vínculo e o planejado (data e tipo) na leitura da atividade do atleta
       (A1, A5; contrato `planLink` de `design.md` D6, preenchido só em `listarTreinosRecentes`).
+      verify: 1.1, 1.2, 1.5 e 1.14 verdes; `./mvnw clean test`
 - [ ] 2.2 Regra do "dia com plano visível" para o estado "não vinculada" com os dois níveis,
       reaproveitando `PlanoSemanalRepository.VISIVEL_AO_ATLETA` e
       `TreinoPlanejadoRepository.TREINO_VISIVEL_AO_ATLETA` como o match manual (A2, A6, N5, N6, Q1); o planejado vinculado só é exposto se passar nos dois (A1, A5).
+      verify: 1.3, 1.4, 1.6–1.8 e 1.15 verdes; `./mvnw clean test` + o IT de 1.6
 - [ ] 2.4 Atividade extra em dia já cumprido por outra atividade: nenhum estado nem planejado (N7, Q6).
+      verify: 1.9 e 1.16 verdes
 - [ ] 2.5 Regra completa de `design.md` D7 (triagem do treinador, `DESCANSO`, `CANCELADO`) com a
       consulta em lote de D6 (N8–N11, A10).
+      verify: 1.10–1.13 verdes; `./mvnw clean verify`
 - [ ] 2.3 Manter `hasAnyRole` dos endpoints de conciliação (A3).
+      verify: `git diff origin/develop -- src/main/java/br/com/menthoros/backend/controller/ManualReconciliationController.java` vazio; `ManualReconciliationControllerIT` verde no `verify`
 
 ## 3. GREEN — front
 
@@ -75,18 +101,26 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       quando vinculado, "não vinculada" só quando o DTO indica dia com plano e nada nos demais casos
       (A1, A5, A2, A6, N6, N7; superfície `design.md` D4), e nada quando `planLink` falta (ordem de
       deploy). `LINKED` sem `plannedDate` ou `plannedType` renderiza sem quebrar (M3 do DoR).
+      verify: `npx vitest run src/features/athlete/components/RecentTrainingsList.test.tsx` vermelho antes de 3.1; tipo `planLink?` opcional em `src/types/TreinoManual`
 - [ ] 3.1 Item da `RecentTrainingsList` (`/athlete/training/log`) mostra estado e planejado
       correspondente com data e tipo (A1, A5); sem tela de detalhe nova (D4).
+      verify: teste de 3.0 verde; `npm run lint && npm run build`
 - [ ] 3.2 Estado "não vinculada" só nos casos de A2/A6 (Q1).
+      verify: teste de 3.0 verde (casos `UNLINKED` × ausente)
 - [ ] 3.3 Teste de componente: nenhum texto reproduz estado interno de conciliação (A7).
+      verify: mesmo arquivo de teste: nenhum texto contém `NAO_PLANEJADO`, `AMBIGUO`, `PENDENTE` nem outro valor do enum
 - [ ] 3.4 Teste de componente: o estado "não vinculada" traz a linha de orientação para falar com o
       treinador, sem botão de escrita (A8, Q2).
+      verify: mesmo arquivo de teste: linha de orientação presente e nenhum `button` no estado `UNLINKED`
 - [ ] 3.5 Cobertura de teste para vínculo manual e planejado removido (N4, N2).
+      verify: mesmo arquivo de teste: vínculo manual renderiza como `LINKED`; `planLink` ausente (planejado removido) não quebra
 
 ## 4. Verificação
 
 - [ ] 4.1 `clean verify` verde no backend; `npm run lint && npm run build && npm run test:run` no front.
+      verify: saída dos comandos verde; contagem de testes e ITs no relatório
 - [ ] 4.2 Nenhum endpoint de escrita criado.
+      verify: `git diff origin/develop` sem `@PostMapping`, `@PutMapping`, `@PatchMapping` ou `@DeleteMapping` novos no backend
 
 ## Validação pós-deploy
 
