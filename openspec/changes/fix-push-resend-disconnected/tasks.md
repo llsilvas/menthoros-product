@@ -236,18 +236,27 @@ código esperada (o chip já cobre o estado).
 
 ## 3. Leitura do estado (A9)
 
-- [ ] 3.1 Verificação manual (inspeção, sem teste novo; A9): conferir que nenhum DTO do atleta passa
+- [x] 3.1 Verificação manual (inspeção, sem teste novo; A9): conferir que nenhum DTO do atleta passa
       a expor `statusSincronizacao` e que `SyncStatusChip.test.tsx` segue cobrindo
       `NAO_SINCRONIZADO` ("Envio pendente") e atleta sem canal ("Não conectado"). Q1 reusa o estado:
       chip sem mudança.
       verify: inspeção manual registrada aqui — `grep statusSincronizacao` nos DTOs do atleta sem
       ocorrência nova no diff, e os casos `:16` e `:77-90` do `SyncStatusChip.test.tsx` presentes
+      — 2026-12-24: única ocorrência nova de `statusSincronizacao` no diff de `src/main` é o filtro
+      `NAO_SINCRONIZADO` de `PlanoSemanalRepository.findIdsAprovadosVigentesComTreinoNaoSincronizado`;
+      nenhum DTO no diff. `SyncStatusChip.test.tsx` mantém `NAO_SINCRONIZADO` → "Envio pendente" e
+      `atletaConectado=false` → "Não conectado". Chip sem mudança; front fora do PR.
 
 ## 4. Verificação
 
-- [ ] 4.1 `clean verify` verde no backend (e `npm run lint && npm run build && npm run test:run` no
+- [x] 4.1 `clean verify` verde no backend (e `npm run lint && npm run build && npm run test:run` no
       front, só se a 3.1 mudar o chip).
-- [ ] 4.2 Nenhum backfill; contagem de treinos entregues inalterada pelo PR.
+      — 2026-12-24: `./mvnw clean verify` em 9c59787, exit 0: 15.741 unitários (490 skipped) e 430
+      ITs, 0 falhas. Front não roda (3.1 sem mudança no chip). Depois do QA, c7f972b (texto de log e
+      timeout de latch no IT): `CanalConectadoReenvioIT` 11/11.
+- [x] 4.2 Nenhum backfill; contagem de treinos entregues inalterada pelo PR.
+      — 2026-12-24: diff sem migration, runner ou scheduler novo; o reenvio só dispara em
+      `CanalConectadoEvent` de conexão feita depois do deploy.
 
 ## Validação pós-deploy
 
