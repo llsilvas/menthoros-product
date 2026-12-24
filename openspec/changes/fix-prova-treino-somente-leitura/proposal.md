@@ -3,13 +3,13 @@
 **Tamanho:** M · **Trilha:** Full (backend + front; escrita recusada na API, contrato de editabilidade e reenvio ao relógio)
 **Iniciativa:** nenhuma — correção de comportamento na área de Provas, sem INI do g5
 **Gaps:** nenhum
-**Decisões:** o treino `PROVA` é espelho do registro da Prova e só muda por ela (fundador, 2026-12-15) · opção A: o treinador edita a Prova abrindo o `ProvasDialog` existente, sem tela nem campo novo (2026-12-24) · o reenvio ao relógio entra nesta change (2026-12-24) · o reenvio vale também para edição do atleta, e a mudança de tempo objetivo por ele passa a ser sinalizada ao treinador (fundador, 2026-12-24) · o tempo objetivo não vai ao relógio nesta change; o reenvio acontece só quando muda o que o relógio recebe (fundador, 2026-12-24) · uma change só: a guarda sem o caminho para a Prova e sem o reenvio tiraria o único contorno do treinador
+**Decisões:** o treino `PROVA` é espelho do registro da Prova e só muda por ela (fundador, 2026-12-15) · opção A: o treinador edita a Prova abrindo o `ProvasDialog` existente, sem tela nem campo novo (2026-12-24) · o reenvio ao relógio entra nesta change (2026-12-24) · o reenvio vale também para edição do atleta, e a mudança de tempo objetivo por ele passa a ser sinalizada ao treinador (fundador, 2026-12-24) · o tempo objetivo não vai ao relógio nesta change; o reenvio acontece só quando muda o que o relógio recebe (fundador, 2026-12-24) · passada cross-model do Codex dispensada para esta change (fundador, 2026-12-24) · uma change só: a guarda sem o caminho para a Prova e sem o reenvio tiraria o único contorno do treinador
 **Evidências:** `HND-prova-treino-leitura-20261224`; leitura do fluxo da prova durante a revisão da task 0.5 de `add-reopened-plan-derived-views`
 
 ## Status
 
 - Proposta em 2026-12-15; refeita em 2026-12-24 depois de DoR NOT READY.
-- **`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.** DoR da versão nova pendente; passada do Codex pendente.
+- **`IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`.** DoR da versão nova pendente; Codex dispensado.
 - Premissas conferidas em `develop`: backend `a58f08a`, front `21a39dc`.
 
 ## Problema
