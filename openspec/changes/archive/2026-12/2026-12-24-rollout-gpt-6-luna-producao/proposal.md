@@ -1,7 +1,7 @@
 # rollout-gpt-6-luna-producao — levar a troca de modelo da OpenAI para produção
 
 **Tamanho:** XS · **Trilha:** Fast (sem código; operação de ambiente e medição)
-**Status:** aberta (2026-11-20)
+**Status:** encerrada e arquivada (2026-12-24) — aberta em 2026-11-20
 **Origem:** passos de ambiente da `migrate-openai-retired-models` (seção 7 e 0.3), arquivada em 2026-11-20
 com o código todo mergeado em `develop`.
 
