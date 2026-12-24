@@ -42,7 +42,7 @@ e o relógio pode ficar com a versão antiga.
 3b. **Fila de atenção:** tempo objetivo alterado pelo atleta deixa a prova pendente de ciência.
 4. **Front:** na revisão do plano e na semana vigente do perfil, o treino da prova não oferece editar
    nem excluir; oferece "Editar prova", que abre o `ProvasDialog` do atleta e recarrega a tela ao
-   fechar. No diálogo de planos, o cadeado ganha o rótulo novo.
+   fechar. O card "Provas" do perfil ganha a mesma entrada, que não depende do plano exibido. No diálogo de planos, o cadeado ganha o rótulo novo.
 
 ## Fora de escopo
 
@@ -50,6 +50,8 @@ e o relógio pode ficar com a versão antiga.
 - Impedir treino manual do tipo `PROVA`; `PROVA` sem vínculo segue a regra comum.
 - Reabertura de revisão já existente no fluxo da prova.
 - Focar a prova específica dentro do diálogo.
+- Ao restaurar a data de um treino movido à mão, remover o descanso ou o treino pendente que ocupe o
+  dia da prova.
 - Orientar a estratégia de prova no treino (observação e etapas ficam bloqueadas, sem campo
   equivalente na Prova).
 - Mostrar antes e depois na fila de atenção.
@@ -64,12 +66,13 @@ e o relógio pode ficar com a versão antiga.
 | `P2` | **Given** treino `PROVA` vinculado, **When** o coach exclui o treino, **Then** recebe 422 e a Prova e o treino permanecem | teste de service |
 | `P3` | **Given** treino `PROVA` vinculado, **Then** o perfil do atleta o devolve com `editable=false`/`PROVA_VINCULADA` em revisão e em aprovado, e a lista de planos em aprovado; realizado, perdido ou pulado segue com `NOT_PENDING` em plano aprovado | teste de service |
 | `P4` | **Given** o treino da prova na revisão do plano ou na semana vigente do perfil, **Then** não há editar, mover data nem excluir, e há "Editar prova" | teste de componente + E2E |
+| `P5a` | **Given** o perfil do atleta, com ou sem o treino da prova no plano exibido, **Then** o card "Provas" abre o `ProvasDialog` | teste de componente + E2E |
 | `P5` | **Given** "Editar prova", **When** o treinador salva e fecha o diálogo, **Then** a tela mostra o treino atualizado sem sair da rota | teste de componente + E2E |
 | `P6` | **Given** Prova com nome ou distância alterados (sem trocar a data) e plano aprovado, **Then** o treino pendente é atualizado e, com canal conectado, reenviado ao relógio | teste de service |
 | `P7` | **Given** alteração que não muda o que o relógio recebe (inclusive só o tempo objetivo), plano não aprovado, dia passado ou hoje com relógio, **Then** o treino é atualizado sem reenvio nem registro de edição | teste de service |
 | `P8` | **Given** envio do treino em andamento, **When** a Prova é alterada, **Then** a alteração é salva, nenhum segundo envio é disparado e o envio atual reagenda o conteúdo novo | teste de service |
 | `P9` | **Given** treino comum ou `PROVA` sem vínculo, **Then** edição, movimentação e exclusão seguem como hoje | suítes verdes |
-| `P10` | **Given** o atleta altera só o tempo objetivo, **Then** a prova fica pendente de ciência com o motivo "tempo objetivo alterado" | teste de service + componente |
+| `P10` | **Given** o atleta altera só o tempo objetivo, **Then** a prova fica pendente de ciência com o motivo "tempo objetivo alterado"; se já estava pendente, o motivo anterior permanece | teste de service + componente |
 | `P11` | **Given** treino `PROVA` com data, etapas ou observação divergentes, **When** a Prova é salva, **Then** o treino volta a ser o espelho | teste de service |
 
 **Métrica de sucesso:** 7 dias depois do deploy, a consulta de V2 encontra 0 treino `PROVA` pendente

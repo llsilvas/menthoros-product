@@ -68,3 +68,8 @@ Alterar o tempo objetivo pelo atleta DEVE deixar a prova pendente de ciência do
 - **GIVEN** uma prova já revisada
 - **WHEN** o atleta altera só o tempo objetivo
 - **THEN** ela entra na fila de atenção com o motivo "tempo objetivo alterado"
+
+#### Scenario: P10 — prova já pendente
+- **GIVEN** uma prova pendente por troca de prova-alvo
+- **WHEN** o atleta altera só o tempo objetivo
+- **THEN** o motivo e o alvo anterior permanecem

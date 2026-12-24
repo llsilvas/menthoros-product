@@ -81,7 +81,8 @@ treinador ou atleta.
 
 `MotivoRevisaoProva.TEMPO_ALTERADO("tempo objetivo alterado")`. `EstadoRelevante`
 (`ProvaServiceImpl.java:505-524`) ganha `tempoObjetivo`; em `registrarMudancaDoAtleta` a ordem é
-prova-alvo, data ou distância, tempo objetivo. Coluna `motivo_revisao VARCHAR(20)` sem restrição de
+prova-alvo, data ou distância, tempo objetivo. Mudança só de tempo não troca o motivo nem o
+`alvoAnteriorNome` de prova já pendente: `TEMPO_ALTERADO` só entra se `revisadaPeloCoach` era `true`. Coluna `motivo_revisao VARCHAR(20)` sem restrição de
 valores (`V87`): sem migration. A regra canônica de `prova-atencao-coach` muda (delta `MODIFIED`), e o
 comentário de `ProvaServiceImpl.java:487-490` é atualizado. No front, o tipo (`types/Prova.ts:7`) e o rótulo
 (`coachRaceAdapters.ts:31`).
@@ -100,14 +101,18 @@ exclusão nem ação separada de data (a data fica no `TreinoEditDialog`), entã
 além do lápis.
 
 **Destino.** `ProvasDialog` (`components/features/provas/ProvasDialog.tsx`, props `open`, `onClose`,
-`atletaId`, `atletaNome`), montado em `CoachAthleteProfilePage` e em `CoachPlanReviewPage`. Ao fechar:
+`atletaId`, `atletaNome`), montado em `CoachAthleteProfilePage` e em `CoachPlanReviewPage`. No perfil,
+abre também por um botão "Gerenciar provas" no card "Provas": o perfil mostra só o plano mais recente
+(`PlanoSemanalRepository.java:306-314`), e com a semana seguinte já gerada o card da prova desta
+semana não aparece. Ao fechar:
 o perfil recarrega perfil e provas (`fetchProfile`, `fetchRaces`); a revisão recarrega os planos
 pendentes. Sem `onGerarProjecao`. `ProvaController` já aceita TECNICO em POST, PUT e DELETE
 (`:42,112,153`).
 
 **Diálogo de planos (`components/features/planos/TreinoCard.tsx:101-110`).** Só rótulo: entrada
 `PROVA_VINCULADA` em `ROTULO_RECUSA` (`watchChannel.ts:30-33`), "Treino da prova — edite a prova no
-perfil do atleta".
+perfil do atleta". O `ProvasDialog` confirma "excluir", mas para TECNICO o `DELETE` cancela
+(`ProvaServiceImpl.java:338-343`); ajustar o texto da confirmação.
 
 **Erro.** `CoachPlanReviewPage.tsx:185` troca a mensagem fixa de exclusão pela do backend. Não é mais
 alcançável pelo treino da prova na tela atualizada, mas é por aba antiga.

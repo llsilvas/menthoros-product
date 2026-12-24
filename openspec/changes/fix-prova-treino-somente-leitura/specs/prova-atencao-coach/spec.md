@@ -8,7 +8,8 @@ Toda prova SHALL carregar o indicador `revisadaPeloCoach`, o motivo da pendênci
 (`motivoRevisao`: `NOVA`, `DATA_ALTERADA`, `ALVO_TROCADA`, `CANCELADA`, `TEMPO_ALTERADO`) e, quando o motivo é
 `ALVO_TROCADA`, o nome da prova-alvo substituída. Quando um usuário com papel de atleta cria uma
 prova, cancela uma prova, ou altera data, distância, tempo objetivo ou o indicador de prova-alvo, o sistema SHALL
-colocar `revisadaPeloCoach = false` e gravar o motivo correspondente. Alteração restrita ao nome
+colocar `revisadaPeloCoach = false` e gravar o motivo correspondente. Alteração só do tempo objetivo em prova já pendente MUST NOT
+trocar o motivo nem o alvo anterior. Alteração restrita ao nome
 MUST NOT alterar o indicador. Gravações feitas por treinador ou administrador MUST NOT alterar o
 indicador. Provas existentes antes desta capability SHALL nascer com `revisadaPeloCoach = true`.
 

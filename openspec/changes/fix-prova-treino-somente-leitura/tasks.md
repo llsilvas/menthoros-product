@@ -22,7 +22,9 @@ Branch: `fix/prova-treino-somente-leitura` nos dois repositórios. Fixtures sint
       revisão continua `editable=true` (`P3`, `P9`).
 - [ ] 1.6 `allowableValues` e `@Schema` atualizados.
 - [ ] 1.7 `TEMPO_ALTERADO` com teste: só o tempo objetivo alterado pelo atleta deixa pendência; pelo
-      treinador, não (`P10`, `D3b`).
+      treinador, não; prova já pendente mantém o motivo (`P10`, `D3b`).
+- [ ] 1.8 Acrescentar o stub da carga do treino ao teste de exclusão em plano reaberto
+      (`TreinoPlanejadoServiceTest.java:1866-1874`).
 
 ## 2. Backend — reenvio ao relógio (`D3`)
 
@@ -32,7 +34,8 @@ Branch: `fix/prova-treino-somente-leitura` nos dois repositórios. Fixtures sint
       relógio, `PERDIDO` e prova sem distância não reenviam nem gravam registro (`P7`).
 - [ ] 2.3 Testes: com envio em andamento a Prova é salva, nenhum evento é publicado e o status segue
       `SINCRONIZANDO` (`P8`); salvar a Prova restaura data, etapas e observação de um treino
-      divergente (`P11`), sem tocar um treino vinculado convertido em outro tipo.
+      divergente (`P11`), sem tocar um treino vinculado convertido em outro tipo. O reagendamento do envio
+      em curso é o `marcarNaTx`: conferir que há teste do processor para versão alterada.
 - [ ] 2.4 Implementar em `atualizarTreinoVinculado`; tornar o coordinator acessível e ajustar
       quem constrói o service (testes e `EvalDeterministicGrader`).
 - [ ] 2.5 Teste de integração: `PUT` da Prova por TECNICO e por ATLETA em plano aprovado gera o
@@ -46,19 +49,21 @@ Branch: `fix/prova-treino-somente-leitura` nos dois repositórios. Fixtures sint
       mostra a mensagem do backend (`P5`).
 - [ ] 3.3 `CurrentWeekPlan`: `podeEditar` respeita `editable` em revisão; "Editar prova" para
       `PROVA_VINCULADA` (`P4`).
-- [ ] 3.4 `CoachAthleteProfilePage`: monta o `ProvasDialog`, recarrega perfil e provas ao fechar
-      (`P5`).
+- [ ] 3.4 `CoachAthleteProfilePage`: monta o `ProvasDialog`, abre também pelo card "Provas"
+      ("Gerenciar provas"), recarrega perfil e provas ao fechar; a confirmação de exclusão diz que a
+      prova será cancelada para quem não é ADMIN (`P5`, `P5a`).
 - [ ] 3.5 Rótulo `PROVA_VINCULADA` em `watchChannel.ts`; teste no `TreinoCard` de planos.
 - [ ] 3.6 E2E como TECNICO: na revisão e no perfil, "Editar prova" abre o diálogo e, salvo o tempo
       objetivo, o card mostra a duração nova (o ritmo não aparece no card). API simulada por
       `page.route`; o recálculo é coberto no backend.
-- [ ] 3.7 Tipo e rótulo de `TEMPO_ALTERADO` na fila e no painel de provas, com teste (`P10`).
+- [ ] 3.7 Tipo e rótulo de `TEMPO_ALTERADO` na fila e no painel de provas, com teste (`P10`); o aviso de
+      `AthleteRaceFormPage.tsx:75` passa a citar o tempo objetivo.
 
 ## 4. Validação
 
 - [ ] 4.1 `./mvnw clean verify`, lint, build, `test:run` e E2E verdes.
 - [ ] 4.2 Diff sem mudança em escrita ou recálculo de volume.
-- [ ] 4.3 Nenhum teste afrouxado além dos quatro de `D5`.
+- [ ] 4.3 Nenhum teste afrouxado além dos quatro de `D5` e do stub de 1.8.
 
 ## Validação pós-deploy
 
