@@ -1,115 +1,96 @@
 # Design: fix-prova-treino-somente-leitura
 
-Linhas em `develop`: backend `a58f08a`, front `21a39dc` (2026-12-24). Q1, Q2 e Q4 decididas em 2026-12-24.
+Linhas medidas em `develop`: backend `a58f08a`, front `21a39dc` (2026-12-24).
 
 ## D1 — Recusa na API de treinos
 
-`editarTreino` recusa `treino.isVinculadoAProva()` com `DomainRuleViolationException` (422) logo depois de
-carregar o treino e **antes** da validação de data, da captura do aprovado
-(`TreinoPlanejadoServiceImpl.java:154-157`) e do `checkBeforePatch`:
+Critério: `treino.isVinculadoAProva()` (`tipoTreino == PROVA && prova != null`).
 
-> "O treino da prova é gerado pelo cadastro da prova. Edite a prova para alterar data, distância ou
-> tempo objetivo."
+- `editarTreino`: logo depois de carregar o treino, **antes** de `validarDataDentroDoPlano`
+  (`TreinoPlanejadoServiceImpl.java:149-153`), `DomainRuleViolationException` (422).
+- `excluirTreino`: carregar o treino antes da checagem de plano reaberto e recusar o vinculado entre
+  as duas checagens (`:209-217`). Plano `APROVADO` mantém a mensagem atual.
 
-Vale para qualquer campo, inclusive só etapas ou só observação (`P9`, Q4): não há edição parcial.
-
-A guarda fica no service, e não só na policy, porque a policy não roda em `AGUARDANDO_REVISAO`.
-
-`excluirTreino`: a busca do treino sobe para antes das checagens de plano aprovado e reaberto, e a guarda
-vem em seguida. Motivo: a mensagem atual de plano reaberto manda "editar o treino" ou "trocar por descanso"
-(`:46-48`), o que para a prova também será recusado. A exclusão tem mensagem própria:
-
-> "O treino da prova é gerado pelo cadastro da prova. Para retirá-lo do plano, cancele a prova."
-
-Efeito colateral aceito: treino inexistente em plano
-aprovado ou reaberto passa a responder 404 em vez de 422.
-
-A remoção do treino continua só pelos fluxos da Prova (cancelar, excluir, trocar data). `PROVA` sem vínculo
-segue a regra comum.
-
-A cláusula `isVinculadoAProva()` de `marcarRevisaoSePlanoReaberto` (`:247`) fica inalcançável por
-`editarTreino`. Mantida como defesa; não remover nesta change.
+Mensagem: "O treino da prova é gerado pelo cadastro da prova. Para mudar ou remover, edite ou cancele
+a prova." Observação e etapas também ficam bloqueadas, de propósito: o relógio recebe o que está no
+treino, e o treino é espelho.
 
 ## D2 — Contrato de editabilidade
 
-- `EditRejection.PROVA_VINCULADA`; `avaliar` a devolve antes de status e data. Com isso,
-  `ApprovedWorkoutEditContext.enrich` (listagem) e o perfil em plano aprovado já respondem certo.
-- **Perfil em revisão:** `CoachAthleteProfileServiceImpl.recusaDeEdicao` devolve hoje "tudo editável" fora
-  de `APROVADO`. Passa a devolver `PROVA_VINCULADA` para o treino vinculado. Uma autoridade só para a
-  semana vigente.
-- **`provaId` no perfil:** campo novo em `TreinoPlanejadoResumoDto`, preenchido só quando
-  `isVinculadoAProva()`. Ler o id do proxy não gera consulta.
-- Atualizar os `@Schema` de `editable` e `editRejection`, que dizem "em revisão, sempre" e listam três motivos.
-- A listagem da revisão (`/coach/planos/pendentes`) não traz `editable`; o front usa a regra do D3.
+`EditRejection.PROVA_VINCULADA`, mensagem curta "Treino da prova: edite a prova.".
 
-## D3 — Front
+`ApprovedWorkoutEditPolicy.avaliar` (`:40-49`): ordem `NOT_PENDING` → `PROVA_VINCULADA` → data.
+Treino já realizado não manda editar a prova.
 
-Regra única num helper: `isTreinoDaProva(t)` = tipo `PROVA` **e** `provaId`. Espelha `isVinculadoAProva()`.
+`CoachAthleteProfileServiceImpl.recusaDeEdicao` (`:365-374`): hoje devolve vazio fora de `APROVADO`.
+Passa a devolver `PROVA_VINCULADA` para treino vinculado também fora de `APROVADO` (os demais
+continuam editáveis). É o único sinal do perfil: `TreinoPlanejadoResumoDto` não tem `provaId` e não
+ganha campo.
 
-| Tela | Hoje | Passa a |
-|---|---|---|
-| `PlanoDetalhePanel` (revisão) | `onEditar`/`onExcluir` em todo treino em revisão (`:614-627`); corpo clicável | Sem os dois callbacks para o treino da prova, o que também tira o clique do corpo; cadeado com rótulo |
-| `CurrentWeekPlan` (perfil) | Em revisão, `podeEditar = () => true` (`:295-297`) e cadeado só fora da revisão (`travado`, `:178`) | `editable !== false` em revisão; cadeado quando `editRejection = PROVA_VINCULADA`, também em revisão |
-| `TreinoCard` (`PlanosDialog`) | Lápis só com `editable === true`; cadeado pelo `editRejection` | Só ganha o rótulo novo |
+`ApprovedWorkoutEditContext.enrich` (lista de planos) não muda: em `APROVADO` passa pela policy; fora
+dele "não se aplica".
 
-Rótulo em `ROTULO_RECUSA` (`watchChannel.ts`): `PROVA_VINCULADA: 'Treino da prova — edite pela prova'`.
-Mover data não tem ação própria: é campo do `TreinoEditDialog`, que deixa de abrir.
+Atualizar `allowableValues` em `TreinoPlanejadoOutputDto.java:138` e o `@Schema` de
+`AtletaPerfilCoachOutputDto` (`editRejection`).
 
-## D4 — A Prova é a única fonte
+## D3 — Reenvio ao relógio
 
-O caminho já existe: data diferente remove e reinsere, reabrindo a revisão; sem troca de data,
-`atualizarTreinoVinculado` reescreve descrição, zona, ritmo, duração e distância.
+`atualizarTreinoVinculado` (`ProvaNoPlanoService.java:274-312`) é o único caminho sem envio: troca de
+data remove, insere e reabre a revisão, e a reaprovação empurra todos os treinos
+(`IntervalsIcuPushListener.java:97-121`).
 
-Ele não toca `etapas` nem `observacao`. Decisão (Q4, E6): não limpar. Um treino da prova recém-criado não tem
-nenhum dos dois, a guarda impede que ganhe, e a produção não tem caso.
+Nesse método, para plano `APROVADO`:
 
-## D5 — Reenvio ao relógio (Q2)
+1. tirar o snapshot antes de mutar (`PostApprovalEditRecorder.snapshot`);
+2. aplicar os campos como hoje;
+3. se o snapshot não mudou, nada a fazer;
+4. reenviar só se o treino está `PENDENTE` e `ApprovedWorkoutEditPolicy.avaliarData` aceita a data
+   (não é passado, nem hoje com relógio). **Não usar `avaliar` nem `checkBeforePatch`:** eles
+   recusariam o próprio treino por `PROVA_VINCULADA`;
+5. se há envio em andamento, `DomainConflictException` (409), como no PATCH
+   (`PostApprovalEditCoordinator.java:81-86`); a transação da Prova inteira volta;
+6. chamar `PostApprovalEditCoordinator.applyAfterPatch(plano, treino, snapshot, null)`: marca
+   `editedAfterApprovalAt`, grava o registro, e com canal ativo reinicia a sincronização e publica o
+   `WorkoutEditedAfterApprovalEvent`.
 
-Onde: `atualizarTreinoVinculado` (`ProvaNoPlanoService.java:274-312`), só com plano `APROVADO`. Em revisão não
-envia: a aprovação já envia o plano.
+O coordinator é package-private em `services.impl` e o `ProvaNoPlanoService` está em
+`services.plano`: tornar públicos a classe e os métodos usados, e injetá-lo. Quatro testes constroem
+o `ProvaNoPlanoService` à mão (`ProvaNoPlanoService{,Garantir,Remover,AtualizarVinculado}Test`) e
+precisam do argumento novo.
 
-**Caminho:** o mesmo do PATCH.
-1. Snapshot do treino antes de reescrever os campos.
-2. Reescrever os campos, como hoje.
-3. Se `inalterado`, parar: sem registro e sem envio (`N1`).
-4. `applyAfterPatch` com motivo nulo (E2): marca `editedAfterApprovalAt`, grava o registro, confere o canal, reinicia
-   a sincronização e publica `WorkoutEditedAfterApprovalEvent`, consumido após o commit.
+Treino `PERDIDO` continua sendo atualizado como hoje, sem reenvio. Vale para alteração feita por
+treinador ou atleta.
 
-A comparação de snapshot não está dentro de `applyAfterPatch`: hoje quem chama `checkBeforePatch` e `inalterado` é o
-`TreinoPlanejadoServiceImpl` (`:158-175`). O fluxo da prova precisa das três peças.
+## D4 — Front
 
-**Entrada pública:** `PostApprovalEditCoordinator` é de pacote em `services.impl`, e o fluxo da prova está em
-`services.plano`. Expor uma operação própria para a prova, sem tornar públicos os métodos do PATCH. As dependências
-do coordinator não chegam a `ProvaNoPlanoService`; não há ciclo.
+**Revisão do plano (`PlanoDetalhePanel.tsx:614-627`, tela principal).** O DTO de revisão já tem
+`provaId` (`types/PlanoReview.ts:65`). Para `tipoTreino === 'PROVA' && provaId`: não passar
+`onEditar` nem `onExcluir` (o corpo do card também deixa de abrir o editor) e mostrar a ação "Editar
+prova".
 
-**Diferenças em relação ao PATCH.** Salvar a Prova nunca falha por causa do relógio, então `checkBeforePatch` (422 e
-409) não é chamado:
+**Semana vigente do perfil (`CurrentWeekPlan.tsx`).** Sinal: `editRejection === 'PROVA_VINCULADA'`.
+`podeEditar` em revisão deixa de ser `() => true` e passa a respeitar `editable !== false`
+(`:295-297`). No card com essa recusa, "Editar prova" no lugar do lápis ou do cadeado. O card não tem
+exclusão nem ação separada de data (a data fica no `TreinoEditDialog`), então não há o que esconder
+além do lápis.
 
-| Situação | PATCH | Alteração da Prova |
-|---|---|---|
-| Hoje com relógio, dia passado ou treino `PERDIDO` | 422 | Atualiza o treino; não registra nem envia (E5) |
-| Envio em andamento (`SINCRONIZANDO` na janela) | 409 | Atualiza, marca e registra; não reinicia nem publica. A marcação do envio em curso vê a versão nova e agenda o retry (`IntervalsIcuPushProcessor.java:277-289`) |
-| Resultado não exportável | 422 | Atualiza, marca e registra; log e sem envio |
+**Destino.** `ProvasDialog` (`components/features/provas/ProvasDialog.tsx`, props `open`, `onClose`,
+`atletaId`, `atletaNome`), montado em `CoachAthleteProfilePage` e em `CoachPlanReviewPage`. Ao fechar:
+o perfil recarrega perfil e provas (`fetchProfile`, `fetchRaces`); a revisão recarrega os planos
+pendentes. Sem `onGerarProjecao`. `ProvaController` já aceita TECNICO em POST, PUT e DELETE
+(`:42,112,153`).
 
-O JavaDoc do evento, que cita só a edição do treinador, precisa ser ajustado.
+**Diálogo de planos (`components/features/planos/TreinoCard.tsx:101-110`).** Só rótulo: entrada
+`PROVA_VINCULADA` em `ROTULO_RECUSA` (`watchChannel.ts:30-33`), "Treino da prova — edite a prova no
+perfil do atleta".
 
-## D6 — Caminho para a Prova (Q1)
+**Erro.** `CoachPlanReviewPage.tsx:185` troca a mensagem fixa de exclusão pela do backend. Não é mais
+alcançável pelo treino da prova na tela atualizada, mas é por aba antiga.
 
-Ação "Editar prova" junto do cadeado, em `PlanoDetalhePanel` e `CurrentWeekPlan`, só com treino `PENDENTE` ou
-`PERDIDO` (os que a Prova atualiza) e com `atletaId` disponível. Cada um guarda o estado de abertura e renderiza o
-`ProvasDialog`.
+## D5 — `add-reopened-plan-derived-views`
 
-- **Abrir já na prova certa:** `ProvasDialog` abre hoje na lista. Prop opcional nova com o `provaId`: carregada a
-  lista, abre o formulário daquela prova. Sem a prop, nada muda em `/inicio` e `/atletas`. Prova não encontrada:
-  fica na lista.
-- **Recarregar ao fechar:** o diálogo não avisa mudança, então o fechamento sempre recarrega. `CurrentWeekPlan` já
-  tem `onTreinoEditado`; `PlanoDetalhePanel` ganha um callback que a `CoachPlanReviewPage` liga a
-  `reviewFetchPendentes`.
-- **`PlanosDialog` fica só com o cadeado:** ele é aberto nas telas que já têm o `ProvasDialog`.
-
-## D7 — Relação com as changes do plano reaberto
-
-`add-reopened-plan-workout-freeze` e `add-reopened-plan-derived-views` já estão em `develop`. Para o treino
-vinculado, a API deixa de produzir captura, marcador e conversão de tipo; o fluxo da Prova é o único
-escritor. Nenhum código delas é removido. O delta de spec substitui `N7i'` e a parte de `N7i''` sobre a
-conversão do treino vinculado.
+Já está em `develop` (`VALIDATION_PENDING`); a captura fica em
+`TreinoPlanejadoServiceImpl.java:154-157`, depois da guarda do D1. Três testes de
+`TreinoPlanejadoServiceTest` editam treino vinculado e passam a afirmar a recusa: `treinoDeProvaRecaptura`
+(`:1815`), `vinculadoAProvaNaoLiga` (`:1878`) e `vinculadoConvertidoEmOutroTipoLiga` (`:1900`). O
+caminho de captura para treino comum segue coberto pelos demais testes. Nada de volume aqui.
