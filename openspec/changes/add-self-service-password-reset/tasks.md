@@ -10,10 +10,11 @@ TDD (teste primeiro). Um worktree por repositório; branch `feat/add-self-servic
 
 ## 0. Pré-condições
 
-- [ ] 0.1 Confirmar no Keycloak de desenvolvimento que o access token traz `auth_time` (decodificar um token real).
+- [x] 0.1 Confirmar no Keycloak de desenvolvimento que o access token traz `auth_time` (decodificar um token real).
       Evidência estática (2026-12-24): `menthoros-web` e `menthoros-api` têm o escopo `basic` em `defaultClientScopes`
       (`menthoros-realm.json`), que no Keycloak 26 carrega o mapper de `auth_time`. Falta só a confirmação em token real.
       verify: claim presente; se ausente, parar e reabrir D2
+      Confirmado (2026-12-24): Keycloak 26.7.0 local com o `menthoros-realm.json`, login real no Chromium (code + PKCE, cliente `menthoros-web`). O access token e o id_token trazem `auth_time` (3 s antes do `iat`). Nota para os testes: o token do grant de senha (`menthoros-test`) NÃO traz `auth_time`; teste que use esse cliente precisa forjar o claim, ou usar o fluxo code.
 - [x] 0.2 D4 decidido: encerrar todas as sessões (fundador, 2026-12-24).
       verify: decisão registrada no proposal
 
