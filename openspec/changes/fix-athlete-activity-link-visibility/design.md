@@ -81,7 +81,10 @@ planejado, nem "não vinculada".
   campo some das outras respostas (A10).
 - **Consulta em lote:** uma consulta a mais por requisição, independente do número de atividades:
   planejados do atleta e tenant na mesma janela da lista, com os dois predicados de visibilidade, com
-  o id do realizado vinculado. O estado de cada atividade sai em memória.
+  o id do realizado vinculado. O estado de cada atividade sai em memória. O lote serve só ao passo 4
+  de D7 ("não vinculada"). A atividade vinculada usa o planejado que a consulta da lista já traz
+  (`LEFT JOIN FETCH tr.treinoPlanejado`, `TreinoRealizadoRepository.java:198`), qualquer que seja a
+  data dele, e a visibilidade desse planejado é conferida direto nos dois níveis (M1 do DoR, 2026-12-24).
 - **Janela:** a da lista, sem mudança (`hoje.minusDays(dias)..hoje`, inclusiva). Mesma data = mesmo
   `data_treino` (`LocalDate` gravado), sem conversão de fuso.
 
@@ -90,12 +93,13 @@ planejado, nem "não vinculada".
 Para cada atividade da lista, em ordem:
 
 1. `status_sincronizacao = CANCELADO` → ausente (N10).
-2. Vinculada a planejado que passa nos dois níveis → `LINKED` com data e tipo (A1, A5, N4). Vinculada a
-   planejado que falha um nível → ausente (N5, N6).
+2. Vinculada a planejado que passa nos dois níveis → `LINKED` com data e tipo (A1, A5, N4), mesmo com o
+   planejado fora da janela da lista. Vinculada a planejado que falha um nível → ausente (N5, N6).
 3. Sem vínculo e triada pelo treinador (`NAO_PLANEJADO` com `reconciled_by` diferente de `SYSTEM`) →
    ausente (N8).
 4. Sem vínculo, com planejado no mesmo dia que passa nos dois níveis, de tipo diferente de `DESCANSO`
-   e sem realizado vinculado → `UNLINKED` (A2, N9, N7, N11).
+   e sem realizado vinculado → `UNLINKED` (A2, N9, N7, N11). Realizado `CANCELADO` vinculado ao planejado
+   não o ocupa: o planejado conta como livre (Q12, N12).
 5. Senão → ausente (A6, N2).
 
 ## Fora deste design

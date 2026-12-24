@@ -188,6 +188,8 @@ renumerados aqui para não colidir):
   plano (mesma regra de devido de `AdherenceCalculator.java:199-201`); a atividade avulsa não mostra nada.
 - **N10** (Q9, 2026-12-24). Atividade com `status_sincronizacao = CANCELADO` (excluída na origem,
   `StravaWebhookServiceImpl.java:113`): continua na lista como hoje e não recebe `planLink`.
+- **N12** (Q12, 2026-12-24). Planejado cujo único realizado vinculado está `CANCELADO`: conta como livre;
+  outra atividade sem vínculo no mesmo dia mostra "não vinculada" se o resto de A2 vale.
 - **N11** (leitura literal de A2, sem decisão nova). Duas atividades sem vínculo no mesmo dia com um
   planejado livre e devido: as duas mostram "não vinculada". O status do planejado (`PERDIDO`,
   `PULADO`, `PARCIAL`) não entra na regra; só o vínculo, o tipo e os dois níveis. Plano reaberto que
@@ -256,6 +258,10 @@ spec-reviewer sobre `42303797`):
   gravada quando o deploy em `main` acontecer; abaixo de 80% não reprova a change.
 - **D1/D6 (engenharia, recomendação aceita):** backend; campo `planLink` no DTO compartilhado,
   preenchido só em `GET /me/treinos`.
+- **Q12** (2026-12-24, re-revisão do DoR; fundador aprovou a recomendação). Planejado vinculado a uma
+  atividade `CANCELADO` conta como livre para A2 e para a 5.1. Entrou em N12 e `design.md` D7.
+- **M1 do DoR (engenharia, 2026-12-24):** atividade vinculada a planejado fora da janela da lista
+  mostra o vínculo; a visibilidade é conferida no planejado vinculado, sem depender do lote (D6).
 
 - **Q5. Ordem na onda** (acrescentada na revisão de 2026-12-21): a change entra na onda agora ou é
   adiada para depois da proposta derivada (alerta antes do fechamento, ROI 1,6, seção 8 do handoff)?

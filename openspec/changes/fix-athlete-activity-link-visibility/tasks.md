@@ -32,7 +32,8 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 ## 1. RED — backend
 
 - [ ] 1.1 Teste: DTO do atleta expõe estado do vínculo e planejado (A1).
-- [ ] 1.2 Teste: atividade vinculada traz data e tipo do planejado do próprio atleta (A5).
+- [ ] 1.2 Teste: atividade vinculada traz data e tipo do planejado do próprio atleta (A5), inclusive
+      com o planejado de data fora da janela da lista (D6, D7 passo 2).
 - [ ] 1.3 Teste: atividade sem vínculo em dia com planejado visível devolve "não vinculada" (A2, A6).
 - [ ] 1.4 Teste: atividade sem vínculo em dia sem planejado não devolve "não vinculada" (A6, Q1).
 - [ ] 1.5 Teste: o DTO do atleta não carrega `ReconciliationStatus` em nenhum valor (A7).
@@ -51,6 +52,8 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       "não vinculada" (N11).
 - [ ] 1.14 Teste: `planLink` ausente nas respostas fora de `GET /me/treinos` (mapper e contexto do
       prompt do plano) (A10, D6).
+- [ ] 1.16 Teste: planejado vinculado só a atividade `CANCELADO` conta como livre, e outra atividade
+      sem vínculo no dia recebe "não vinculada" (N12, Q12).
 - [ ] 1.15 Teste: a lista faz uma única consulta de planejados por requisição, qualquer que seja o
       número de atividades (D6).
 
@@ -71,7 +74,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 - [ ] 3.0 Teste de componente (RED): o item da `RecentTrainingsList` mostra data e tipo do planejado
       quando vinculado, "não vinculada" só quando o DTO indica dia com plano e nada nos demais casos
       (A1, A5, A2, A6, N6, N7; superfície `design.md` D4), e nada quando `planLink` falta (ordem de
-      deploy).
+      deploy). `LINKED` sem `plannedDate` ou `plannedType` renderiza sem quebrar (M3 do DoR).
 - [ ] 3.1 Item da `RecentTrainingsList` (`/athlete/training/log`) mostra estado e planejado
       correspondente com data e tipo (A1, A5); sem tela de detalhe nova (D4).
 - [ ] 3.2 Estado "não vinculada" só nos casos de A2/A6 (Q1).
@@ -108,7 +111,8 @@ merge.
         (`reconciliation_status = 'NAO_PLANEJADO'` com `reconciled_by` diferente de `SYSTEM`), as que têm
         em `tb_treino_planejado` um treino do mesmo atleta na mesma `data_treino`, de plano visível ao
         atleta, `revisao_pendente = false`, `tipo_treino` diferente de `DESCANSO` e sem realizado
-        vinculado (nenhum `tb_treino_realizado.treino_planejado_id` apontando para ele);
+        vinculado não cancelado (nenhum `tb_treino_realizado.treino_planejado_id` apontando para ele com
+        `status_sincronizacao` diferente de `CANCELADO`; Q12);
       - conferência da tela: para uma amostra de cada grupo, a tela do atleta mostra planejado (data e
         tipo) nas vinculadas, "não vinculada" só no segundo grupo e nada nas atividades em dia sem
         plano.
