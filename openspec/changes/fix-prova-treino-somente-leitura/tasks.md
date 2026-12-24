@@ -39,22 +39,22 @@ Ordem: seção 1, depois 2 (depende de 1.4), depois 3 (3.1 a 3.5 e 3.8 são inde
 
 ## 2. Backend — reenvio ao relógio (`D3`)
 
-- [ ] 2.1 Testes: nome e distância em plano aprovado publicam o evento e reiniciam a sincronização;
+- [x] 2.1 Testes: nome e distância em plano aprovado publicam o evento e reiniciam a sincronização;
       sem canal, só marcam a edição (`P6`).
       verify: `./mvnw test -Dtest=ProvaNoPlanoServiceAtualizarVinculadoTest` verde com os casos novos falhando antes de 2.4 (RED)
-- [ ] 2.2 Testes: só o tempo objetivo, sem mudança, plano não aprovado, dia passado, hoje com
+- [x] 2.2 Testes: só o tempo objetivo, sem mudança, plano não aprovado, dia passado, hoje com
       relógio, `PERDIDO` e prova sem distância nem tempo não reenviam nem gravam registro (`P7`).
       verify: `./mvnw test -Dtest=ProvaNoPlanoServiceAtualizarVinculadoTest` verde (mesma observação de 2.1)
-- [ ] 2.3 Testes: com envio em andamento a Prova é salva, nenhum evento é publicado e o status segue
+- [x] 2.3 Testes: com envio em andamento a Prova é salva, nenhum evento é publicado e o status segue
       `SINCRONIZANDO` (`P8`); salvar a Prova restaura data, etapas e observação de um treino
       divergente (`P11`), sem tocar um treino vinculado convertido em outro tipo. O reagendamento do envio
       em curso é o `marcarNaTx`: conferir que há teste do processor para versão alterada.
       verify: `./mvnw test -Dtest=ProvaNoPlanoServiceAtualizarVinculadoTest,IntervalsIcuPushProcessorTest` verde
-- [ ] 2.4 Implementar em `atualizarTreinoVinculado`; tornar o coordinator acessível e ajustar
+- [x] 2.4 Implementar em `atualizarTreinoVinculado`; tornar o coordinator acessível e ajustar
       quem constrói o service (testes e `EvalDeterministicGrader`). Injetar também o que os passos de `D3` usam (conversor,
       `AtletaHojeResolver`); limpar `etapas` só se não for nula.
       verify: `./mvnw test -Dtest='ProvaNoPlanoService*Test'` verde e `./mvnw clean test` compilando o grader
-- [ ] 2.5 Teste de integração: `PUT` da Prova por TECNICO e por ATLETA em plano aprovado gera o
+- [x] 2.5 Teste de integração: `PUT` da Prova por TECNICO e por ATLETA em plano aprovado gera o
       registro e o evento.
       verify: `./mvnw clean verify` com o teste de integração novo executado
 
