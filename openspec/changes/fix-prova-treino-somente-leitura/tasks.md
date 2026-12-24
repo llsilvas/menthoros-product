@@ -26,12 +26,13 @@ Branch: `fix/prova-treino-somente-leitura` nos dois repositórios. Fixtures sint
 
 ## 2. Backend — reenvio ao relógio (`D3`)
 
-- [ ] 2.1 Testes: nome, distância e tempo objetivo em plano aprovado publicam o evento e reiniciam a
-      sincronização; sem canal, só marcam a edição (`P6`).
-- [ ] 2.2 Testes: sem mudança, plano não aprovado, dia passado, hoje com relógio e `PERDIDO` não
-      reenviam nem gravam registro (`P7`).
-- [ ] 2.3 Testes: com envio em andamento a Prova é salva e o treino volta à fila (`P8`); salvar a
-      Prova restaura data, etapas e observação de um treino divergente (`P11`).
+- [ ] 2.1 Testes: nome e distância em plano aprovado publicam o evento e reiniciam a sincronização;
+      sem canal, só marcam a edição (`P6`).
+- [ ] 2.2 Testes: só o tempo objetivo, sem mudança, plano não aprovado, dia passado, hoje com
+      relógio, `PERDIDO` e prova sem distância não reenviam nem gravam registro (`P7`).
+- [ ] 2.3 Testes: com envio em andamento a Prova é salva, nenhum evento é publicado e o status segue
+      `SINCRONIZANDO` (`P8`); salvar a Prova restaura data, etapas e observação de um treino
+      divergente (`P11`), sem tocar um treino vinculado convertido em outro tipo.
 - [ ] 2.4 Implementar em `atualizarTreinoVinculado`; tornar o coordinator acessível e ajustar
       quem constrói o service (testes e `EvalDeterministicGrader`).
 - [ ] 2.5 Teste de integração: `PUT` da Prova por TECNICO e por ATLETA em plano aprovado gera o
@@ -57,7 +58,7 @@ Branch: `fix/prova-treino-somente-leitura` nos dois repositórios. Fixtures sint
 
 - [ ] 4.1 `./mvnw clean verify`, lint, build, `test:run` e E2E verdes.
 - [ ] 4.2 Diff sem mudança em escrita ou recálculo de volume.
-- [ ] 4.3 Nenhum teste afrouxado além dos três de `D5`.
+- [ ] 4.3 Nenhum teste afrouxado além dos quatro de `D5`.
 
 ## Validação pós-deploy
 
@@ -65,7 +66,7 @@ Dono: fundador. Prazo: até 7 dias depois do deploy em `develop` do Railway. Nen
 o merge.
 
 - [ ] V1 — Com atleta, plano aprovado e prova sintéticos e canal conectado: PATCH e exclusão do
-      treino `PROVA` por API recusam com 422; alterar o tempo objetivo da Prova atualiza o treino e o
-      relógio recebe a versão nova.
+      treino `PROVA` por API recusam com 422; alterar a distância da Prova atualiza o treino e o relógio
+      recebe a distância nova.
 - [ ] V2 — Contar treinos `PROVA` vinculados futuros com data diferente da Prova, com etapas ou
-      observação, nome ou distância diferentes (somente leitura); decidir o que fazer com os encontrados.
+      observação, nome ou distância diferentes (somente leitura), inclusive vinculados convertidos em outro tipo; decidir o que fazer com os encontrados.

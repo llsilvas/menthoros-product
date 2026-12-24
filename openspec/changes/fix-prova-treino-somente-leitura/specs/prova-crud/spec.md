@@ -35,23 +35,25 @@ edição nem exclusão e DEVE oferecer a edição da Prova do atleta sem sair da
 ### Requirement: Alteração da Prova chega ao relógio
 
 Alterar a Prova sem trocar a data, em plano `APROVADO`, DEVE atualizar o treino pendente vinculado e,
-com canal conectado e data ainda editável, reenviá-lo.
+com canal conectado, data ainda editável e mudança no que o relógio recebe, reenviá-lo. O tempo
+objetivo não é enviado ao relógio.
 
 #### Scenario: P6 — reenvio
 - **GIVEN** um plano `APROVADO` com treino `PROVA` pendente em dia futuro e canal conectado
-- **WHEN** o tempo objetivo da Prova é alterado
-- **THEN** o treino reflete o novo ritmo e duração
+- **WHEN** a distância da Prova é alterada
+- **THEN** o treino reflete a nova distância
 - **AND** o treino é reenviado ao relógio
 
 #### Scenario: P7 — nada mudou ou fora da janela
-- **GIVEN** um treino de dia passado, ou uma alteração que não muda o treino
+- **GIVEN** um treino de dia passado, ou uma alteração só do tempo objetivo
 - **WHEN** a Prova é salva
 - **THEN** não há reenvio
 
 #### Scenario: P8 — envio em andamento
 - **GIVEN** um envio do treino em andamento
 - **WHEN** a Prova é alterada
-- **THEN** a alteração é salva e o treino volta à fila de envio com o conteúdo novo
+- **THEN** a alteração é salva sem disparar um segundo envio
+- **AND** o envio em curso reagenda o conteúdo novo
 
 #### Scenario: P11 — espelho restaurado
 - **GIVEN** um treino `PROVA` com data, etapas ou observação divergentes

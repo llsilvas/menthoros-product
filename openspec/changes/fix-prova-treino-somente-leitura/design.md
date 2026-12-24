@@ -44,11 +44,17 @@ etapas e observação vazias (`etapas` tem `orphanRemoval`). Um treino editado �
 se corrige ao salvar a Prova; as etapas antigas não podem seguir para o relógio, porque o conversor as
 prefere à distância e à duração (`IntervalsIcuWorkoutConverter.java:96-98`).
 
+Restaurar data, etapas e observação, e reenviar, só quando o treino `isVinculadoAProva()`. Um treino
+vinculado que o coach converteu em outro tipo mantém o comportamento de hoje, sem perder etapas.
+
 Para plano `APROVADO`:
 
-1. tirar o snapshot antes de mutar (`PostApprovalEditRecorder.snapshot`);
+1. antes de mutar, converter o treino (`IntervalsIcuWorkoutConverter.converter`) e tirar o snapshot
+   (`PostApprovalEditRecorder.snapshot`);
 2. aplicar os campos;
-3. se o snapshot não mudou, nada a fazer;
+3. converter de novo; se o resultado é igual (`StructuredWorkout` é record) ou vazio (prova legada
+   sem distância nem duração), nada mais a fazer. O tempo objetivo muda duração e ritmo, que não vão
+   no payload de um treino com distância;
 4. reenviar só se o treino está `PENDENTE` e `ApprovedWorkoutEditPolicy.avaliarData` aceita a data
    (não é passado, nem hoje com relógio). **Não usar `avaliar` nem `checkBeforePatch`:** eles
    recusariam o próprio treino por `PROVA_VINCULADA`;
@@ -56,10 +62,13 @@ Para plano `APROVADO`:
    `editedAfterApprovalAt`, grava o registro, e com canal ativo reinicia a sincronização e publica o
    `WorkoutEditedAfterApprovalEvent`.
 
-**Envio em andamento não recusa a Prova** (diferente do PATCH). O processor compara a versão depois do
-envio e reagenda quando o treino mudou (`IntervalsIcuPushProcessor.java:277-288`), então o relógio
-converge para o conteúdo atual. A janela do passo 4 governa só o reenvio novo: um envio já pendente
-sai pelo retry com o conteúdo atual, que é o da Prova.
+**Envio em andamento não recusa a Prova nem dispara outro envio.** Em `applyAfterPatch`, depois de
+marcar e registrar, se o treino está `SINCRONIZANDO` e `envioEmAndamento`, não reiniciar a
+sincronização nem publicar o evento: tirar o status de `SINCRONIZANDO` liberaria um segundo claim
+(`IntervalsIcuPushProcessor.java:214-221`), que no Garmin sem `externalId` duplica o workout. O envio
+em curso vê a versão nova e reagenda (`:277-288`). O PATCH não chega a esse ramo, porque já recusa
+com 409 antes. A janela do passo 4 governa só o reenvio novo: um envio já pendente sai pelo retry com
+o conteúdo atual, que é o da Prova.
 
 O coordinator é package-private em `services.impl` e o `ProvaNoPlanoService` está em
 `services.plano`: tornar públicos a classe e os métodos usados, e injetá-lo. O argumento novo atinge
@@ -73,7 +82,8 @@ treinador ou atleta.
 `MotivoRevisaoProva.TEMPO_ALTERADO("tempo objetivo alterado")`. `EstadoRelevante`
 (`ProvaServiceImpl.java:505-524`) ganha `tempoObjetivo`; em `registrarMudancaDoAtleta` a ordem é
 prova-alvo, data ou distância, tempo objetivo. Coluna `motivo_revisao VARCHAR(20)` sem restrição de
-valores (`V87`): sem migration. No front, o tipo (`types/Prova.ts:7`) e o rótulo
+valores (`V87`): sem migration. A regra canônica de `prova-atencao-coach` muda (delta `MODIFIED`), e o
+comentário de `ProvaServiceImpl.java:487-490` é atualizado. No front, o tipo (`types/Prova.ts:7`) e o rótulo
 (`coachRaceAdapters.ts:31`).
 
 ## D4 — Front
@@ -109,3 +119,7 @@ Já está em `develop` (`VALIDATION_PENDING`); a captura fica em
 `TreinoPlanejadoServiceTest` editam treino vinculado e passam a afirmar a recusa: `treinoDeProvaRecaptura`
 (`:1815`), `vinculadoAProvaNaoLiga` (`:1878`) e `vinculadoConvertidoEmOutroTipoLiga` (`:1900`). O
 caminho de captura para treino comum segue coberto pelos demais testes. Nada de volume aqui.
+
+Um quarto teste muda por `D3b`: `ProvaServiceImplTest.java:949-958` afirma que alterar só nome e tempo
+objetivo mantém a prova revisada. Passa a afirmar pendência para o tempo objetivo; só o nome segue
+revisada.

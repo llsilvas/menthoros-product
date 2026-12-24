@@ -3,7 +3,7 @@
 **Tamanho:** M · **Trilha:** Full (backend + front; escrita recusada na API, contrato de editabilidade e reenvio ao relógio)
 **Iniciativa:** nenhuma — correção de comportamento na área de Provas, sem INI do g5
 **Gaps:** nenhum
-**Decisões:** o treino `PROVA` é espelho do registro da Prova e só muda por ela (fundador, 2026-12-15) · opção A: o treinador edita a Prova abrindo o `ProvasDialog` existente, sem tela nem campo novo (2026-12-24) · o reenvio ao relógio entra nesta change (2026-12-24) · o reenvio vale também para edição do atleta, e a mudança de tempo objetivo por ele passa a ser sinalizada ao treinador (fundador, 2026-12-24) · uma change só: a guarda sem o caminho para a Prova e sem o reenvio tiraria o único contorno do treinador
+**Decisões:** o treino `PROVA` é espelho do registro da Prova e só muda por ela (fundador, 2026-12-15) · opção A: o treinador edita a Prova abrindo o `ProvasDialog` existente, sem tela nem campo novo (2026-12-24) · o reenvio ao relógio entra nesta change (2026-12-24) · o reenvio vale também para edição do atleta, e a mudança de tempo objetivo por ele passa a ser sinalizada ao treinador (fundador, 2026-12-24) · o tempo objetivo não vai ao relógio nesta change; o reenvio acontece só quando muda o que o relógio recebe (fundador, 2026-12-24) · uma change só: a guarda sem o caminho para a Prova e sem o reenvio tiraria o único contorno do treinador
 **Evidências:** `HND-prova-treino-leitura-20261224`; leitura do fluxo da prova durante a revisão da task 0.5 de `add-reopened-plan-derived-views`
 
 ## Status
@@ -53,6 +53,8 @@ e o relógio pode ficar com a versão antiga.
 - Orientar a estratégia de prova no treino (observação e etapas ficam bloqueadas, sem campo
   equivalente na Prova).
 - Mostrar antes e depois na fila de atenção.
+- Enviar o ritmo ou o tempo objetivo da prova ao relógio: o treino sem etapas envia só distância,
+  nome, descrição e zona (`IntervalsIcuWorkoutConverter.java:182-194,494-498`).
 
 ## Critérios de aceite
 
@@ -63,16 +65,15 @@ e o relógio pode ficar com a versão antiga.
 | `P3` | **Given** treino `PROVA` vinculado, **Then** o perfil do atleta o devolve com `editable=false`/`PROVA_VINCULADA` em revisão e em aprovado, e a lista de planos em aprovado; realizado, perdido ou pulado segue com `NOT_PENDING` em plano aprovado | teste de service |
 | `P4` | **Given** o treino da prova na revisão do plano ou na semana vigente do perfil, **Then** não há editar, mover data nem excluir, e há "Editar prova" | teste de componente + E2E |
 | `P5` | **Given** "Editar prova", **When** o treinador salva e fecha o diálogo, **Then** a tela mostra o treino atualizado sem sair da rota | teste de componente + E2E |
-| `P6` | **Given** Prova com nome, distância ou tempo objetivo alterado (sem trocar a data) e plano aprovado, **Then** o treino pendente é atualizado e, com canal conectado, reenviado ao relógio | teste de service |
-| `P7` | **Given** alteração que não muda o treino, plano não aprovado, treino de dia passado ou de hoje com relógio, **Then** a alteração não dispara reenvio nem grava registro de edição | teste de service |
-| `P8` | **Given** envio do treino em andamento, **When** a Prova é alterada, **Then** a alteração é salva sem erro e o treino volta à fila de envio com o conteúdo novo | teste de service |
+| `P6` | **Given** Prova com nome ou distância alterados (sem trocar a data) e plano aprovado, **Then** o treino pendente é atualizado e, com canal conectado, reenviado ao relógio | teste de service |
+| `P7` | **Given** alteração que não muda o que o relógio recebe (inclusive só o tempo objetivo), plano não aprovado, dia passado ou hoje com relógio, **Then** o treino é atualizado sem reenvio nem registro de edição | teste de service |
+| `P8` | **Given** envio do treino em andamento, **When** a Prova é alterada, **Then** a alteração é salva, nenhum segundo envio é disparado e o envio atual reagenda o conteúdo novo | teste de service |
 | `P9` | **Given** treino comum ou `PROVA` sem vínculo, **Then** edição, movimentação e exclusão seguem como hoje | suítes verdes |
 | `P10` | **Given** o atleta altera só o tempo objetivo, **Then** a prova fica pendente de ciência com o motivo "tempo objetivo alterado" | teste de service + componente |
 | `P11` | **Given** treino `PROVA` com data, etapas ou observação divergentes, **When** a Prova é salva, **Then** o treino volta a ser o espelho | teste de service |
 
-**Métrica de sucesso:** 0 treino `PROVA` vinculado alterado ou excluído pela API de treinos depois do
-deploy; 0 divergência de data, nome ou distância (2 casas) entre Prova e treino vinculado pendente
-após salvar a Prova.
+**Métrica de sucesso:** 7 dias depois do deploy, a consulta de V2 encontra 0 treino `PROVA` pendente
+salvo depois do deploy com data, nome ou distância diferentes da Prova.
 
 ## Riscos
 
@@ -82,6 +83,7 @@ após salvar a Prova.
 | Alteração do atleta chega ao relógio sem aprovação do treinador | É fato da prova, não prescrição; data, distância, prova-alvo e agora tempo objetivo deixam pendência na fila |
 | Envio já pendente de um treino de hoje ou passado sai com o conteúdo novo | Aceito: o retry não filtra data (`IntervalsIcuRetrySchedulerImpl`) e o conteúdo é o da Prova |
 | Treino de hoje com relógio, sem envio pendente, não é reenviado | Mesma regra da edição de treino; o relógio mantém a versão anterior no dia |
+| Envio reclamado entre a carga do treino e o commit da Prova derruba o `PUT` por `@Version` | Aceito: janela de milissegundos; repetir a operação resolve |
 | Reenvio grava registro em `planned_workout_post_approval_edit` sem edição manual | Só o recorder escreve na tabela e nada no código a lê (`a58f08a`); o registro é a trilha do reenvio |
 
 ## Rollback
