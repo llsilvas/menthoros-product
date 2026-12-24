@@ -10,13 +10,11 @@ TDD (teste primeiro). Um worktree por repositório; branch `feat/add-self-servic
 
 ## 0. Pré-condições
 
-Ordem por valor: a seção 3 (esqueci a senha) vai primeiro e é entregue antes das seções 1 e 2.
-
 - [ ] 0.1 Confirmar no Keycloak de desenvolvimento que o access token traz `auth_time` (decodificar um token real).
       Evidência estática (2026-12-24): `menthoros-web` e `menthoros-api` têm o escopo `basic` em `defaultClientScopes`
       (`menthoros-realm.json`), que no Keycloak 26 carrega o mapper de `auth_time`. Falta só a confirmação em token real.
       verify: claim presente; se ausente, parar e reabrir D2
-- [ ] 0.2 Decidir D4 (encerrar todas as sessões ou preservar a atual) com o fundador.
+- [x] 0.2 D4 decidido: encerrar todas as sessões (fundador, 2026-12-24).
       verify: decisão registrada no proposal
 
 ## 1. Backend — gateway e endpoint
@@ -45,15 +43,7 @@ Ordem por valor: a seção 3 (esqueci a senha) vai primeiro e é entregue antes 
 - [ ] 2.3 Entrada "Alterar senha" em `AthleteProfilePage` e `CoachSettingsPage`.
       verify: `npm run lint && npm run build && npm run test:run` verde
 
-## 3. Esqueci a senha (verificação)
-
-- [ ] 3.1 Subir o Keycloak local e conferir que o link "Esqueceu sua senha?" aparece e o fluxo termina em e-mail (Mailpit ou equivalente).
-      verify: captura do fluxo anexada ao tasks
-- [ ] 3.2 Se o link ou o texto faltar, corrigir no tema (`themes/menthoros/login`) e sincronizar com `sync-realm.sh`.
-      verify: tela de login com o link, em pt-BR
-
 ## Validação pós-deploy
 
 - [ ] V.1 Testes (Railway `develop`): atleta de teste troca a senha, cai no login e entra com a nova; com `auth_time` antigo a reautenticação volta à tela uma vez só.
-- [ ] V.2 Produção: "Esqueceu sua senha?" aparece e o e-mail de redefinição chega a uma conta de teste (porta 2587 do Resend).
-- [ ] V.3 Produção, 30 dias após `main`: nenhuma redefinição de senha pelo console do Keycloak a pedido de atleta ou treinador.
+- [ ] V.2 Produção, 30 dias após `main`: nenhuma redefinição de senha pelo console do Keycloak a pedido de atleta ou treinador.

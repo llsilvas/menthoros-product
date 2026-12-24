@@ -28,19 +28,14 @@ Primitiva nova `redefinirSenha(String usuarioId, String senha)` em `KeycloakOrga
 ## D4 — Depois da troca
 
 Encerrar as sessões do usuário no Keycloak (`logout` do usuário) e levar ao login. Recomendado por simplicidade e
-por segurança (quem tinha o token antigo cai junto). Alternativa: preservar a sessão atual, que exige listar e
-filtrar sessões. Decisão aberta no proposal.
+por segurança (quem tinha o token antigo cai junto). Alternativa descartada: preservar a sessão atual, que exige listar e
+filtrar sessões. Decidido pelo fundador em 2026-12-24.
 
 ## D5 — Senha nunca em log
 
 `novaSenha` não entra em log, mensagem de exceção, resposta de erro nem auditoria. O DTO usa `@ToString.Exclude` (ou
 record com `toString` sem o campo); o handler de validação não repete o valor rejeitado. Conferido: o backend não loga
 corpo de requisição (nenhum `CommonsRequestLoggingFilter` nem `includePayload` em `src/main`).
-
-## D6 — Esqueci a senha
-
-Fluxo nativo do Keycloak, sem código novo no app. Trabalho de verificação: link presente no tema, `resetPasswordAllowed`
-no realm sincronizado em produção pelo `sync-realm.sh` (nunca pelo console), e SMTP de produção na porta 2587.
 
 ## Riscos e mitigações
 
@@ -51,5 +46,4 @@ no realm sincronizado em produção pelo `sync-realm.sh` (nunca pelo console), e
 | R3 | Reautenticação em loop (`max_age=0` não atualiza `auth_time`) | Teste de componente S6 e smoke em testes (V.1) |
 | R4 | Senha vaza em log | D5, `S5`, alinhado a `fix-log-secret-exposure` |
 | R5 | Credencial `admin-cli` do backend ganha mais um uso | Já é usada para criar usuário (`criarUsuario`); a superfície nova é um endpoint autenticado e restrito ao próprio `sub` |
-| R6 | E-mail de "esqueci a senha" não sai em produção | V.2; correção por `sync-realm.sh` |
 | R7 | Sem proteção contra força bruta no login | Fora de escopo, declarado; não é piorado por esta change |

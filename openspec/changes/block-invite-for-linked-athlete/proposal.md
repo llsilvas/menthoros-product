@@ -7,7 +7,7 @@
 
 ## Status
 
-- Proposta em 2026-12-24. Premissas conferidas em `develop`: backend `a58f08a`, front `21a39dc`.
+- Proposta em 2026-12-24. **`IMPLEMENTATION_AUTHORIZATION = GRANTED`** (fundador, 2026-12-24). Premissas conferidas em `develop`: backend `a58f08a`, front `21a39dc`.
 
 ## Problema
 
