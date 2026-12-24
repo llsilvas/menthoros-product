@@ -69,6 +69,7 @@ e o relógio pode ficar com a versão antiga.
 | `P5a` | **Given** o perfil do atleta, com ou sem o treino da prova no plano exibido, **Then** o card "Provas" abre o `ProvasDialog` | teste de componente + E2E |
 | `P5` | **Given** "Editar prova", **When** o treinador salva e fecha o diálogo, **Then** a tela mostra o treino atualizado sem sair da rota | teste de componente + E2E |
 | `P6` | **Given** Prova com nome ou distância alterados (sem trocar a data) e plano aprovado, **Then** o treino pendente é atualizado e, com canal conectado, reenviado ao relógio | teste de service |
+| `P6a` | **Given** o diálogo de edição da prova, **When** o treinador troca a "Distância" para uma opção não customizada, **Then** a prova é salva com a distância nominal da nova opção | teste de componente |
 | `P7` | **Given** alteração que não muda o que o relógio recebe (inclusive só o tempo objetivo), plano não aprovado, dia passado ou hoje com relógio, **Then** o treino é atualizado sem reenvio nem registro de edição | teste de service |
 | `P8` | **Given** envio do treino em andamento, **When** a Prova é alterada, **Then** a alteração é salva, nenhum segundo envio é disparado e o envio atual reagenda o conteúdo novo | teste de service |
 | `P9` | **Given** treino comum ou `PROVA` sem vínculo, **Then** edição, movimentação e exclusão seguem como hoje | suítes verdes |
@@ -87,6 +88,7 @@ salvo depois do deploy com data, nome ou distância diferentes da Prova.
 | Envio já pendente de um treino de hoje ou passado sai com o conteúdo novo | Aceito: o retry não filtra data (`IntervalsIcuRetrySchedulerImpl`) e o conteúdo é o da Prova |
 | Treino de hoje com relógio, sem envio pendente, não é reenviado | Mesma regra da edição de treino; o relógio mantém a versão anterior no dia |
 | Envio reclamado entre a carga do treino e o commit da Prova derruba o `PUT` por `@Version` | Aceito: janela de milissegundos; repetir a operação resolve |
+| O reenvio marca o treino como "Editado após aprovação" no card | Esperado: o conteúdo mudou depois da aprovação |
 | Reenvio grava registro em `planned_workout_post_approval_edit` sem edição manual | Só o recorder escreve na tabela e nada no código a lê (`a58f08a`); o registro é a trilha do reenvio |
 
 ## Rollback

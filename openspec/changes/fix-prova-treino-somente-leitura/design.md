@@ -40,7 +40,7 @@ data remove, insere e reabre a revisão, e a reaprovação empurra todos os trei
 (`IntervalsIcuPushListener.java:97-121`).
 
 Nesse método, além dos campos de hoje, restaurar o espelho: `dataTreino` e `diaSemana` da Prova,
-etapas e observação vazias (`etapas` tem `orphanRemoval`). Um treino editado à mão antes desta change
+etapas e observação vazias (`etapas` tem `orphanRemoval`: usar `clear()` na coleção). Um treino editado à mão antes desta change
 se corrige ao salvar a Prova; as etapas antigas não podem seguir para o relógio, porque o conversor as
 prefere à distância e à duração (`IntervalsIcuWorkoutConverter.java:96-98`).
 
@@ -71,7 +71,8 @@ com 409 antes. A janela do passo 4 governa só o reenvio novo: um envio já pend
 o conteúdo atual, que é o da Prova.
 
 O coordinator é package-private em `services.impl` e o `ProvaNoPlanoService` está em
-`services.plano`: tornar públicos a classe e os métodos usados, e injetá-lo. O argumento novo atinge
+`services.plano`: tornar públicos a classe e os métodos usados, e injetá-lo; o snapshot do recorder, também
+package-private, é exposto pelo coordinator. O argumento novo atinge
 quem constrói o service à mão, em teste e em produção (`EvalDeterministicGrader.java:60`).
 
 Treino `PERDIDO` continua sendo atualizado como hoje, sem reenvio. Vale para alteração feita por
@@ -108,6 +109,12 @@ semana não aparece. Ao fechar:
 o perfil recarrega perfil e provas (`fetchProfile`, `fetchRaces`); a revisão recarrega os planos
 pendentes. Sem `onGerarProjecao`. `ProvaController` já aceita TECNICO em POST, PUT e DELETE
 (`:42,112,153`).
+
+**Troca de distância no formulário.** `ProvaFormDialog` reenvia o `distanciaKm` gravado ao trocar a
+"Distância" (`:59,91-96`), e o backend só preenche a nominal quando o campo vem vazio
+(`ProvaEnricher.java:31-33`): a prova ficaria `KM_21` com 42,195 km, e o treino, que não se edita
+mais, também. Trocar "Distância" para opção diferente de `CUSTOMIZADA` passa a limpar `distanciaKm`.
+É correção no diálogo existente, sem campo novo.
 
 **Diálogo de planos (`components/features/planos/TreinoCard.tsx:101-110`).** Só rótulo: entrada
 `PROVA_VINCULADA` em `ROTULO_RECUSA` (`watchChannel.ts:30-33`), "Treino da prova — edite a prova no

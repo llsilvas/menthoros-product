@@ -31,7 +31,7 @@ Branch: `fix/prova-treino-somente-leitura` nos dois repositórios. Fixtures sint
 - [ ] 2.1 Testes: nome e distância em plano aprovado publicam o evento e reiniciam a sincronização;
       sem canal, só marcam a edição (`P6`).
 - [ ] 2.2 Testes: só o tempo objetivo, sem mudança, plano não aprovado, dia passado, hoje com
-      relógio, `PERDIDO` e prova sem distância não reenviam nem gravam registro (`P7`).
+      relógio, `PERDIDO` e prova sem distância nem tempo não reenviam nem gravam registro (`P7`).
 - [ ] 2.3 Testes: com envio em andamento a Prova é salva, nenhum evento é publicado e o status segue
       `SINCRONIZANDO` (`P8`); salvar a Prova restaura data, etapas e observação de um treino
       divergente (`P11`), sem tocar um treino vinculado convertido em outro tipo. O reagendamento do envio
@@ -52,6 +52,9 @@ Branch: `fix/prova-treino-somente-leitura` nos dois repositórios. Fixtures sint
 - [ ] 3.4 `CoachAthleteProfilePage`: monta o `ProvasDialog`, abre também pelo card "Provas"
       ("Gerenciar provas"), recarrega perfil e provas ao fechar; a confirmação de exclusão diz que a
       prova será cancelada para quem não é ADMIN (`P5`, `P5a`).
+- [ ] 3.4b `ProvaFormDialog`: trocar "Distância" limpa `distanciaKm` fora de `CUSTOMIZADA`; teste que
+      afirma o payload (`P6a`). Conferir no navegador que salvar o tempo objetivo com segundos zero não
+      dá 400 (o campo é `type="time"`).
 - [ ] 3.5 Rótulo `PROVA_VINCULADA` em `watchChannel.ts`; teste no `TreinoCard` de planos.
 - [ ] 3.6 E2E como TECNICO: na revisão e no perfil, "Editar prova" abre o diálogo e, salvo o tempo
       objetivo, o card mostra a duração nova (o ritmo não aparece no card). API simulada por
