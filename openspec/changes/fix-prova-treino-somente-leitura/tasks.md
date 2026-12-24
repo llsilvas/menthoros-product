@@ -99,6 +99,8 @@ Ordem: seção 1, depois 2 (depende de 1.4), depois 3 (3.1 a 3.5 e 3.8 são inde
 
 ## Validação pós-deploy
 
+**Estado:** VALIDATION_PENDING
+
 Dono: fundador. Prazo: até 7 dias depois do deploy em `develop` do Railway. Nenhum gap se encerra com
 o merge.
 

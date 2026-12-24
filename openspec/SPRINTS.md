@@ -1875,6 +1875,16 @@ A família `strava-*` — `strava-oauth` (20) · `strava-activity-sync` (12 rest
 
 ---
 
+## Engenharia concluída, validação pendente (fora de sprint)
+
+### `fix-prova-treino-somente-leitura` — **VALIDATION_PENDING** — o treino da prova muda pela Prova (2026-12-24)
+
+M · Full. `menthoros-backend` PR **#300** (`10fdafd9`) e `menthoros-front` PR **#262** (`b59a289c`) em
+`develop`. Abertas V1 e V2 do `tasks.md`; prazo: até 7 dias depois do deploy em `develop` do Railway
+(deploy ainda não conferido). Não arquivar antes.
+
+---
+
 ## Changes concluídas (fora de sprint)
 
 ### `update-privacy-policy-injury-report` ✅ **ARQUIVADA** — Política informa o relato de lesão pelo atleta (2026-12-05)
