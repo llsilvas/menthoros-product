@@ -119,29 +119,34 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 ## 1. RED — backend
 
-- [ ] 1.1 Teste: declarar pulo para dia passado dentro da janela grava `pulado_em` e `motivo_pulo`,
+- [x] 1.1 Teste: declarar pulo para dia passado dentro da janela grava `pulado_em` e `motivo_pulo`,
       a partir de `PENDENTE` e de `PERDIDO` sem declaração em plano não fechado (A1, A5).
       verify: `PENDENTE` termina `PERDIDO` na hora; `PERDIDO` continua `PERDIDO`; nos dois casos
       `status` e `versao` do plano inalterados e nenhuma chamada a `marcarTreinosPerdidos`/
       `atualizarStatusDoPlano` (D-STATUS); dia corrente coberto pelo `pularHoje` no mesmo teste (A5)
-- [ ] 1.2 Teste: depois do `semanaFim` (hoje do atleta em `semanaFim` + 1) é recusado sem gravar,
+      — 2026-12-24: `AtletaPuloRetroativoServiceImplTest` (PENDENTE→PERDIDO, PERDIDO recebe carimbo; o serviço não depende de `TreinoService`, então não chama `marcarTreinosPerdidos`/`atualizarStatusDoPlano`); dia corrente em `PuloRetroativoIT.hojeIgualAoPularHoje`.
+- [x] 1.2 Teste: depois do `semanaFim` (hoje do atleta em `semanaFim` + 1) é recusado sem gravar,
       com o plano `CONCLUIDO` e com o plano ainda não encerrado; no próprio `semanaFim` é aceito (N1,
       N5, Q1). Plano `CONCLUIDO` antes do `semanaFim`, hoje do atleta ainda no `semanaFim`: aceito,
       grava a declaração e o plano continua `CONCLUIDO` (Q12 (a)).
       verify: os quatro casos de fronteira com `Clock` fixo; nenhuma linha alterada nos recusados;
       no caso Q12, `status` e `version` do plano inalterados
-- [ ] 1.3 Teste: treino `REALIZADO` ou `PARCIAL` não aceita declaração; vínculo e realizado intactos
+      — 2026-12-24: unitário com `Clock` fixo (semanaFim aceito com plano `CONCLUIDO`, semanaFim + 1 recusado com plano fechado e aberto, janela no fuso do atleta); 422 em `PuloRetroativoIT.foraDaJanela`.
+- [x] 1.3 Teste: treino `REALIZADO` ou `PARCIAL` não aceita declaração; vínculo e realizado intactos
       (N2, A9). O caso `PARCIAL` exercita a guarda nova da declaração retroativa, não herdada de
       `pularHoje`, que aceita `PARCIAL` (R5).
-- [ ] 1.4 Teste: declaração duplicada deixa uma única declaração e nenhum estado novo; dentro da
+      — 2026-12-24: `estadoRecusado` parametrizado (REALIZADO, CONCLUIDO, PARCIAL e LIVRE; LIVRE recusado por não ser PENDENTE nem PERDIDO).
+- [x] 1.4 Teste: declaração duplicada deixa uma única declaração e nenhum estado novo; dentro da
       janela o motivo é sobrescrito e o primeiro `pulado_em` mantido, inclusive no pulo de hoje
       repetido; depois do fechamento é recusada (N3, Q10).
+      — 2026-12-24: retroativo em `duplicadaMantemCarimbo`; hoje em `AtletaTreinoHojeServiceImplTest.segundoPuloMantemCarimbo`. A recusa depois do fechamento é a janela da 1.2.
 - [ ] 1.5 Teste: fechamento semanal distingue pulo declarado de não executado (A2, A4).
-- [ ] 1.6 Teste: plano rejeitado ou em revisão inicial (`AGUARDANDO_REVISAO` sem `motivoReabertura`)
+- [x] 1.6 Teste: plano rejeitado ou em revisão inicial (`AGUARDANDO_REVISAO` sem `motivoReabertura`)
       não recebe declaração; plano reaberto aceita no treino não congelado e recusa no congelado (N4,
       Q13); plano encerrado não é reaberto pela declaração (N5, A9).
       verify: plano reaberto com dois treinos passados na janela, um com `revisaoPendente = true` e
       outro com `false`: o segundo grava `pulado_em`, o primeiro é recusado sem alterar linha
+      — 2026-12-24: `PuloRetroativoIT.Visibilidade` (rejeitado e revisão inicial 404; reaberto aceita o não congelado e recusa o congelado; outro atleta 404). O plano encerrado não é reaberto: a declaração não lê nem grava o plano (1.2/Q12).
 - [ ] 1.7 Teste: sinal de aderência com 1 pulo declarado (motivo `DOR`) e 1 falta dá razões
       separadas, motivo visível e severidade igual à de 2 não cumpridos (A8, Q9 — vale para o sinal
       de aderência).
@@ -162,7 +167,7 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       o declarado tem a mesma `versao` e o pendente virou `PERDIDO` sem `pulado_em`
 - [ ] 1.10 Teste: declaração sem motivo grava `pulado_em` com `motivo_pulo` nulo e é lida como pulo
       declarado na resposta e na fila (marcador `pulado_em`, R6).
-- [ ] 1.11 Teste de concorrência com duas transações: declaração retroativa e fechamento semanal no
+- [x] 1.11 Teste de concorrência com duas transações: declaração retroativa e fechamento semanal no
       mesmo treino terminam no resultado definido no DoR, sem declaração perdida em silêncio (R7).
       verify: teste de integração (Testcontainers/PostgreSQL) com duas threads e um latch, cada uma
       na própria transação, sobre o mesmo treino `PENDENTE` na janela; as duas o levam a `PERDIDO`
@@ -180,13 +185,15 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       o de São Paulo (`EncerramentoSemanaServiceImpl.java:47`, `:269`), sem mudança no encerramento;
       (c) conflito forçado nas duas tentativas da declaração (spy
       no save): 409 e, no banco, o treino como o fechamento o deixou (`PERDIDO`, `pulado_em` nulo)
+      — 2026-12-24: `PuloRetroativoIT.Disputa` (a), (b), (b) com `hoje < semanaFim` (C6), (b2), (b3) e (c), em PostgreSQL com relógio de teste. A contagem de tentativas é pelo spy do repositório (`save` 2 vezes), não do serviço. **Divergência registrada:** a parcial, mergeada depois do DoR, pôs lock pessimista com refresh no `pularHoje` (D18). A declaração retroativa segue a spec (versão otimista + retentativa); os dois mecanismos convivem.
 - [ ] 1.12 Teste: `GET` da home do atleta expõe `puladoEm` em `proximoTreino` para `PERDIDO` declarado
       sem motivo e omite para `PERDIDO` sem declaração (R12, R6).
       verify: os dois casos no mesmo dia; campo aditivo, os demais campos de `ProximoTreino` inalterados
-- [ ] 1.14 Teste: `pularHoje` recusa treino de hoje em `PARCIAL` com 422, sem alterar status,
+- [x] 1.14 Teste: `pularHoje` recusa treino de hoje em `PARCIAL` com 422, sem alterar status,
       `pulado_em` nem motivo (E3, R5). Se `fix-athlete-partial-execution` já tiver mergeado, o teste
       de lá (1.11/N8) cobre e este só confere que a guarda é a mesma da retroativa.
       verify: mesmo resultado no `pularHoje` e no endpoint retroativo para `PARCIAL`
+      — 2026-12-24: a guarda de `PARCIAL` do `pularHoje` veio da parcial (`AtletaTreinoHojeServiceImplTest.travaAntesDeAvaliar`); a retroativa recusa o mesmo estado com a mesma mensagem ("Execução parcial já declarada").
 - [ ] 1.15 Teste: depois de uma declaração retroativa, o vínculo de um realizado limpa
       `pulado_em` e `motivo_pulo` nos quatro pontos — `ManualReconciliationServiceImpl.java:91`,
       `ReconciliationDecisionExecutor.java:128`, `TreinoServiceImpl.java:665` e
@@ -195,13 +202,14 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       verify: um caso por ponto; o treino termina `REALIZADO` com os dois campos nulos e sai da
       contagem de declarados; o caso `marcar-realizado` (declaração → `POST
       .../{treinoPlanejadoId}/marcar-realizado`) falha antes da 2.13
-- [ ] 1.16 Teste de controller do endpoint novo (E5, design D1):
+- [x] 1.16 Teste de controller do endpoint novo (E5, design D1):
       `POST /api/v1/atletas/me/treinos/{treinoPlanejadoId}/pular`.
       verify: 200 com e sem corpo; 400 motivo fora da lista; 403 sem papel `ATLETA`/`ADMIN`; 404 para
       treino de outro atleta, de plano não visível e congelado; 422 fora da janela, data futura e
       `REALIZADO`/`CONCLUIDO`/`PARCIAL`; 409 na segunda perda do conflito; OpenAPI com os mesmos
       códigos; treino `PENDENTE` de hoje pelo endpoint novo termina igual ao `pularHoje` (`PERDIDO`,
       `pulado_em`, motivo, plano intacto)
+      — 2026-12-24: `AtletaTreinoControllerTest.PostPularTreino` (200 com e sem corpo, 400, 404, 422, 409) e `PuloRetroativoIT.Contrato` (403, 404, 422, endpoint novo = `pularHoje` no treino de hoje). OpenAPI com os mesmos códigos.
 - [ ] 1.17 Teste: `GET /api/v1/planos/{atletaId}` como atleta devolve `hoje` = `hojeResolver.hojeDe(atleta)`
       (E6, C4).
       verify: `Clock` fixo em segunda 01:00 UTC com atleta em `America/Sao_Paulo`: `hoje` é o
@@ -215,13 +223,14 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
 
 ## 2. GREEN — backend
 
-- [ ] 2.1 Escrita da declaração retroativa com validação de janela (Q1, E2: `hoje(atleta) <=
+- [x] 2.1 Escrita da declaração retroativa com validação de janela (Q1, E2: `hoje(atleta) <=
       semanaFim`, sem ler o status do plano, Q12), estado e visibilidade (plano visível e treino não
       congelado, Q13); duplicada sobrescreve o motivo e mantém `pulado_em` (Q10). `PENDENTE` vira
       `PERDIDO` na hora; `PERDIDO` só recebe `pulado_em`/motivo; grava só o treino, sem
       `marcarTreinosPerdidos`/`atualizarStatusDoPlano` (D-STATUS). Endpoint e busca conforme o
       contrato do design D1 (E5).
       verify: 1.1, 1.2, 1.6 e 1.16 verdes
+      — 2026-12-24: backend `a5176d3`, `AtletaPuloRetroativoServiceImpl` + `findVisivelParaAtleta` + endpoint.
 - [ ] 2.2 Leitura: pulo declarado derivado de `PERDIDO` + `pulado_em`, sem valor novo no enum (Q2).
 - [ ] 2.3 Fila de atenção separa pulo declarado de não executado, mostra o motivo, marca `DOR` e mantém
       o declarado no limiar do sinal de aderência (A8, Q9). Mesmas linhas de `fix-athlete-partial-execution`
@@ -234,8 +243,9 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       verify: 1.9 verde sem diff em `EncerramentoSemanaServiceImpl`
 - [ ] 2.6 Leitores (resposta, fila, contagem) usam `pulado_em` como marcador da declaração, não
       `motivo_pulo` (R6).
-- [ ] 2.7 Guarda de `PARCIAL` explícita no caminho da declaração retroativa (R5).
-- [ ] 2.8 Resultado da disputa declaração × fechamento implementado como definido no DoR (R7, 0.10):
+- [x] 2.7 Guarda de `PARCIAL` explícita no caminho da declaração retroativa (R5).
+      — 2026-12-24: `case PARCIAL` em `AtletaPuloRetroativoServiceImpl.aplicar`.
+- [x] 2.8 Resultado da disputa declaração × fechamento implementado como definido no DoR (R7, 0.10):
       a declaração retroativa captura
       `OptimisticLockingFailureException` fora da transação, relê e reaplica a declaração uma vez em
       transação nova (`TransactionTemplate`), revalidando janela, estado e visibilidade — na releitura
@@ -244,8 +254,10 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       Sem lock no plano: a Q12 foi decidida em (a) em 2026-12-22 e a janela não lê o status do plano
       (R11 sem efeito).
       verify: 1.11 verde
-- [ ] 2.9 `pularHoje` mantém o primeiro `pulado_em` numa segunda declaração do mesmo treino (hoje
+      — 2026-12-24: retentativa única por `TransactionTemplate` fora de transação; segunda perda propaga para o 409.
+- [x] 2.9 `pularHoje` mantém o primeiro `pulado_em` numa segunda declaração do mesmo treino (hoje
       regrava, `AtletaTreinoHojeServiceImpl.java:74`) (Q10).
+      — 2026-12-24: `pularHoje` só carimba quando `puladoEm` é nulo.
 - [ ] 2.10 `puladoEm` em `AtletaHomeDto.ProximoTreino` (`AtletaHomeDto.java:98-104`), preenchido em
       `AtletaProgressServiceImpl.java:282-292` (R12).
       verify: 1.12 verde
@@ -255,9 +267,10 @@ TDD (teste primeiro). Backend: `src/main/java/br/com/menthoros/backend`. Front:
       filtro de `contarNaoCumpridos` (sem query nova); evidência do dia com `DOR` emitida só por ele;
       motivo novo em `MOTIVOS_IGNORADOS` do `SugestaoCoachGeneratorJob` (A8, Q11).
       verify: 1.13 e 1.7 verdes; limiar de `avaliarAderencia` inalterado (≥3 ALTA, 1-2 MEDIA)
-- [ ] 2.12 Guarda de `PARCIAL` também no `pularHoje`, no mesmo ponto da guarda retroativa (E3, R5);
+- [x] 2.12 Guarda de `PARCIAL` também no `pularHoje`, no mesmo ponto da guarda retroativa (E3, R5);
       reaproveitar a de `fix-athlete-partial-execution` (2.6 de lá) se já estiver em `develop`.
       verify: 1.14 verde
+      — 2026-12-24: sem código; a guarda já estava em `develop` pela parcial.
 - [ ] 2.13 `limparPulo` em `finalizarTreinoPlanejadoSeAplicavel` (`TreinoServiceImpl.java:177-181`),
       o quarto escritor de `REALIZADO` (C1, design D2).
       verify: 1.15 verde nos quatro pontos
