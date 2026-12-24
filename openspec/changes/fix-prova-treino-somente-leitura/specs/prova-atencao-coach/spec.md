@@ -40,3 +40,11 @@ indicador. Provas existentes antes desta capability SHALL nascer com `revisadaPe
 #### Scenario: Atleta cancela
 - **WHEN** um atleta cancela uma prova
 - **THEN** a prova cancelada fica com `revisadaPeloCoach = false`
+
+#### Scenario: P10 — atleta muda só o tempo objetivo
+- **WHEN** um atleta altera só o tempo objetivo de uma prova já vista pelo coach
+- **THEN** ela fica com `revisadaPeloCoach = false` e `motivoRevisao = TEMPO_ALTERADO`
+
+#### Scenario: P10 — prova já pendente
+- **WHEN** um atleta altera só o tempo objetivo de uma prova pendente por `ALVO_TROCADA`
+- **THEN** o motivo e o nome da alvo anterior permanecem

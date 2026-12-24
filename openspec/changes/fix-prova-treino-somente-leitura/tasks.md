@@ -88,13 +88,13 @@ Ordem: seção 1, depois 2 (depende de 1.4), depois 3 (3.1 a 3.5 e 3.8 são inde
 
 ## 4. Validação
 
-- [ ] 4.1 `./mvnw clean verify`, lint, build, `test:run` e E2E verdes.
+- [x] 4.1 `./mvnw clean verify`, lint, build, `test:run` e E2E verdes.
       verify: saída dos quatro comandos sem falha
-- [ ] 4.2 Diff sem mudança em escrita ou recálculo de volume.
+- [x] 4.2 Diff sem mudança em escrita ou recálculo de volume.
       verify: `git diff origin/develop` sem mudança em `atualizarVolume` nem em `ajustarVolumePlano`
-- [ ] 4.3 Nenhum teste afrouxado além dos quatro de `D5` e do stub de 1.8.
+- [x] 4.3 Nenhum teste afrouxado além dos quatro de `D5` e do stub de 1.8.
       verify: `git diff origin/develop -- src/test` revisado
-- [ ] 4.4 Acrescentar ao delta `prova-atencao-coach` os dois cenários de `P10`.
+- [x] 4.4 Acrescentar ao delta `prova-atencao-coach` os dois cenários de `P10`.
       verify: o delta tem os cenários "P10" e "P10 — prova já pendente"
 
 ## Validação pós-deploy
