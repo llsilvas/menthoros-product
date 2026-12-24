@@ -4,7 +4,6 @@
 **Iniciativa:** nenhuma — lacuna de autoatendimento descoberta no incidente de 2026-12-24, sem INI do g5
 **Gaps:** nenhum
 **Decisões:** troca de senha logado com tela e endpoint próprios (fundador, 2026-12-24) · reautenticação por `auth_time` recente, sem validar a senha atual (fundador, 2026-12-24) · "esqueci a senha" usa o fluxo nativo do Keycloak, sem fluxo novo no app (fundador, 2026-12-24) · dividida em duas changes pela revisão de produto (fundador, 2026-12-24): o "esqueci a senha" vive em `verify-forgot-password-flow` · D4: encerrar todas as sessões depois da troca (fundador, 2026-12-24)
-**Origem:** split do escopo "esqueci a senha" para `verify-forgot-password-flow`
 **Evidências:** incidente de 2026-12-24 — a atleta Carla Oliveira ficou sem acesso e o reset de senha dependeu de o fundador entrar no console do Keycloak
 
 ## Status
@@ -13,9 +12,7 @@
 - **`IMPLEMENTATION_AUTHORIZATION = GRANTED`** (fundador, 2026-12-24). Falta DoR (`/implement init`). Depende do `auth_time` confirmado em token real (task 0.1).
 - **Revisão de produto (2026-12-24): Refine.** O valor para o treinador está no "esqueci a senha", que destrava o atleta
   sem chamado; a troca logado resolve um caso raro e é o maior custo (endpoint de segurança, `auth_time`, extensão do
-  `login`). Pedido: entregar a verificação do "esqueci" primeiro (seção 3 antes das outras no `tasks.md`) e considerar
-  dividir a troca logado em change própria. O fundador manteve as duas juntas na escolha de escopo; a divisão segue
-  como decisão aberta abaixo. Pre-mortem do Codex não rodado.
+  `login`). Pedido atendido: o "esqueci" saiu para `verify-forgot-password-flow` (Fast), e esta change ficou só com a troca logado. Pre-mortem do Codex não rodado.
 
 ## Problema
 
