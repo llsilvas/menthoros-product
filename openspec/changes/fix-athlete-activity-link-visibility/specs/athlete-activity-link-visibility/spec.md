@@ -106,10 +106,10 @@ planejado de plano fora da regra de visibilidade.
 - **Then** ela continua na lista e não traz estado de vínculo
 
 #### Scenario: N12 — planejado vinculado a atividade cancelada (Q12)
-- **Given** um planejado visível e devido cujo único realizado vinculado está `CANCELADO`, e outra
-  atividade sem vínculo na mesma data
+- **Given** um planejado visível e devido vinculado a uma atividade `CANCELADO`, e outra atividade sem
+  vínculo na mesma data
 - **When** o atleta vê a outra atividade na lista
-- **Then** ela mostra "não vinculada"
+- **Then** ela não mostra nada (o planejado continua ocupado)
 
 #### Scenario: A5b — planejado vinculado fora da janela
 - **Given** uma atividade na janela da lista vinculada a um planejado visível de data fora da janela

@@ -64,7 +64,7 @@ ainda pede registro; a navegação fixa não chega nela. Entrada permanente fica
 ## D5. Atividade em dia cujo planejado já tem outra atividade (Q6)
 
 O vínculo é 1:1 (`tp.treinoRealizado`). A regra do "dia com plano" de A2 considera só planejado
-visível **ainda sem atividade vinculada**; a atividade extra num dia já cumprido cai em N7. **Decidida (Q6, 2026-12-21): nada a mostrar** — nem
+visível **ainda sem atividade vinculada** (atividade `CANCELADO` vinculada também ocupa, Q12); a atividade extra num dia já cumprido cai em N7. **Decidida (Q6, 2026-12-21): nada a mostrar** — nem
 planejado, nem "não vinculada".
 
 ## D6. Contrato e cálculo (DoR, 2026-12-24)
@@ -74,17 +74,23 @@ planejado, nem "não vinculada".
 - **Campo:** `planLink` (nome em inglês, ADR-0007), record aninhado `PlanLink(state, plannedDate,
   plannedType)`, com `state` num enum novo `PlanLinkState { LINKED, UNLINKED }`. Três estados para o
   atleta: `LINKED` com data e tipo; `UNLINKED` sem data nem tipo; campo ausente = não mostrar nada.
+  O backend nunca emite `LINKED` sem `plannedDate` e `plannedType` (o planejado tem os dois); o teste
+  do front para esse caso é só defesa.
   `ReconciliationStatus` não entra (A7).
 - **Quem preenche:** só `TreinoServiceImpl.listarTreinosRecentes` (`GET /me/treinos`). `TreinoMapper`
   continua sem repositório e devolve `planLink = null`; os construtores posicionais legados
   (`TreinoRealizadoOutputDto.java:186`, `:242`) passam `null`. Com `@JsonInclude(NON_NULL)` (`:19`) o
   campo some das outras respostas (A10).
-- **Consulta em lote:** uma consulta a mais por requisição, independente do número de atividades:
-  planejados do atleta e tenant na mesma janela da lista, com os dois predicados de visibilidade, com
-  o id do realizado vinculado. O estado de cada atividade sai em memória. O lote serve só ao passo 4
-  de D7 ("não vinculada"). A atividade vinculada usa o planejado que a consulta da lista já traz
-  (`LEFT JOIN FETCH tr.treinoPlanejado`, `TreinoRealizadoRepository.java:198`), qualquer que seja a
-  data dele, e a visibilidade desse planejado é conferida direto nos dois níveis (M1 do DoR, 2026-12-24).
+- **Consultas em lote:** duas a mais por requisição, fixas, independentes do número de atividades. As
+  duas concatenam `PlanoSemanalRepository.VISIVEL_AO_ATLETA` e
+  `TreinoPlanejadoRepository.TREINO_VISIVEL_AO_ATLETA` em JPQL; a regra não é refeita em memória
+  (`PlanoSemanalRepository.java:24-26`; `TreinoPlanejado.planoSemanal` é `LAZY`, `:55`).
+  - (a) **Visíveis vinculados:** ids dos planejados vinculados às atividades da lista que passam nos
+    dois níveis, qualquer que seja a data deles (passo 2 de D7; M1 do DoR, 2026-12-24). Pulada quando
+    nenhuma atividade da lista tem vínculo.
+  - (b) **Planejados do dia:** planejados do atleta e tenant na janela da lista, nos dois níveis, de
+    tipo diferente de `DESCANSO`, com a indicação de ter ou não realizado vinculado (passo 4 de D7).
+  O estado de cada atividade sai em memória a partir das duas.
 - **Janela:** a da lista, sem mudança (`hoje.minusDays(dias)..hoje`, inclusiva). Mesma data = mesmo
   `data_treino` (`LocalDate` gravado), sem conversão de fuso.
 
@@ -98,8 +104,8 @@ Para cada atividade da lista, em ordem:
 3. Sem vínculo e triada pelo treinador (`NAO_PLANEJADO` com `reconciled_by` diferente de `SYSTEM`) →
    ausente (N8).
 4. Sem vínculo, com planejado no mesmo dia que passa nos dois níveis, de tipo diferente de `DESCANSO`
-   e sem realizado vinculado → `UNLINKED` (A2, N9, N7, N11). Realizado `CANCELADO` vinculado ao planejado
-   não o ocupa: o planejado conta como livre (Q12, N12).
+   e sem realizado vinculado → `UNLINKED` (A2, N9, N7, N11). Qualquer realizado vinculado ocupa o
+   planejado, `CANCELADO` inclusive (Q12, N12), como `TreinoPlanejadoRepository.java:184`.
 5. Senão → ausente (A6, N2).
 
 ## Fora deste design
