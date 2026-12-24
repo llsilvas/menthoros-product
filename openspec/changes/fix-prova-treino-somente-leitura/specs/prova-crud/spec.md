@@ -50,5 +50,19 @@ com canal conectado e data ainda editável, reenviá-lo.
 
 #### Scenario: P8 — envio em andamento
 - **GIVEN** um envio do treino em andamento
-- **WHEN** a Prova é alterada de modo a mudar o treino
-- **THEN** a API responde 409 e Prova e treino ficam inalterados
+- **WHEN** a Prova é alterada
+- **THEN** a alteração é salva e o treino volta à fila de envio com o conteúdo novo
+
+#### Scenario: P11 — espelho restaurado
+- **GIVEN** um treino `PROVA` com data, etapas ou observação divergentes
+- **WHEN** a Prova é salva
+- **THEN** o treino volta a refletir a Prova
+
+### Requirement: Tempo objetivo alterado pelo atleta pede ciência
+
+Alterar o tempo objetivo pelo atleta DEVE deixar a prova pendente de ciência do treinador.
+
+#### Scenario: P10
+- **GIVEN** uma prova já revisada
+- **WHEN** o atleta altera só o tempo objetivo
+- **THEN** ela entra na fila de atenção com o motivo "tempo objetivo alterado"

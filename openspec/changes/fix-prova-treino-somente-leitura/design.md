@@ -23,8 +23,8 @@ treino, e o treino é espelho.
 Treino já realizado não manda editar a prova.
 
 `CoachAthleteProfileServiceImpl.recusaDeEdicao` (`:365-374`): hoje devolve vazio fora de `APROVADO`.
-Passa a devolver `PROVA_VINCULADA` para treino vinculado também fora de `APROVADO` (os demais
-continuam editáveis). É o único sinal do perfil: `TreinoPlanejadoResumoDto` não tem `provaId` e não
+Passa a tratar o treino vinculado também fora de `APROVADO`: `PENDENTE` (ou sem status) devolve
+`PROVA_VINCULADA`, os demais status `NOT_PENDING`. Os treinos sem vínculo continuam editáveis. É o único sinal do perfil: `TreinoPlanejadoResumoDto` não tem `provaId` e não
 ganha campo.
 
 `ApprovedWorkoutEditContext.enrich` (lista de planos) não muda: em `APROVADO` passa pela policy; fora
@@ -39,38 +39,53 @@ Atualizar `allowableValues` em `TreinoPlanejadoOutputDto.java:138` e o `@Schema`
 data remove, insere e reabre a revisão, e a reaprovação empurra todos os treinos
 (`IntervalsIcuPushListener.java:97-121`).
 
-Nesse método, para plano `APROVADO`:
+Nesse método, além dos campos de hoje, restaurar o espelho: `dataTreino` e `diaSemana` da Prova,
+etapas e observação vazias (`etapas` tem `orphanRemoval`). Um treino editado à mão antes desta change
+se corrige ao salvar a Prova; as etapas antigas não podem seguir para o relógio, porque o conversor as
+prefere à distância e à duração (`IntervalsIcuWorkoutConverter.java:96-98`).
+
+Para plano `APROVADO`:
 
 1. tirar o snapshot antes de mutar (`PostApprovalEditRecorder.snapshot`);
-2. aplicar os campos como hoje;
+2. aplicar os campos;
 3. se o snapshot não mudou, nada a fazer;
 4. reenviar só se o treino está `PENDENTE` e `ApprovedWorkoutEditPolicy.avaliarData` aceita a data
    (não é passado, nem hoje com relógio). **Não usar `avaliar` nem `checkBeforePatch`:** eles
    recusariam o próprio treino por `PROVA_VINCULADA`;
-5. se há envio em andamento, `DomainConflictException` (409), como no PATCH
-   (`PostApprovalEditCoordinator.java:81-86`); a transação da Prova inteira volta;
-6. chamar `PostApprovalEditCoordinator.applyAfterPatch(plano, treino, snapshot, null)`: marca
+5. chamar `PostApprovalEditCoordinator.applyAfterPatch(plano, treino, snapshot, null)`: marca
    `editedAfterApprovalAt`, grava o registro, e com canal ativo reinicia a sincronização e publica o
    `WorkoutEditedAfterApprovalEvent`.
 
+**Envio em andamento não recusa a Prova** (diferente do PATCH). O processor compara a versão depois do
+envio e reagenda quando o treino mudou (`IntervalsIcuPushProcessor.java:277-288`), então o relógio
+converge para o conteúdo atual. A janela do passo 4 governa só o reenvio novo: um envio já pendente
+sai pelo retry com o conteúdo atual, que é o da Prova.
+
 O coordinator é package-private em `services.impl` e o `ProvaNoPlanoService` está em
-`services.plano`: tornar públicos a classe e os métodos usados, e injetá-lo. Quatro testes constroem
-o `ProvaNoPlanoService` à mão (`ProvaNoPlanoService{,Garantir,Remover,AtualizarVinculado}Test`) e
-precisam do argumento novo.
+`services.plano`: tornar públicos a classe e os métodos usados, e injetá-lo. O argumento novo atinge
+quem constrói o service à mão, em teste e em produção (`EvalDeterministicGrader.java:60`).
 
 Treino `PERDIDO` continua sendo atualizado como hoje, sem reenvio. Vale para alteração feita por
 treinador ou atleta.
+
+## D3b — Ciência do treinador
+
+`MotivoRevisaoProva.TEMPO_ALTERADO("tempo objetivo alterado")`. `EstadoRelevante`
+(`ProvaServiceImpl.java:505-524`) ganha `tempoObjetivo`; em `registrarMudancaDoAtleta` a ordem é
+prova-alvo, data ou distância, tempo objetivo. Coluna `motivo_revisao VARCHAR(20)` sem restrição de
+valores (`V87`): sem migration. No front, o tipo (`types/Prova.ts:7`) e o rótulo
+(`coachRaceAdapters.ts:31`).
 
 ## D4 — Front
 
 **Revisão do plano (`PlanoDetalhePanel.tsx:614-627`, tela principal).** O DTO de revisão já tem
 `provaId` (`types/PlanoReview.ts:65`). Para `tipoTreino === 'PROVA' && provaId`: não passar
-`onEditar` nem `onExcluir` (o corpo do card também deixa de abrir o editor) e mostrar a ação "Editar
-prova".
+`onEditar` nem `onExcluir` (o corpo do card também deixa de abrir o editor) e, com o plano em
+`AGUARDANDO_REVISAO`, mostrar a ação "Editar prova".
 
 **Semana vigente do perfil (`CurrentWeekPlan.tsx`).** Sinal: `editRejection === 'PROVA_VINCULADA'`.
 `podeEditar` em revisão deixa de ser `() => true` e passa a respeitar `editable !== false`
-(`:295-297`). No card com essa recusa, "Editar prova" no lugar do lápis ou do cadeado. O card não tem
+(`:295-297`). No card com essa recusa, só em plano em revisão ou aprovado, "Editar prova" no lugar do lápis ou do cadeado. O card não tem
 exclusão nem ação separada de data (a data fica no `TreinoEditDialog`), então não há o que esconder
 além do lápis.
 

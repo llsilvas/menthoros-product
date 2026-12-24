@@ -21,6 +21,8 @@ Branch: `fix/prova-treino-somente-leitura` nos dois repositórios. Fixtures sint
 - [ ] 1.5 Perfil do atleta devolve a recusa também fora de `APROVADO`; teste de que treino comum em
       revisão continua `editable=true` (`P3`, `P9`).
 - [ ] 1.6 `allowableValues` e `@Schema` atualizados.
+- [ ] 1.7 `TEMPO_ALTERADO` com teste: só o tempo objetivo alterado pelo atleta deixa pendência; pelo
+      treinador, não (`P10`, `D3b`).
 
 ## 2. Backend — reenvio ao relógio (`D3`)
 
@@ -28,9 +30,10 @@ Branch: `fix/prova-treino-somente-leitura` nos dois repositórios. Fixtures sint
       sincronização; sem canal, só marcam a edição (`P6`).
 - [ ] 2.2 Testes: sem mudança, plano não aprovado, dia passado, hoje com relógio e `PERDIDO` não
       reenviam nem gravam registro (`P7`).
-- [ ] 2.3 Teste: envio em andamento responde 409 e nada persiste (`P8`).
-- [ ] 2.4 Implementar em `atualizarTreinoVinculado`; tornar o coordinator acessível e ajustar os
-      quatro testes que constroem o service.
+- [ ] 2.3 Testes: com envio em andamento a Prova é salva e o treino volta à fila (`P8`); salvar a
+      Prova restaura data, etapas e observação de um treino divergente (`P11`).
+- [ ] 2.4 Implementar em `atualizarTreinoVinculado`; tornar o coordinator acessível e ajustar
+      quem constrói o service (testes e `EvalDeterministicGrader`).
 - [ ] 2.5 Teste de integração: `PUT` da Prova por TECNICO e por ATLETA em plano aprovado gera o
       registro e o evento.
 
@@ -46,7 +49,9 @@ Branch: `fix/prova-treino-somente-leitura` nos dois repositórios. Fixtures sint
       (`P5`).
 - [ ] 3.5 Rótulo `PROVA_VINCULADA` em `watchChannel.ts`; teste no `TreinoCard` de planos.
 - [ ] 3.6 E2E como TECNICO: na revisão e no perfil, "Editar prova" abre o diálogo e, salvo o tempo
-      objetivo, o card mostra o ritmo novo.
+      objetivo, o card mostra a duração nova (o ritmo não aparece no card). API simulada por
+      `page.route`; o recálculo é coberto no backend.
+- [ ] 3.7 Tipo e rótulo de `TEMPO_ALTERADO` na fila e no painel de provas, com teste (`P10`).
 
 ## 4. Validação
 
@@ -63,4 +68,4 @@ o merge.
       treino `PROVA` por API recusam com 422; alterar o tempo objetivo da Prova atualiza o treino e o
       relógio recebe a versão nova.
 - [ ] V2 — Contar treinos `PROVA` vinculados futuros com data diferente da Prova, com etapas ou
-      observação (somente leitura); decidir o que fazer com os encontrados.
+      observação, nome ou distância diferentes (somente leitura); decidir o que fazer com os encontrados.
