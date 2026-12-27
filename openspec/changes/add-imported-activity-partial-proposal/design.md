@@ -47,7 +47,7 @@ Todas devolvem `TreinoHojeDto` e travam o planejado de hoje como o "Concluí"
 |---|---|---|---|---|
 | `POST /confirm` | `{ plannedWorkoutId, activityId, fraction }` | grava `PARCIAL`, fração e `partialConfirmedAt`; repetir com o mesmo planejado e fração devolve o mesmo estado | o planejado de hoje é outro, ou a atividade ou a fração da proposta mudaram | não há mais proposta (inclui `PERDIDO`, `REALIZADO`, segunda atividade no dia) |
 | `POST /dismiss` | `{ plannedWorkoutId }` | grava `partialProposalDismissedAt`; idempotente | o planejado de hoje é outro | sem treino hoje, ou planejado fora de `PENDENTE` |
-| `POST /shown` | `{ plannedWorkoutId }` | grava a primeira exibição; idempotente | o planejado de hoje é outro | sem treino hoje |
+| `POST /shown` | `{ plannedWorkoutId }` | grava a primeira exibição, só se há proposta; idempotente | o planejado de hoje é outro | sem treino hoje |
 
 Ordem das checagens no `confirm`: (1) repetição (`PARCIAL` com `partialConfirmedAt`, mesmo planejado e
 fração) devolve 200; (2) sem proposta, 422; (3) planejado diferente, 409; (4) atividade ou fração
@@ -92,6 +92,10 @@ vincular.
   o treinador corrige.
 - Conciliação em voo enquanto o treinador edita o plano pode vincular um vizinho (janela de uma
   transação).
+- Em plano reaberto, o treinador pode mover de dia um parcial confirmado; o dia original perde a
+  exclusão de D6 e a atividade pode vincular um vizinho.
+- Vínculo manual do treinador na mesma atividade, concorrente com o `confirm`, conta a corrida duas
+  vezes (só o planejado é travado).
 
 ## Alternativas descartadas
 
