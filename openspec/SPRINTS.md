@@ -1877,6 +1877,12 @@ A família `strava-*` — `strava-oauth` (20) · `strava-activity-sync` (12 rest
 
 ## Engenharia concluída, validação pendente (fora de sprint)
 
+### `add-imported-activity-partial-proposal` — **VALIDATION_PENDING** — a importação propõe o parcial (2026-12-27)
+
+M · Full. `menthoros-backend` PR **#305** (`c19f6c2`) e `menthoros-front` PR **#269** (`9111a0c`) em
+`develop`. Abertas 3.1 (testes; prazo 2027-01-03) e 3.2 (métrica; 30 dias após o deploy em `main`).
+Não arquivar antes.
+
 ### `fix-coach-partial-workout-state` — **VALIDATION_PENDING** — treinador vê "Feito em parte" (2026-12-27)
 
 XS · Fast. `menthoros-front` PR **#268** (`1a94eda`) em `develop`. Aberta 2.1 do `tasks.md`; prazo:

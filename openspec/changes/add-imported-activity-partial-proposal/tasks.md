@@ -32,6 +32,11 @@ dispensa a espera até 2027-01-14). Deploy em produção não está autorizado.
 
 ## Validação pós-deploy
 
+**Estado:** VALIDATION_PENDING
+
+Mergeado em `develop` em 2026-12-27: backend #305 (`c19f6c2`), front #269 (`9111a0c`). Prazo do 3.1:
+2027-01-03. Deploy em testes ainda não observado.
+
 - [ ] 3.1 A1/A2 · testes · backend + front · responsável: fundador · prazo: 7 dias após o merge:
       atividade importada de cerca de 60% do prescrito gera a proposta; confirmar muda o dia na tela e a
       aderência no app do treinador.
