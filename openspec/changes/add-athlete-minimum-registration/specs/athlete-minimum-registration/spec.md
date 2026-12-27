@@ -2,19 +2,20 @@
 
 ### Requirement: Cadastro mínimo de atleta
 O sistema SHALL aceitar a criação de atleta com nome e e-mail como únicos dados pessoais obrigatórios, e
-SHALL NOT gravar valor para objetivo, nível ou dias que não tenha sido informado.
+SHALL NOT gravar valor para objetivo ou dias que não tenha sido informado. O nível não informado SHALL ser
+Iniciante.
 
 #### Scenario: Criação só com nome e e-mail
 - **WHEN** o treinador cria um atleta informando nome e e-mail
-- **THEN** o atleta é criado sem objetivo, nível ou dias
+- **THEN** o atleta é criado sem objetivo nem dias, com nível iniciante
 
 #### Scenario: Edição não apaga o que o atleta informou
 - **WHEN** um formulário aberto antes da conclusão é salvo com esses campos vazios
 - **THEN** os valores gravados pelo atleta permanecem
 
 ### Requirement: Pendência de cadastro visível
-O sistema SHALL marcar como pendente o atleta sem objetivo, nível ou dias, listando o que falta, e SHALL
-remover a marca quando os três existirem, independentemente de quem os informou.
+O sistema SHALL marcar como pendente o atleta sem objetivo ou dias, listando o que falta, e SHALL
+remover a marca quando os dois existirem, independentemente de quem os informou.
 
 #### Scenario: Pendência some
 - **WHEN** o treinador ou o atleta preenche o último campo faltante
@@ -24,20 +25,20 @@ remover a marca quando os três existirem, independentemente de quem os informou
 O sistema SHALL recusar a geração de plano de atleta pendente com uma mensagem que lista todos os campos
 faltantes.
 
-#### Scenario: Três campos faltando
+#### Scenario: Dois campos faltando
 - **WHEN** o treinador gera plano para um atleta só com nome e e-mail
-- **THEN** a recusa cita objetivo, nível e dias disponíveis
+- **THEN** a recusa cita objetivo e dias disponíveis
 
 ### Requirement: Atleta completa o próprio cadastro
 O sistema SHALL levar o atleta pendente a completar o cadastro antes de ver o plano, e a conclusão SHALL
-exigir objetivo, nível, dias, relógio, data de nascimento e dia do treino longo, sem sobrescrever dado existente com vazio.
+exigir objetivo, dias, relógio, data de nascimento e dia do treino longo, sem sobrescrever dado existente com vazio.
 
 #### Scenario: Primeiro acesso
 - **WHEN** um atleta pendente aceita o convite e entra
 - **THEN** é levado ao onboarding, preenchido com o que o treinador já informou
 
 #### Scenario: Conclusão incompleta
-- **WHEN** a conclusão chega sem nível
+- **WHEN** a conclusão chega sem objetivo
 - **THEN** é recusada e o atleta permanece inalterado
 
 ### Requirement: Conflito entre treinador e atleta é informado
@@ -48,21 +49,21 @@ rascunho e o atleta ainda não viu o valor atual, preservando o rascunho.
 - **WHEN** o treinador muda o objetivo depois do primeiro passo e o atleta salva mais passos e conclui
 - **THEN** recebe o conflito com o valor atual, e nada é sobrescrito
 
-### Requirement: Precedência entre treinador e atleta
-Em toda conclusão feita pelo atleta, o sistema SHALL manter o nível já gravado, aplicar o objetivo e os
-dias do atleta e mostrar ao treinador cada divergência até que ele a revise.
+### Requirement: Nível definido só pelo treinador
+O sistema SHALL mostrar e permitir definir o nível apenas ao treinador, e SHALL mostrar a ele o maior
+treino recente informado pelo atleta.
 
-#### Scenario: Nível divergente
-- **WHEN** o nível gravado é iniciante e o atleta informa avançado, na primeira conclusão ou depois
-- **THEN** o atleta segue iniciante e o treinador vê o que o atleta informou
+#### Scenario: Onboarding do atleta
+- **WHEN** o atleta preenche e conclui o onboarding
+- **THEN** não vê nem informa nível, e o nível gravado não muda
 
-#### Scenario: Edição que não revisa os três campos
+### Requirement: Divergência visível ao treinador
+Quando o atleta concluir com objetivo ou dias diferentes dos gravados, o sistema SHALL aplicar os do
+atleta e mostrar a divergência até o treinador revisá-la.
+
+#### Scenario: Edição que não revisa os campos
 - **WHEN** há divergência e o treinador salva só o nome
 - **THEN** o aviso permanece
-
-#### Scenario: Treinador confirma que viu
-- **WHEN** o treinador confirma a divergência
-- **THEN** o aviso some e os valores gravados não mudam
 
 ### Requirement: Estado do convite na pendência
 O sistema SHALL mostrar na carteira, para cada atleta pendente, se não foi convidado, se o aceite está

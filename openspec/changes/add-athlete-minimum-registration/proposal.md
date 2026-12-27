@@ -1,7 +1,7 @@
 **Tamanho:** L · **Trilha:** Full
 **Iniciativa:** nenhuma — pedido do fundador a partir de um caso real de cadastro
 **Gaps:** nenhum
-**Decisões:** DEC-1 a DEC-7, decisões do fundador de 2026-12-27 (ver "Decisões do fundador")
+**Decisões:** DEC-1 a DEC-9, decisões do fundador de 2026-12-27 (ver "Decisões do fundador")
 **Evidências:** handoffs `HND-cadastro-minimo-atleta-20261227`, `HND-revisao-cadastro-minimo-20261227` e
 `HND-adendo-cadastro-minimo-premissas-20261227` (`menthoros-brain/10-Product/Engineering Handoffs/sem-iniciativa/`); EV-20261227-540, EV-20261227-541; atende o GAP-192, não declarado acima porque nenhuma iniciativa do G5 o cobre
 
@@ -16,12 +16,14 @@ onboarding não coleta os dados físicos e o perfil do atleta não os edita.
 ## What Changes
 
 1. **Cadastro mínimo.** O treinador cria o atleta com nome e e-mail. O resto é opcional.
-2. **Pendência visível.** Enquanto faltar objetivo, nível ou dias, a carteira marca "cadastro pendente"
+2. **Pendência visível.** Enquanto faltar objetivo ou dias, a carteira marca "cadastro pendente"
    e lista o que falta.
 3. **O atleta completa.** Ao entrar, o atleta pendente é levado ao onboarding, que passa a mostrar o que
-   o treinador já preencheu e a coletar peso, altura, nascimento, sexo e dia do treino longo.
+   o treinador já preencheu, deixa de perguntar o nível e passa a coletar peso, altura, nascimento, sexo e dia do treino longo.
 4. **Sem sobrescrita silenciosa.** Edição do treinador durante o preenchimento é informada ao atleta.
-5. **Sem valor inventado.** Geração de plano recusada com a lista do que falta; nenhum default gravado.
+5. **Nível é do treinador.** Começa como iniciante se ele não escolher; o atleta não o vê nem informa. O
+   treinador recebe como apoio o maior treino recente informado pelo atleta.
+6. **Sem valor inventado para objetivo e dias.** Geração de plano recusada com a lista do que falta.
 
 ## Decisões do fundador (2026-12-27)
 
@@ -45,6 +47,12 @@ Depois do adendo de premissas, mesma data:
 - **DEC-7:** o aviso de divergência só some quando o treinador muda objetivo, nível ou dias, ou confirma
   que viu.
 
+Revisão do nível, mesma data (substitui o que DEC-2, DEC-3 e DEC-6 diziam sobre **nível**):
+
+- **DEC-8:** o nível aparece só para o treinador; não informado, começa como `INICIANTE`.
+- **DEC-9:** o maior treino recente informado no onboarding é mostrado ao treinador como apoio para
+  definir o nível.
+
 `temLesao` continua obrigatório na API: o formulário envia a resposta da caixa "Possui lesão"
 (desmarcada = não), como hoje. É a guarda contra liberar lesão por omissão, não um dado novo.
 
@@ -62,13 +70,13 @@ Correções e achados que mudam o desenho:
 
 | Fato | Evidência | Efeito |
 |---|---|---|
-| `objetivo` **não** é `NOT NULL` nas migrations; só `nivel_experiencia` é. A entidade declara os dois como obrigatórios. Não conferido no banco real. | `V1__Initial_schema_and_extensions.sql:26-27`; `Atleta.java` (`objetivo`, `nivelExperiencia`) | Migration necessária para `nivel_experiencia` |
-| A conclusão do onboarding exige **só** a marca do relógio; objetivo, nível e dias são copiados mesmo nulos, por cima do atleta | `OnboardingServiceImpl.java:292-312` | Servidor passa a exigir os três e a não gravar nulo |
+| `objetivo` **não** é `NOT NULL` nas migrations; só `nivel_experiencia` é. A entidade declara os dois como obrigatórios. Não conferido no banco real. | `V1__Initial_schema_and_extensions.sql:26-27`; `Atleta.java` (`objetivo`, `nivelExperiencia`) | Com DEC-8 o nível nunca fica nulo; só `objetivo` pode ficar |
+| A conclusão do onboarding exige **só** a marca do relógio; objetivo, nível e dias são copiados mesmo nulos, por cima do atleta | `OnboardingServiceImpl.java:292-312` | Servidor passa a exigir objetivo e dias, não grava nulo e ignora o nível do atleta |
 | O 409 de conflito compara `Atleta.updatedAt` com o **último** salvamento do rascunho, e o rascunho é salvo a cada passo: edição feita entre dois passos é sobrescrita sem aviso. Qualquer gravação em `Atleta` também dispara o 409 | `OnboardingServiceImpl.java:296-303`; `AthleteOnboardingPage.tsx:118-137` | A6 não está atendido hoje |
 | A tela mostra o 409 como erro genérico | `AthleteOnboardingPage.tsx:139-147` | Tela de conflito |
 | O banner "Complete seu perfil" depende de `Usuario.onboardingConcluido`, que é o wizard do treinador: nasce `true` e só o signup de coach grava `false`. O atleta convidado não o vê; não há redirecionamento | `AthleteHomePage.tsx:81,222`; `Usuario.java:127-129`; `CoachSignupServiceImpl.java:434`; `LoginPage.tsx:19` | A2 precisa de sinal próprio |
-| Atleta sem nível quebraria o cálculo de carga (`switch` em enum nulo) se tiver atividade | `TsbDiaPersister.java:401,419` | Tratar nulo antes de relaxar o contrato |
-| A tela legada `/atletas` grava `INICIANTE` ao editar atleta sem nível | `useCrud.ts:77` | Remover: viola DEC-2 |
+| Atleta sem nível quebraria o cálculo de carga (`switch` em enum nulo) se tiver atividade | `TsbDiaPersister.java:401,419` | Sem efeito com DEC-8 |
+| A tela legada `/atletas` grava `INICIANTE` ao editar atleta sem nível | `useCrud.ts:77` | Coerente com DEC-8; o fallback sai junto com a mesclagem |
 | O perfil do atleta não é só stub: tem conexão de relógio, privacidade e sair | `AthleteProfilePage.tsx:35-47` | Nenhum; dados pessoais seguem sem edição ali |
 
 Quem é afetado: treinador (`TECNICO`/`ADMIN`) por `/coach/athletes` e `POST /api/v1/atletas`
@@ -79,18 +87,18 @@ Quem é afetado: treinador (`TECNICO`/`ADMIN`) por `/coach/athletes` e `POST /ap
 
 - **CA1 (A1):** Dado um treinador, quando cria um atleta informando só nome e e-mail, enviando o formulário a caixa de
   lesão desmarcada (`temLesao=false`), então o cadastro é
-  aceito, o atleta aparece na carteira marcado como "cadastro pendente" com objetivo, nível e dias
-  listados, e nenhum desses três campos é gravado.
+  aceito, o atleta aparece na carteira marcado como "cadastro pendente" com objetivo e dias
+  listados, nenhum desses dois campos é gravado e o nível fica `INICIANTE`.
 - **CA2 (A2):** Dado um atleta pendente, quando o treinador envia o convite e o atleta aceita e entra,
   então ele é levado a completar o cadastro, e Hoje, Plano e Treino de hoje redirecionam para lá
   enquanto a pendência existir.
-- **CA3 (A3):** Dado um atleta pendente, quando informa objetivo, nível, dias, relógio, peso, altura,
-  nascimento, sexo e dia do treino longo e conclui, então o perfil do atleta guarda cada valor,
-  salvo o nível já definido pelo treinador, que prevalece (CA8).
+- **CA3 (A3):** Dado um atleta pendente, quando informa objetivo, dias, relógio, peso, altura,
+  nascimento, sexo e dia do treino longo e conclui, então o perfil do atleta guarda cada valor.
+  A tela não pergunta nem mostra o nível, e o nível gravado não muda.
   Sem nascimento ou dia do treino longo (entre os dias marcados), a conclusão é recusada (DEC-4).
-- **CA4 (A4):** Dado um atleta sem objetivo, nível ou dias, quando o treinador tenta gerar plano, então
+- **CA4 (A4):** Dado um atleta sem objetivo ou dias, quando o treinador tenta gerar plano, então
   a geração é recusada com mensagem que lista **todos** os que faltam, e nenhum campo é preenchido.
-- **CA5 (A5):** Dado um atleta pendente, quando os três campos são preenchidos pelo treinador (edição) ou
+- **CA5 (A5):** Dado um atleta pendente, quando os dois campos são preenchidos pelo treinador (edição) ou
   pelo atleta (conclusão), então a pendência some da carteira sem ação extra. O treinador continua
   editando os dados depois.
 - **CA6 (A6):** Dado um rascunho iniciado, quando o treinador altera um dado que a conclusão gravaria,
@@ -100,18 +108,18 @@ Quem é afetado: treinador (`TECNICO`/`ADMIN`) por `/coach/athletes` e `POST /ap
   Home, Plano e onboarding são abertos, então os dados vazios aparecem como "não informado" (ou "—") e
   nenhuma tela ou cálculo de carga falha.
 
-- **CA8 (DEC-3, DEC-6, DEC-7):** Dado um atleta com nível, objetivo e dias já gravados, quando o próprio
-  atleta conclui o onboarding (a primeira vez ou de novo) informando valores diferentes, então o nível
-  gravado permanece, objetivo e dias passam a ser os do atleta, e o perfil do atleta para o treinador
-  mostra cada divergência. O aviso some quando o treinador altera objetivo, nível ou dias, ou confirma que
-  viu; salvar só outros dados não o apaga.
+- **CA8 (DEC-3, DEC-7):** Dado um atleta com objetivo e dias já gravados, quando o próprio atleta conclui o
+  onboarding informando valores diferentes, então valem os do atleta e o perfil para o treinador mostra
+  cada divergência. O aviso some quando o treinador altera objetivo ou dias, ou confirma que viu.
+- **CA10 (DEC-8, DEC-9):** Dado um atleta que informou o maior treino recente, quando o treinador abre o
+  perfil, então vê a distância junto do nível; sem resposta, vê "não informado".
 - **CA9 (DEC-5):** Dado um atleta pendente, quando o treinador abre a carteira, então vê um entre: não
   convidado, aguardando aceite, convite expirado ou aguardando preenchimento.
 
 ## Non-goals
 
 - "Copiar convite para WhatsApp" e pendência na Inbox após 48h.
-- Valores provisórios; fórmula de aderência; plano para cadastro incompleto.
+- Valores provisórios para objetivo e dias; fórmula de aderência; plano para cadastro incompleto.
 - Edição de dados pessoais na tela de perfil do atleta; onboarding do treinador.
 - Consertar o banner de onboarding para atleta que não está pendente.
 - Segundo nível de pendência ("incompleto": peso, altura, nascimento, sexo) — aberto abaixo.
@@ -123,10 +131,10 @@ Quem é afetado: treinador (`TECNICO`/`ADMIN`) por `/coach/athletes` e `POST /ap
 ## Impact
 
 - **Repos:** backend e front.
-- **API:** `POST /api/v1/atletas` passa a exigir e-mail e deixa de exigir objetivo, nível e dias;
+- **API:** `POST /api/v1/atletas` passa a exigir e-mail e deixa de exigir objetivo, nível (padrão `INICIANTE`) e dias;
   `PUT` preserva o valor atual quando esses campos e os físicos vêm nulos; carteira ganha `pendingFields`;
   `/users/me` ganha `registrationPending`; onboarding ganha campos, um `GET` de dados atuais e um `code` no 409.
-- **Schema:** `tb_atleta.nivel_experiencia` e `objetivo` aceitam nulo; colunas novas em
+- **Schema:** `tb_atleta.objetivo` aceita nulo; `nivel_experiencia` segue obrigatório; colunas novas em
   `tb_perfil_onboarding_atleta` (incluindo as divergências) e duas de medição em `tb_atleta`.
 - **Outras changes:** `import-atletas-csv` (ativa) reutiliza as validações de criação; quem implementar
   depois herda o contrato novo.
@@ -146,9 +154,8 @@ Compass: Enabler — menos formulário para o treinador, dado de quem sabe, leit
 | Atletas ficam pendentes e ninguém cobra (cobrança ficou fora) | Pendência na carteira; medir as 48h; change própria se preciso |
 | Sem data de nascimento, as zonas de FC caem em FC máxima 180 (`Atleta.java:234-238`), valor não informado pelo atleta. Já é possível hoje pela API | Risco aceito nesta change (Q7, decisão adiada); disclosure de zona estimada é a change `fix-zone-estimated-disclosure` |
 | Sem dia do treino longo, o prompt usa `SABADO` mesmo que não esteja nos dias (`PlanoTreinoPromptBuilder.java:470-471`) | Risco aceito nesta change (Q7, decisão adiada) |
-| Rollback com atletas sem nível: o código antigo quebra | Entrega em dois PRs; o primeiro (tolerância a nulo) não é revertido (`design.md` D3) |
-| Projeção de prova de atleta sem nível quebra (`RaceProjectionSkill.java:230`) | Recusa com a lista do que falta (D4) |
 | Plano degradado sem o treinador perceber: atleta pula os dados físicos e a pendência some | Q1, Q4 e Q7 |
+| Experiente fica como iniciante porque o treinador não revisou o padrão: plano abaixo do nível | Campo já preenchido no diálogo, visível; maior treino recente no perfil; o treinador aprova o plano |
 | E-mail é único entre todas as assessorias; duplicado vira 409 genérico | Fora de escopo; agora o e-mail é obrigatório, então aparece mais |
 
 ## Open Questions & Assumptions
@@ -161,13 +168,12 @@ Quem responde entre parênteses. A coluna "premissa" é o que o `design.md` assu
 | Q4 | A carteira mostra também o nível "incompleto" (físicos)? (fundador) | Só o que bloqueia o plano |
 | Q5 | O cadastro mínimo vale na tela legada `/atletas`? (fundador) | Sim, mesmo componente e endpoint |
 | Q6 | A documentação de peso e altura acompanha o contrato? (engenharia) | Sim, no mesmo PR |
-| Q7 | Se o treinador preencher objetivo, nível e dias, o atleta não é redirecionado e nascimento e dia longo podem nunca ser coletados. É esta change que cria a condição: hoje a tela exige os dois (fundador) | **Decisão adiada** (aceita pelo fundador em 2026-12-27): nesta change não redireciona; V4 conta esses atletas |
+| Q7 | Se o treinador preencher objetivo e dias, o atleta não é redirecionado e nascimento e dia longo podem nunca ser coletados. É esta change que cria a condição: hoje a tela exige os dois (fundador) | **Decisão adiada** (aceita pelo fundador em 2026-12-27): nesta change não redireciona; V4 conta esses atletas |
 | Q9 | Que taxa de conclusão em 48h abre a change de cobrança? (fundador) | Não definida |
 
-**Premissas sobre as decisões:** o treinador preenchendo o onboarding como proxy grava o que informar,
-inclusive o nível. Se o treinador deixou o nível vazio, vale o que o atleta informar, até o treinador
-mudar. A revisão de produto (veredito Refine) originou as DEC-3 a DEC-5; o adendo de premissas, as DEC-6
-e DEC-7.
+**Premissas sobre as decisões:** o treinador preenchendo o onboarding como proxy continua vendo e
+gravando o nível. O maior treino recente segue opcional para o atleta. A revisão de produto (veredito
+Refine) originou as DEC-3 a DEC-5.
 
 **Hipótese (do handoff, não verificada):** o cadastro completo de hoje vem da trava do modal, não de os
 dados chegarem sozinhos. Aberto o cadastro mínimo, haverá pendentes.
