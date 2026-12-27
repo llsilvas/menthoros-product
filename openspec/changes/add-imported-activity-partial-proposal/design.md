@@ -1,78 +1,96 @@
 # Design: add-imported-activity-partial-proposal
 
+Segunda versão (2026-12-27), depois do DoR NOT READY sobre `5395569c` (registro em `proposal.md`).
+Premissa da simplificação: o estado fica só no `TreinoPlanejado`, e quem diz se haveria vínculo é o
+próprio motor de conciliação. Saem a regra de cópias por similaridade, o marcador no realizado e o
+travamento do realizado.
+
 ## D1. A proposta é derivada na leitura
 
-Sem tabela de propostas e sem escrita na importação: `GET /api/v1/atletas/me/treinos/hoje` calcula. Isso
-garante A4 por construção e cobre as três fontes, inclusive o Strava, que não concilia na entrada.
+Sem tabela e sem escrita na importação: `GET /api/v1/atletas/me/treinos/hoje` calcula (A4 por
+construção; cobre FIT, intervals.icu e Strava). O GET continua sem escrita.
 
 Há proposta quando, ao mesmo tempo:
 
-1. o planejado visível de hoje está `PENDENTE` e tem duração prescrita maior que zero;
-2. há avulso de hoje pelas regras do "Concluí" (`avulsoElegivel`: sem vínculo, não cancelado, tipo
-   compatível, não triado por humano como `NAO_PLANEJADO`);
-3. o avulso é importado (`fonteDados` diferente de registro manual);
-4. o score dele contra o planejado é menor que 0,80;
-5. a fração (D2) está entre 0,150 e 0,850, inclusive;
-6. nem o avulso nem uma cópia dele (D6) teve a proposta recusada ou confirmada.
+1. o planejado visível de hoje está `PENDENTE`, tem duração prescrita maior que zero e
+   `partialProposalDismissedAt` nulo;
+2. o dia tem **exatamente uma** atividade não cancelada de tipo compatível, contando as vinculadas e
+   as manuais;
+3. essa atividade está sem vínculo, é importada (`fonteDados` não nulo, diferente de `MANUAL` e de
+   `IA_GERADO`) e não foi triada por humano como `NAO_PLANEJADO`;
+4. a fração (D2) está entre 0,150 e 0,850, inclusive;
+5. o motor **não a vincularia**: a decisão calculada sem gravar, sobre os candidatos do
+   `CandidateSelector`, não é `VINCULADO_AUTOMATICO`.
 
-Reusar `avulsoElegivel` com os filtros 3 a 6 antes da escolha, para a recusada não esconder a segunda.
+O item 2 é o que impede propor o aquecimento de uma corrida completa e contar duas vezes a corrida que
+chegou por duas fontes. Com duas ou mais atividades no dia não há proposta, e tudo segue como hoje.
+
+O item 5 usa o mesmo cálculo que grava: `ReconciliationDecisionExecutor` passa a ter `avaliar` (scores,
+motor e guarda de campos ausentes, sem efeito) e `executar` = `avaliar` + persistência. Assim valem o
+veto por distância ausente, o empate (`TIE_BREAK`) e os planejados vizinhos de ±1 dia.
 
 ## D2. Fração proposta
 
-`duração do realizado ÷ duração prescrita`, em segundos, 3 casas, HALF_UP. Vale também
-com etapas e com etapa única. No caso de 2026-12-26: 33,6 / 55 = 0,611. A distância não entra no cálculo.
+`duração do realizado ÷ duração prescrita`, em segundos, 3 casas, HALF_UP, também com etapas e com
+etapa única. No caso de 2026-12-26: 33,6 / 55 = 0,611. A distância não entra.
 
 ## D3. Contrato
 
-`TreinoHojeDto` ganha `propostaParcial` (nulo quando não há):
-`{ treinoRealizadoId, fracao, duracaoFeitaMin, distanciaKm }`. O planejado é o `treinoPlanejadoId` que o
-DTO já traz. O GET continua sem escrita.
+`TreinoHojeDto` ganha `partialProposal` (nulo quando não há):
+`{ activityId, fraction, doneDurationMin, distanceKm }`. O planejado é o `id` do DTO.
 
-| Operação | Corpo | 200 | 422 / 409 |
-|---|---|---|---|
-| `POST .../parcial/proposta/confirmar` | `{ treinoPlanejadoId, treinoRealizadoId, fracao }` | `PARCIAL`; repetir a mesma confirmação é idempotente | 422: proposta não vale mais; 409: o planejado de hoje ou a fração mudou |
-| `POST .../parcial/proposta/recusar` | `{ treinoRealizadoId }` | sem aquela proposta; idempotente | 422: não é avulso de hoje do próprio atleta |
-| `POST .../parcial/proposta/exibida` | `{ treinoRealizadoId }` | grava a primeira exibição; idempotente | 422: idem |
+Prefixo `/api/v1/atletas/me/treinos/hoje/partial-proposal`, papéis ATLETA/ADMIN, `atletaId` do token.
+Todas devolvem `TreinoHojeDto` e travam o planejado de hoje como o "Concluí"
+(`travarPlanejadoDeHoje`). Só o planejado é travado e gravado.
 
-Prefixo `/api/v1/atletas/me/treinos/hoje`. Papéis ATLETA/ADMIN; `atletaId` vem do token. Os ids do
-cliente só valem se saírem das consultas do próprio atleta e tenant.
+| Operação | Corpo | 200 | 409 | 422 |
+|---|---|---|---|---|
+| `POST /confirm` | `{ plannedWorkoutId, activityId, fraction }` | grava `PARCIAL`, fração e `partialConfirmedAt`; repetir com o mesmo planejado e fração devolve o mesmo estado | o planejado de hoje é outro, ou a atividade ou a fração da proposta mudaram | não há mais proposta (inclui `PERDIDO`, `REALIZADO`, segunda atividade no dia) |
+| `POST /dismiss` | `{ plannedWorkoutId }` | grava `partialProposalDismissedAt`; idempotente | o planejado de hoje é outro | sem treino hoje, ou planejado fora de `PENDENTE` |
+| `POST /shown` | `{ plannedWorkoutId }` | grava a primeira exibição; idempotente | o planejado de hoje é outro | sem treino hoje |
 
-O confirmar recalcula a proposta sob o lock do "Concluí": planejado primeiro, depois o realizado
-(`travarPlanejadoDeHoje`, `travarAvulsoAindaLivre`). O `POST .../parcial` manual não muda.
+O `POST .../parcial` manual não muda.
 
 ## D4. Persistência
 
-Migration aditiva em `tb_treino_realizado` (próximo número livre; hoje V128), todas nulas:
-
-- `parcial_proposto_em`: primeira exibição (métrica);
-- `parcial_recusado_em`: recusa (A3);
-- `parcial_confirmado_em` e `parcial_planejado_id`: confirmação, e qual planejado a recebeu (retry, D6).
-
-`TreinoRealizado` não tem `@Version` nem `@DynamicUpdate`, e o re-sync do Strava salva a entidade que
-carregou antes (`StravaActivityServiceImpl.java:272-284`). Para não apagar os marcadores, eles são
-`updatable = false` e só mudam por update condicional dedicado. Nada no enum.
+Migration aditiva em `tb_treino_planejado` (próximo número livre; hoje V128), três colunas
+`timestamp` nulas: `partial_proposal_shown_at`, `partial_proposal_dismissed_at`,
+`partial_confirmed_at`. Sem FK nova, sem enum, sem backfill. O planejado tem `@Version`, então escrita
+concorrente falha em vez de sobrescrever. `partial_confirmed_at` distingue o parcial confirmado do
+declarado.
 
 ## D5. Tela
 
 Cartão acima das ações em `AthleteWorkoutPage`: "Seu relógio registrou 34 de 55 min (61%)", com
-"Confirmar" e "Não registrar como parcial". Ao renderizar, o front chama `exibida`. Enquanto o cartão existe, "Concluí o treino", "Fiz só uma parte" e o
-pulo continuam. Depois de confirmar, vale o estado "Feito em parte" que já existe.
+"Confirmar" e "Não registrar como parcial". Ao mostrar o cartão o front chama `shown` e ignora erro
+dessa chamada. Em 409 ou 422 de `confirm` ou `dismiss`, o front recarrega o treino e mostra a
+mensagem. "Concluí o treino", "Fiz só uma parte" e o pulo continuam. Depois de confirmar vale o estado
+"Feito em parte" que já existe.
 
-## D6. Atividade confirmada sai da conciliação automática
+## D6. O dia confirmado sai da conciliação automática
 
-Sem isso, o scheduler do dia seguinte reconcilia a mesma atividade na janela de ±1 dia, e um treino curto
-vizinho pode receber score ≥ 0,80: a mesma corrida contaria duas vezes na aderência.
+Se há planejado do atleta na data da atividade, de tipo compatível, com `partialConfirmedAt`
+preenchido, `CandidateSelector` devolve lista vazia. A atividade sai como `NAO_PLANEJADO` e não se
+vincula a vizinho. Cobre a cópia que chega depois, sem regra de similaridade, nos três caminhos
+automáticos. O vínculo manual do treinador não usa o seletor e não muda.
 
-- O descarte fica no `ReconciliationDecisionExecutor`, por onde os três caminhos passam. Antes de gravar,
-  ele trava a linha do realizado e relê o marcador no banco; filtrar a entidade já carregada não basta,
-  porque o `FitWorkoutReconciler` a lê sem lock (`:43-56`). Não altera o `reconciliationStatus`.
-- **Cópias:** mesmo atleta e data, duração e distância dentro de ±5%, a regra de
-  `ActivityDedupServiceImpl.saoSimilares`. Recusa e confirmação valem para elas, importadas antes ou depois.
+Corrida entre confirmar e conciliar: a proposta só existe quando o motor não vincularia, e o
+`confirm` refaz o cálculo. Uma conciliação em voo sobre os mesmos dados chega à mesma decisão de não
+vincular.
 
-A atividade continua visível na lista de pendentes do treinador (limite já declarado no N11).
+## Limites aceitos
+
+- Atleta com duas fontes importando a mesma corrida, ou com aquecimento separado, não recebe proposta.
+- Recusar vale para o planejado, não para a atividade.
+- Se a corrida completa sincronizar depois de o atleta confirmar o aquecimento, o dia fica `PARCIAL`;
+  o treinador corrige.
+- Conciliação em voo enquanto o treinador edita o plano pode vincular um vizinho (janela de uma
+  transação).
 
 ## Alternativas descartadas
 
 - Aplicar o parcial sozinho na importação: recusado pelo fundador (EMENDA-1).
 - Baixar o corte de vínculo: vincular marca `REALIZADO`, não parcial.
-- Gravar a proposta na importação: estado a manter em três caminhos e a invalidar quando o plano muda.
+- Gravar a proposta na importação: estado em três caminhos, a invalidar quando o plano muda.
+- Marcador no realizado com cópias por ±5% (primeira versão): travamento cruzado, sobrescrita pelo
+  re-sync do Strava e risco de juntar duas corridas distintas.

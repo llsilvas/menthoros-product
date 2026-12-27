@@ -6,11 +6,9 @@
 **Decisões:** EMENDA-1 (fundador, 2026-12-27): a importação propõe o parcial e o atleta confirma; fundador, 2026-12-27, sessão Claude Code: proposta só no dia, cobertura de 15% a 85%, fração por duração, card do treinador em change separada e anterior
 **Evidências:** HND-importacao-propoe-parcial-20261227, EV-20261227-538, EV-20261227-539, GAP-191 (registro do atleta, fora do G5; o handoff o lista como gap, mas o verificador recusa gap em change sem iniciativa)
 
-**IMPLEMENTATION_AUTHORIZATION:** NOT_GRANTED (autoriza só a spec; implementação e deploy não).
-
-**Momento:** não entra em implementação antes de 3 a 4 semanas de uso da declaração manual em produção
-(desde 24/25-12-2026): reavaliar a partir de 2027-01-14, com o dado de parciais declarados e órfãs sem
-registro. `fix-coach-partial-workout-state` sai antes.
+**IMPLEMENTATION_AUTHORIZATION:** GRANTED (fundador, 2026-12-27, "implemente agora"). Substitui a
+espera até 2027-01-14 para reavaliar com dado de produção. Não autoriza deploy em produção.
+`fix-coach-partial-workout-state` já foi mergeada.
 
 ## Why
 
@@ -27,9 +25,9 @@ pendente no mesmo dia, 2 cobrindo de 15% a 85% da duração prescrita, zero `PAR
 
 - A tela do treino do dia passa a mostrar uma **proposta de execução parcial** quando há atividade
   importada de hoje, sem vínculo, que cobre parte do prescrito. A proposta traz a fração já calculada.
-- O atleta **confirma** (grava `PARCIAL` + fração, sem criar realizado) ou **recusa** (nada muda no
-  planejado nem na atividade; a proposta daquela atividade não volta).
-- A conciliação automática passa a ignorar a atividade cujo parcial foi confirmado, e as cópias dela.
+- O atleta **confirma** (grava `PARCIAL` + fração, sem criar realizado) ou **recusa** (status e atividade
+  não mudam; a proposta daquele planejado não volta).
+- A conciliação automática não vincula atividade de um dia cujo parcial foi confirmado.
 
 ### Emenda a `fix-athlete-partial-execution`
 
@@ -62,19 +60,21 @@ fração (percentual) pelo treinador (Q8; o card "Feito em parte" está em `fix-
 - **A2.** When o atleta confirma, Then o planejado fica `PARCIAL` com a fração exibida, o dia vale essa
   fração na aderência diária, semanal e de 4 semanas, como o parcial declarado, e nenhum
   `TreinoRealizado` é criado nem vinculado.
-- **A3.** When o atleta recusa, Then planejado e atividade não mudam de estado, a proposta daquela
-  atividade não reaparece depois de recarregar, e "Concluí o treino", "Fiz só uma parte" e o pulo seguem
+- **A3.** When o atleta recusa, Then o status do planejado e a atividade não mudam, a proposta daquele
+  planejado não reaparece depois de recarregar, e "Concluí o treino", "Fiz só uma parte" e o pulo seguem
   disponíveis como hoje.
-- **A4.** Sem confirmação do atleta o planejado nunca vira `PARCIAL`: importação (intervals.icu, FIT,
-  Strava), scheduler e fechamento semanal não aplicam a proposta.
-- **A5.** Não há proposta para cobertura abaixo de 15% ou acima de 85%, atividade de outro dia, registro manual, treino `REALIZADO`, `CONCLUIDO`,
-  `PARCIAL` ou `PERDIDO`, atividade sem planejado compatível no dia, atividade já vinculada ou que o
-  motor vincularia sozinho (score ≥ 0,80), nem atividade triada por humano como não planejada.
+- **A4.** Sem confirmação do atleta o planejado nunca vira `PARCIAL` pela proposta: importação
+  (intervals.icu, FIT, Strava), scheduler e fechamento semanal não a aplicam.
+- **A5.** Não há proposta com cobertura abaixo de 15% ou acima de 85%, atividade de outro dia, registro
+  manual, atividade vinculada, atividade que o motor vincularia, atividade triada por humano como não
+  planejada, **duas ou mais atividades compatíveis no dia**, proposta já recusada, ou planejado fora de
+  `PENDENTE`.
 - **A6.** Depois de confirmar, o volume do dia é o mesmo de antes (a corrida conta uma vez, como avulsa),
-  a conciliação automática não vincula aquela atividade a nenhum planejado, e o treinador continua
-  podendo levar o parcial a `PERDIDO`. Vale também para cópia da mesma corrida vinda de outra fonte.
-- **A7.** When o planejado de hoje muda entre a exibição e a confirmação, Then a confirmação é recusada e
-  nenhum treino fica `PARCIAL`.
+  a conciliação automática não vincula atividade daquele dia a planejado algum, inclusive cópia vinda de
+  outra fonte, e o treinador continua podendo levar o parcial a `PERDIDO`.
+- **A7.** When o planejado de hoje é outro, ou a atividade ou a fração da proposta mudaram entre a
+  exibição e a confirmação, Then a confirmação é recusada (409, ou 422 se não há mais proposta) e nada
+  vira `PARCIAL`.
 
 ## Métrica de sucesso
 
@@ -87,28 +87,27 @@ fração (percentual) pelo treinador (Q8; o card "Feito em parte" está em `fix-
 
 ## Impact
 
-- **Backend:** `AtletaTreinoHojeService` (proposta, confirmar, recusar), `TreinoHojeDto` (campo novo,
-  aditivo), três endpoints `/me/*`, migration aditiva em `tb_treino_realizado`, filtro na conciliação.
-- **Front:** `AthleteWorkoutPage` e o cliente da API.
-- **Capability:** `athlete-workout-execution`.
+- **Backend:** `AtletaTreinoHojeService`, `TreinoHojeDto` (campo novo, aditivo), três endpoints `/me/*`,
+  migration aditiva em `tb_treino_planejado`, `ReconciliationDecisionExecutor` (cálculo separado da
+  gravação) e `CandidateSelector`.
+- **Front:** `AthleteWorkoutPage`, `useTodayWorkout`, cliente da API e E2E.
+- **Capability:** `athlete-workout-execution` (ainda não consolidada em `openspec/specs/`).
 - **Deploy:** backend antes do front; o campo é aditivo.
-- **Rollback:** reverter o front esconde a proposta; as colunas novas são nulas e podem ficar. `PARCIAL`
-  já confirmado é igual ao declarado e permanece.
+- **Rollback:** reverter o front esconde a proposta. Reverter o backend remove a exclusão de D6; o que
+  já foi confirmado continua sem vínculo, porque a proposta só existe quando o motor não vincularia. As
+  colunas nulas podem ficar.
+- **Desvio declarado:** os campos em português de `TreinoPlanejado` não são renomeados nesta change
+  (ADR-0007): a entidade inteira é legado e o rename quebraria o contrato do front.
 
 ## Riscos e mitigações
 
 - **O atleta toca "Concluí o treino" com a proposta na tela** e o treino de 60% vira `REALIZADO`
   (comportamento atual, D22 da change anterior). Mitigação: a proposta fica acima das ações (D5).
-- **A mesma corrida chega por duas fontes** (FIT e Strava têm `externalId` diferentes, e a deduplicação
-  entre fontes só existe no baseline): recusa e confirmação valem para as cópias, pela regra de ±5% (D6).
-  Cópia que difira mais que isso escapa.
-- **Concorrência com a conciliação e com o re-sync do Strava** pode vincular a atividade confirmada ou
-  apagar o marcador. Mitigação em D4 e D6, com teste concorrente.
-- **Vínculo manual do treinador:** ligar a atividade confirmada ao **mesmo** planejado promove a
-  `REALIZADO` (já é assim); ligá-la a **outro** planejado conta a corrida duas vezes na aderência. Limite
-  declarado.
-- **Poucos casos** (2 em 60 dias): a métrica pode não ser conclusiva; o custo é contido por derivar a
-  proposta na leitura, sem rotina nova.
+- **Duas fontes importando a mesma corrida** deixam o atleta sem proposta (limite aceito em `design.md`;
+  preferido a contar a corrida duas vezes).
+- **Vínculo manual do treinador:** ligar a atividade confirmada ao mesmo planejado promove a `REALIZADO`
+  (já é assim); ligá-la a outro conta a corrida duas vezes na aderência. Limite declarado.
+- **Poucos casos** (2 em 60 dias): a métrica pode não ser conclusiva; o custo é contido.
 
 ## Open Questions & Assumptions
 
@@ -120,10 +119,8 @@ Decididas pelo fundador em 2026-12-27:
 - **Prazo:** só no dia. Quem sincroniza depois de fechar o app não vê a proposta (limite aceito).
 - **Ordem:** o card do treinador sai antes; esta proposta espera o dado da declaração manual.
 
-| # | Questão em aberto | Recomendação | Quem responde | Bloqueia implementar? |
-|---|---|---|---|---|
-| OQ4 | Duas atividades compatíveis no dia: qual propor? Recusada a primeira, propor a segunda? | a de maior score, mesmo desempate do "Concluí" (`AtletaTreinoHojeServiceImpl.java:164-168`); a segunda pode ser proposta | engenharia, no DoR | não |
-| OQ5 | Duas atividades que somadas cobrem o treino (corrida interrompida) | não somar | fundador | não |
+OQ4 e OQ5 (duas atividades no dia) foram resolvidas pelo desenho revisado: com duas ou mais não há
+proposta.
 
 **Hipótese (não é critério):** atividade que cobre só parte do prescrito é minoria (2 curtas contra 65
 órfãs em 60 dias).
@@ -135,6 +132,9 @@ sozinha); a data da atividade é a do fuso do atleta, como o "Concluí" já assu
 
 Backend `7ab7b6f`, front `c9cdb30`, ambos `develop` em 2026-12-27.
 
+- `CandidateSelector` só é usado pelos três caminhos automáticos (`7ab7b6f`):
+  `DailyActivitySyncSchedulerImpl.java:156`, `IntervalsIcuActivityPersister.java:75`,
+  `FitWorkoutReconciler.java:55`.
 - Cortes 0,80 / 0,50 e `ORPHANED` sem candidato: `MatchingDecisionEngineImpl.java:18-20,51-84`;
   `ReconciliationDecisionExecutor.java:124-143`.
 - Pesos 0,45 / 0,35 / 0,20 e componente zerado acima de 35% de desvio: `MatchingScoreCalculatorImpl.java:18-20,56-106`.
@@ -155,3 +155,11 @@ Backend `7ab7b6f`, front `c9cdb30`, ambos `develop` em 2026-12-27.
 - **Adversarial (Codex):** `needs-attention`, quatro achados altos, todos incorporados: corrida com a
   conciliação e com o re-sync (D4, D6), confirmação sem identificar o planejado (D3, A7), cópia entre
   fontes (D6). O desenho revisado não passou por segunda rodada.
+
+## DoR (2026-12-27)
+
+- **NOT READY** sobre `5395569c` (backend `7ab7b6f`, front `1a94eda`): Codex (7 Major) e duas passadas do
+  `spec-reviewer` (2 Critical e 4 Major; 5 Major). Achados: corrida completa ignorada e aquecimento
+  proposto; corrida contada duas vezes por cópia; "score < 0,80" diferente de "o motor não vincularia";
+  ordem de lock invertida; atividade Strava invisível ao treinador, ao contrário do afirmado; A7 maior que
+  o desenho; scheduler só de atletas com Strava. Respondidos pela segunda versão do `design.md`.
