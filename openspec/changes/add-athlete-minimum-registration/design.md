@@ -35,8 +35,8 @@ mensagem só. A carteira já carrega as entidades (`CoachDashboardServiceImpl.ja
 
 ## D3. Banco
 
-Nova migration (próximo número livre; `V127` é a última): `DROP NOT NULL` em `objetivo` (já aceita nulo
-pelas migrations; é idempotente). Na entidade, `objetivo` perde `nullable = false`. `nivel_experiencia`
+Nova migration (próximo número livre; `V127` é a última): `DROP NOT NULL` em `objetivo` (`NOT NULL` em
+produção, embora as migrations não o declarem). Na entidade, `objetivo` perde `nullable = false`. `nivel_experiencia`
 segue obrigatório. Em `tb_perfil_onboarding_atleta`: `data_nascimento`, `sexo`, `peso_kg`, `altura_cm`,
 `dia_preferido_longo`, `athlete_version`, `coach_divergences`, todas nuláveis. Em `tb_atleta`, para a
 métrica: `created_pending boolean not null default false` e `registration_completed_at timestamptz`,
@@ -105,8 +105,8 @@ treinador ver o que está sendo gravado. A carteira mostra o chip "Cadastro pend
 
 Vale em toda conclusão feita pelo atleta, inclusive a de um onboarding já `COMPLETO`. Objetivo e dias: o
 rascunho sobrescreve e cada campo que diferir vai para `coach_divergences jsonb` (`field`,
-`previousValue`, `athleteValue`), devolvido no perfil do atleta para o treinador. A lista é limpa quando
-um `PUT` **muda o valor** de objetivo ou dias, ou por
+`previousValue`, `athleteValue`), devolvido no perfil do atleta para o treinador. A limpeza é **por campo**:
+um `PUT` que muda o valor de objetivo ou de dias remove só a divergência daquele campo. Tudo é limpo por
 `POST /api/v1/atletas/{id}/onboarding/divergences/ack` ("Vi", `TECNICO`/`ADMIN`, `@RequireTenant`).
 
 O nível não entra: o atleta não o informa (DEC-8).
@@ -115,7 +115,9 @@ O nível não entra: o atleta não o informa (DEC-8).
 
 A pergunta já existe (`OnboardingRotinaStep.tsx`, `maiorTreinoRecenteKm`, opcional). O perfil do atleta
 para o treinador passa a devolver o valor do onboarding e a mostrá-lo junto do nível. Sem sugestão
-automática de nível.
+automática de nível. A fonte é `tb_perfil_onboarding_atleta.maior_treino_recente_km`, que permanece
+depois da conclusão (`PerfilOnboardingAtleta.java:66-67`), na linha que o perfil do treinador já lê para o
+relógio (`CoachAthleteProfileServiceImpl.java:225-227`).
 
 ## D9. Estado do convite (DEC-5)
 
@@ -127,7 +129,8 @@ preenchimento" (já tem acesso).
 ## Testes
 
 Backend: criação mínima (o payload envia `temLesao=false`); conclusão pelo atleta não muda o
-nível, mesmo se enviado; `POST` sem nível grava `INICIANTE`; `PUT` sem objetivo ou dias não limpa a divergência; `ack` limpa e respeita o tenant; `PUT` com nulos preserva; geração com 1 e 2 faltantes;
+nível, mesmo se enviado; `POST` sem nível grava `INICIANTE`; `PUT` sem objetivo ou dias não limpa a divergência;
+com divergência nos dois, mudar só o objetivo mantém a dos dias; `ack` limpa e respeita o tenant; `PUT` com nulos preserva; geração com 1 e 2 faltantes;
 conclusão sem cada obrigatório; conflito com edição **entre** dois salvamentos; confirmação; gravação
 não relacionada no atleta não gera 409; isolamento de tenant e posse no endpoint novo.
 Front: diálogo só com nome e e-mail; payload sem vazios; chip da carteira; guarda de rota; tela de

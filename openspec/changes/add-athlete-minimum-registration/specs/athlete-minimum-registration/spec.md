@@ -65,6 +65,10 @@ atleta e mostrar a divergência até o treinador revisá-la.
 - **WHEN** há divergência e o treinador salva só o nome
 - **THEN** o aviso permanece
 
+#### Scenario: Revisão de um dos campos
+- **WHEN** há divergência de objetivo e de dias e o treinador muda só o objetivo
+- **THEN** o aviso dos dias permanece
+
 ### Requirement: Estado do convite na pendência
 O sistema SHALL mostrar na carteira, para cada atleta pendente, se não foi convidado, se o aceite está
 pendente, se o convite expirou ou se falta o preenchimento.

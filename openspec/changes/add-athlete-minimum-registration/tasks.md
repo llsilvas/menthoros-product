@@ -23,7 +23,7 @@ Validação de cada bloco: backend `./mvnw clean verify`; frontend `npm run lint
 - [ ] 3.2 `GET .../onboarding/current-data`, com testes de tenant e posse
 - [ ] 3.3 Conclusão exige obrigatórios e não sobrescreve com nulo (CA3)
 - [ ] 3.4 Conflito por `version` com `code REGISTRATION_CHANGED` e `seenVersion`, lesão incluída (CA6)
-- [ ] 3.5 Precedência e `coach_divergences`; perfil do coach devolve; `PUT` que muda objetivo ou dias e `ack` limpam (CA8)
+- [ ] 3.5 Precedência e `coach_divergences`; perfil do coach devolve; `PUT` limpa só a divergência do campo que mudou e `ack` limpa todas (CA8)
 - [ ] 3.6 Conclusão e rascunho do atleta sem nível; perfil do coach devolve o maior treino recente (CA10)
 
 ## 4. Frontend — treinador (D7)
@@ -48,4 +48,4 @@ Validação de cada bloco: backend `./mvnw clean verify`; frontend `npm run lint
 - [ ] V1 (antes do deploy em produção) Cronometrar o cadastro atual de um atleta pelo treinador — produção, front
 - [ ] V2 CA2: criar atleta mínimo, convidar com e-mail de teste, aceitar, ser levado ao onboarding — ambiente de testes, front + backend
 - [ ] V3 Cronometrar o cadastro mínimo depois do deploy — produção, front
-- [ ] V4 Fração dos atletas criados após o deploy, pendentes na criação, que concluíram em 48h (`created_pending` e `registration_completed_at`, contando desde a criação e desde o envio do convite; contar também os que saíram da pendência sem nascimento ou dia longo, Q7) — produção, banco, 14 dias após o deploy
+- [ ] V4 Fração dos atletas criados após o deploy, pendentes na criação, que concluíram em 48h (`created_pending` e `registration_completed_at`, contando desde a criação e desde o envio do convite; contar também os que saíram da pendência sem nascimento ou dia longo, Q7, e quantos têm `maior_treino_recente_km` preenchido, DEC-9) — produção, banco, 14 dias após o deploy
