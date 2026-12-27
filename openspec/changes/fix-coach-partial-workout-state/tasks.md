@@ -2,13 +2,13 @@
 
 ## 1. Frontend
 
-- [ ] 1.1 Perfil: `PARCIAL` em `estadoDeExecucao` (rótulo e ícone novos), no ícone de
+- [x] 1.1 Perfil: `PARCIAL` em `estadoDeExecucao` (rótulo e ícone novos), no ícone de
       `TreinoPlanejadoCard` e no tipo de `AtletaPerfilCoach`, com teste de texto e ícone (A1, A4).
-- [ ] 1.2 Planos: `PARCIAL` em `TreinoCard` e em `DetalheTreinoDialog`, com teste usando
+- [x] 1.2 Planos: `PARCIAL` em `TreinoCard` e em `DetalheTreinoDialog`, com teste usando
       `statusTreino: { value: 'PARCIAL', label: 'Parcial' }`; o teste confere que "Realizado" e "Perdido"
       continuam (A2, A4).
-- [ ] 1.3 Cadeado: `PARCIAL` em `ROTULO_EXECUCAO` de `watchChannel.ts`, com teste (A3).
-- [ ] 1.4 Validar: `npm run lint && npm run test:run && npm run build`.
+- [x] 1.3 Cadeado: `PARCIAL` em `ROTULO_EXECUCAO` de `watchChannel.ts`, com teste (A3).
+- [x] 1.4 Validar: `npm run lint && npm run test:run && npm run build`.
 
 ## Validação pós-deploy
 
