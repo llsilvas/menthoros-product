@@ -3,7 +3,7 @@
 **Tamanho:** M · **Trilha:** Full (backend + front; contrato da API; migration aditiva; escrita de estado de execução)
 **Iniciativa:** nenhuma — caso de produção posterior à foto do G5 (2026-12-07)
 **Gaps:** nenhum
-**Decisões:** EMENDA-1 (fundador, 2026-12-27): a importação propõe o parcial e o atleta confirma; fundador, 2026-12-27, sessão Claude Code: proposta só no dia, cobertura de 15% a 85%, fração por duração, card do treinador em change separada e anterior
+**Decisões:** EMENDA-1 (fundador, 2026-12-27): a importação propõe o parcial e o atleta confirma; fundador, 2026-12-27, sessão Claude Code: proposta só no dia, cobertura de 15% a 85%, fração por duração, card do treinador em change separada e anterior; fundador, 2026-12-27: passada do Codex dispensada na segunda versão (limite de uso da conta até 12:49)
 **Evidências:** HND-importacao-propoe-parcial-20261227, EV-20261227-538, EV-20261227-539, GAP-191 (registro do atleta, fora do G5; o handoff o lista como gap, mas o verificador recusa gap em change sem iniciativa)
 
 **IMPLEMENTATION_AUTHORIZATION:** GRANTED (fundador, 2026-12-27, "implemente agora"). Substitui a
@@ -165,3 +165,5 @@ Backend `7ab7b6f`, front `c9cdb30`, ambos `develop` em 2026-12-27.
   proposto; corrida contada duas vezes por cópia; "score < 0,80" diferente de "o motor não vincularia";
   ordem de lock invertida; atividade Strava invisível ao treinador, ao contrário do afirmado; A7 maior que
   o desenho; scheduler só de atletas com Strava. Respondidos pela segunda versão do `design.md`.
+- **READY** sobre `bc8a5f86` (`spec-reviewer`, depois de duas correções). Codex não rodou sobre a segunda
+  versão: dispensado pelo fundador.
