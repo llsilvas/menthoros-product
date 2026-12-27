@@ -14,6 +14,7 @@ conclusão do onboarding não grava evento) com o diálogo aberto, salvar qualqu
 ## What Changes
 
 1. No `PUT`, campo ausente ou nulo preserva o valor atual, inclusive `temLesao`, e-mail e descrição da lesão.
+   Única exceção: o dia longo que ficar fora dos dias novos é limpo (CA4).
 2. O diálogo de edição envia só o que o treinador alterou (e `nome`).
 3. O `POST` não muda.
 
@@ -28,6 +29,9 @@ conclusão do onboarding não grava evento) com o diálogo aberto, salvar qualqu
 - **CA4:** Dado um `PUT` que muda os dias e deixa o dia longo atual fora deles, então o dia longo é limpo.
 - **CA5:** Dado o treinador, quando apaga o e-mail no diálogo, então o e-mail é enviado vazio e gravado
   vazio, como hoje.
+- **CA6:** Dado um atleta sem lesão ativa que tem descrição gravada, quando chega um `PUT` sem `temLesao` nem
+  descrição, então a descrição e o histórico não mudam.
+- **CA7:** Dado um `PUT` com `objetivo` em branco, então ele é recusado (400), como hoje.
 
 ## Non-goals
 
