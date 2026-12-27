@@ -19,16 +19,8 @@ mensagem só. A carteira já carrega as entidades (`CoachDashboardServiceImpl.ja
 
 - `POST`: `nome`, `email` e `temLesao` obrigatórios. `objetivo`, `nivelExperiencia`,
   `diasDisponiveis` opcionais; nível ausente é gravado `INICIANTE` (DEC-8). Objetivo em branco vira nulo.
-- `PUT`: e-mail continua opcional (há 1 atleta sem e-mail). Para `objetivo`, `nivelExperiencia`,
-  `diasDisponiveis`, `diaPreferidoLongo`, `dataNascimento`, `sexo`, `pesoKg` e `alturaCm`,
-  **nulo ou vazio preserva o valor atual**. Motivo: o treinador que abriu o diálogo antes de o atleta
-  concluir apagaria a resposta dele ao salvar. Custo: a API não limpa esses campos — a tela também não
-  limpa hoje, porque os exige.
-- Nulo preservado não basta contra formulário velho: o diálogo reenvia tudo o que está preenchido. Por
-  isso o front manda no `PUT` **só os campos alterados** (mais `nome` e `temLesao`), sem mesclar com o
-  atleta carregado (`CoachAthletesPage.tsx:278`, `useCrud.ts:66-81`).
-- Quando o `PUT` altera os dias e o dia longo atual fica fora deles, o dia longo é limpo (hoje o diálogo
-  já o limpa, e a preservação desfaria isso).
+- `PUT`: a preservação de campos ausentes e o envio só do alterado vêm de
+  `fix-athlete-update-preserves-fields`. E-mail continua opcional na edição (há 1 atleta sem e-mail).
 - `AtletaOutputDto.idade` passa de `int` para `Integer`: sem nascimento, hoje sai `0`.
 - O e-mail obrigatório só no `POST` é regra do serviço ou grupo de validação, não `@NotBlank` no record.
 - Schema do Swagger deixa de marcar peso, altura, objetivo, nível e dias como obrigatórios.
@@ -38,12 +30,13 @@ mensagem só. A carteira já carrega as entidades (`CoachDashboardServiceImpl.ja
 Nova migration (próximo número livre; `V127` é a última): `DROP NOT NULL` em `objetivo` (`NOT NULL` em
 produção, embora as migrations não o declarem). Na entidade, `objetivo` perde `nullable = false`. `nivel_experiencia`
 segue obrigatório. Em `tb_perfil_onboarding_atleta`: `data_nascimento`, `sexo`, `peso_kg`, `altura_cm`,
-`dia_preferido_longo`, `athlete_version`, `coach_divergences`, todas nuláveis. Em `tb_atleta`, para a
+`dia_preferido_longo`, `athlete_base jsonb`, `coach_divergences`, todas nuláveis. Em `tb_atleta`, para a
 métrica: `created_pending boolean not null default false` e `registration_completed_at timestamptz`,
 gravada na primeira vez em que um atleta criado pendente deixa de estar.
 
-**Rollback:** um PR de backend. O nível nunca fica nulo, então o código anterior não quebra no cálculo de
-carga; a coluna `objetivo` relaxada permanece.
+**Deploy e rollback:** publicar o backend antes do front; reverter o front antes do backend, porque o
+backend anterior recusa a criação mínima. O nível nunca fica nulo, então o cálculo de carga anterior não
+quebra; a coluna `objetivo` relaxada permanece.
 
 ## D4. Nulos nos consumidores
 
@@ -60,12 +53,14 @@ Sem tela nova: `/athlete/onboarding` é a tela dedicada. ADR-0002 mantido — tu
   `version`. A tela preenche o que o rascunho não tem. O `GET /onboarding` não muda (204 sem rascunho).
 - O atleta não vê o nível: o passo "Você" perde "Há quanto tempo você corre?" e a conclusão perde a
   linha "Experiência"; `current-data` e o rascunho não devolvem nível para `ATLETA`, e o enviado por ele é
-  ignorado. O proxy do treinador mantém a pergunta.
+  ignorado, sem apagar o nível que o treinador tenha posto no rascunho. O proxy do treinador mantém a
+  pergunta.
 - Passo "Você" ganha nascimento, sexo, peso e altura; "Rotina" ganha o dia do treino longo. Nascimento e dia longo
   obrigatórios (DEC-4); peso e altura opcionais, com aviso do que o motor perde sem eles.
 - Conclusão: o servidor exige marca, objetivo, dias, nascimento e dia longo contido nos dias
-  (400/422 listando o que falta), valendo o rascunho ou, na falta dele, o valor do atleta. Os opcionais
-  e `volumeSemanalMax` só sobrescrevem quando não nulos. A regra de lesão (`:315-321`) não muda.
+  (422 listando o que falta), valendo o rascunho ou, na falta dele, o valor do atleta. Os opcionais
+  e `volumeSemanalMax` só sobrescrevem quando não nulos. A regra de lesão (`:315-321`) continua valendo,
+  e passa a não gravar descrição, data ou histórico vazios, nem `temLesao` nulo, por cima de dado existente.
 - Guarda no front: atleta com `registrationPending` em `/athlete/home`, `/athlete/plan` ou
   `/athlete/workout/today` vai para `/athlete/onboarding`. As demais rotas ficam livres. Se `/me`
   falhar, não redireciona, mas mostra o erro com "tentar novamente" e o link do cadastro, para o atleta
@@ -78,18 +73,23 @@ atleta não é redirecionado e o onboarding continua disponível como hoje.
 
 Substitui a comparação por `updatedAt` (`:296-303`).
 
-- `version` = hash dos valores atuais de objetivo, dias, volume semanal, dia longo, nascimento,
-  sexo, peso, altura e **lesão** (`temLesao`, descrição, data e histórico).
-- A base é a `version` **que o atleta viu**: a tela a recebe de `current-data` e a envia no primeiro
-  salvamento; o servidor grava a recebida em `athlete_version`, não a corrente.
-- Na conclusão, com a linha travada: se a `version` atual difere da gravada e da `seenVersion` enviada no
-  corpo, 409 `DomainConflictCodeException` com `code = REGISTRATION_CHANGED`. Nada é gravado.
+- A base tem três partes, cada uma um hash: **dados** (objetivo, dias como conjunto ordenado, volume
+  semanal, dia longo, nascimento, sexo, peso, altura), **lesão** (`temLesao`, descrição, data e histórico)
+  e **nível**. A `version` que a API troca é a composição das três, opaca para o front.
+- A base é a `version` **que o atleta viu**: a tela a recebe de `current-data` e a envia no salvamento; o
+  servidor a grava em `athlete_base` **só quando ainda vazia**. Retomar o rascunho não a atualiza.
+- `seenVersion` só é enviada depois que a tela de conflito mostrou a diferença.
+- Na conclusão, com a linha travada: há conflito se a `version` atual difere da base e da `seenVersion`
+  (dados ou lesão; o nível só conta quando quem conclui é o treinador). Resposta 409
+  `DomainConflictCodeException` com `code = REGISTRATION_CHANGED`. Nada é gravado.
 - A tela busca os dados atuais, mostra o que difere do rascunho e oferece concluir de novo enviando a
   `seenVersion`. O atleta pode trocar a resposta antes.
-- Lesão: se o estado de lesão do atleta mudou desde a base, a conclusão **não grava** os campos de lesão,
-  mesmo confirmada. Assim uma liberação do treinador não é desfeita pelo rascunho antigo.
-- Rascunho sem `athlete_version` (anterior à migration; 0 em produção na leitura do handoff) pede a
+- Lesão: se a parte de lesão mudou desde a base, a conclusão **não grava** os campos de lesão, mesmo
+  confirmada, e a tela de conflito diz que o registro atual permanece.
+- Rascunho sem `athlete_base` (anterior à migration; 0 em produção na leitura do handoff) pede a
   confirmação uma vez.
+- **Trava:** `salvarRascunho`, a conclusão, o `ack` e o `PUT` que limpa divergência travam a linha do
+  atleta antes de ler o perfil de onboarding (mesmo padrão de `lockRow` + `refresh`, `:281-286`).
 
 Alternativa descartada: manter `updatedAt` comparando com a criação do rascunho — dispara por gravações
 que não tocam esses campos e não teria saída para o atleta.
@@ -105,7 +105,9 @@ treinador ver o que está sendo gravado. A carteira mostra o chip "Cadastro pend
 
 Vale em toda conclusão feita pelo atleta, inclusive a de um onboarding já `COMPLETO`. Objetivo e dias: o
 rascunho sobrescreve e cada campo que diferir vai para `coach_divergences jsonb` (`field`,
-`previousValue`, `athleteValue`), devolvido no perfil do atleta para o treinador. A limpeza é **por campo**:
+`previousValue`, `athleteValue`), devolvido no perfil do atleta para o treinador. Uma nova conclusão
+acrescenta ou atualiza a entrada do campo e nunca remove uma não revisada; `previousValue` é o que o
+treinador tinha antes da primeira. Dias são comparados como conjunto. A limpeza é **por campo**:
 um `PUT` que muda o valor de objetivo ou de dias remove só a divergência daquele campo. Tudo é limpo por
 `POST /api/v1/atletas/{id}/onboarding/divergences/ack` ("Vi", `TECNICO`/`ADMIN`, `@RequireTenant`).
 
@@ -115,7 +117,7 @@ O nível não entra: o atleta não o informa (DEC-8).
 
 A pergunta já existe (`OnboardingRotinaStep.tsx`, `maiorTreinoRecenteKm`, opcional). O perfil do atleta
 para o treinador passa a devolver o valor do onboarding e a mostrá-lo junto do nível. Sem sugestão
-automática de nível. A fonte é `tb_perfil_onboarding_atleta.maior_treino_recente_km`, que permanece
+automática de nível. O valor não depende de haver marca de relógio no perfil. A fonte é `tb_perfil_onboarding_atleta.maior_treino_recente_km`, que permanece
 depois da conclusão (`PerfilOnboardingAtleta.java:66-67`), na linha que o perfil do treinador já lê para o
 relógio (`CoachAthleteProfileServiceImpl.java:225-227`).
 

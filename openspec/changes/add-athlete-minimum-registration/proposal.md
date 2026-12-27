@@ -6,6 +6,8 @@
 `HND-adendo-cadastro-minimo-premissas-20261227`,
 `HND-adendo-cadastro-minimo-nivel-20261227` (`menthoros-brain/10-Product/Engineering Handoffs/sem-iniciativa/`); EV-20261227-540, EV-20261227-541; atende o GAP-192, não declarado acima porque nenhuma iniciativa do G5 o cobre
 
+**Depende de:** `fix-athlete-update-preserves-fields` (o `PUT` que preserva campos ausentes)
+
 ## Why
 
 O treinador só consegue cadastrar um atleta com nome, nascimento, sexo, peso, altura, objetivo, nível,
@@ -107,7 +109,8 @@ Quem é afetado: treinador (`TECNICO`/`ADMIN`) por `/coach/athletes` e `POST /ap
   informado com o valor atual e o rascunho é mantido.
 - **CA7 (A7):** Dado um atleta só com nome e e-mail, quando carteira, perfil (treinador), `/atletas`,
   Home, Plano e onboarding são abertos, então os dados vazios aparecem como "não informado" (ou "—") e
-  nenhuma tela ou cálculo de carga falha.
+  nenhuma tela ou cálculo de carga falha. Home e Plano são conferidos com um atleta com objetivo e dias e
+  sem dados físicos, porque o pendente é redirecionado (CA2).
 
 - **CA8 (DEC-3, DEC-7):** Dado um atleta com objetivo e dias já gravados, quando o próprio atleta conclui o
   onboarding informando valores diferentes, então valem os do atleta e o perfil para o treinador mostra
@@ -134,7 +137,7 @@ Quem é afetado: treinador (`TECNICO`/`ADMIN`) por `/coach/athletes` e `POST /ap
 
 - **Repos:** backend e front.
 - **API:** `POST /api/v1/atletas` passa a exigir e-mail e deixa de exigir objetivo, nível (padrão `INICIANTE`) e dias;
-  `PUT` preserva o valor atual quando esses campos e os físicos vêm nulos; carteira ganha `pendingFields`;
+  a preservação no `PUT` vem da change de que esta depende; carteira ganha `pendingFields`;
   `/users/me` ganha `registrationPending`; onboarding ganha campos, um `GET` de dados atuais e um `code` no 409.
 - **Schema:** `tb_atleta.objetivo` aceita nulo; `nivel_experiencia` segue obrigatório; colunas novas em
   `tb_perfil_onboarding_atleta` (incluindo as divergências) e duas de medição em `tb_atleta`.
@@ -156,7 +159,7 @@ Compass: Enabler — menos formulário para o treinador, dado de quem sabe, leit
 | Atletas ficam pendentes e ninguém cobra (cobrança ficou fora) | Pendência na carteira; medir as 48h; change própria se preciso |
 | Sem data de nascimento, as zonas de FC caem em FC máxima 180 (`Atleta.java:234-238`), valor não informado pelo atleta. Já é possível hoje pela API | Risco aceito nesta change (Q7, decisão adiada); disclosure de zona estimada é a change `fix-zone-estimated-disclosure` |
 | Sem dia do treino longo, o prompt usa `SABADO` mesmo que não esteja nos dias (`PlanoTreinoPromptBuilder.java:470-471`) | Risco aceito nesta change (Q7, decisão adiada) |
-| Plano degradado sem o treinador perceber: atleta pula os dados físicos e a pendência some | Q1, Q4 e Q7 |
+| Plano degradado sem o treinador perceber: atleta pula os dados físicos e a pendência some | Q4 e Q7 |
 | Experiente fica como iniciante porque o treinador não revisou o padrão: plano abaixo do nível | Campo já preenchido no diálogo, visível; maior treino recente no perfil; o treinador aprova o plano |
 | E-mail é único entre todas as assessorias; duplicado vira 409 genérico | Fora de escopo; agora o e-mail é obrigatório, então aparece mais |
 

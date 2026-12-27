@@ -42,12 +42,16 @@ exigir objetivo, dias, relógio, data de nascimento e dia do treino longo, sem s
 - **THEN** é recusada e o atleta permanece inalterado
 
 ### Requirement: Conflito entre treinador e atleta é informado
-O sistema SHALL recusar a conclusão quando um dado que ela gravaria foi alterado depois da criação do
-rascunho e o atleta ainda não viu o valor atual, preservando o rascunho.
+O sistema SHALL recusar a conclusão quando um dado que ela gravaria difere do que o atleta viu no primeiro
+salvamento do rascunho e ele ainda não viu o valor atual, preservando o rascunho.
 
 #### Scenario: Edição entre dois passos
 - **WHEN** o treinador muda o objetivo depois do primeiro passo e o atleta salva mais passos e conclui
 - **THEN** recebe o conflito com o valor atual, e nada é sobrescrito
+
+#### Scenario: Rascunho retomado
+- **WHEN** o treinador muda o objetivo depois do primeiro salvamento e o atleta retoma o rascunho e conclui
+- **THEN** recebe o conflito
 
 ### Requirement: Nível definido só pelo treinador
 O sistema SHALL mostrar e permitir definir o nível apenas ao treinador, e SHALL mostrar a ele o maior
