@@ -106,16 +106,19 @@ Criação: exige nome e e-mail (e a descrição, se marcar lesão). Edição: n�
 perdem o `*` e a validação de presença; a validação de faixa fica no backend. O subtítulo diz que o que
 ficar vazio o atleta completa. A carteira mostra o chip "Cadastro pendente" com o que falta.
 
-## D8. Divergência treinador x atleta (DEC-3)
+## D8. Divergência treinador x atleta (DEC-3, DEC-6, DEC-7)
 
-Só na primeira conclusão (`status != COMPLETO`, o mesmo teste da regra de lesão) e quando quem conclui é
-o atleta. Valor já presente no `Atleta` antes disso foi o treinador que pôs.
+Vale em **toda** conclusão feita pelo atleta, inclusive a de um onboarding já `COMPLETO` (possível pela
+URL). O treinador concluindo como proxy grava o que informar.
 
-- Nível preenchido no atleta: a conclusão não o sobrescreve.
+- Nível já preenchido no `Atleta`: a conclusão não o sobrescreve. Vazio: entra o do atleta.
 - Objetivo e dias: o rascunho sobrescreve.
 - Cada campo dos três que diferir vai para `coach_divergences jsonb` no perfil de onboarding
-  (`field`, `coachValue`, `athleteValue`). O perfil do atleta para o treinador o devolve e a tela mostra
-  o que era, o que o atleta informou e qual vale. O próximo `PUT` do treinador limpa a lista.
+  (`field`, `previousValue`, `athleteValue`). O perfil do atleta para o treinador o devolve e a tela
+  mostra o que era, o que o atleta informou e qual vale.
+- A lista é limpa quando um `PUT` **muda o valor** de objetivo, nível ou dias, ou por
+  `POST /api/v1/atletas/{id}/onboarding/divergences/ack` ("Vi", `TECNICO`/`ADMIN`, `@RequireTenant`).
+  `PUT` de nome, e-mail, lesão ou físicos não limpa.
 - A tela de conclusão do atleta mostra o nível que vale, não o que ele digitou.
 - O conflito de D6 continua valendo; a confirmação não muda esta precedência.
 
@@ -128,7 +131,8 @@ preenchimento" (já tem acesso).
 
 ## Testes
 
-Backend: criação mínima; `PUT` com nulos preserva; geração com 1, 2 e 3 faltantes; TSB com nível nulo;
+Backend: criação mínima (o payload envia `temLesao=false`); re-conclusão pelo atleta mantém o
+nível; `PUT` sem objetivo, nível ou dias não limpa a divergência; `ack` limpa e respeita o tenant; `PUT` com nulos preserva; geração com 1, 2 e 3 faltantes; TSB com nível nulo;
 conclusão sem cada obrigatório; conflito com edição **entre** dois salvamentos; confirmação; gravação
 não relacionada no atleta não gera 409; isolamento de tenant e posse no endpoint novo.
 Front: diálogo só com nome e e-mail; payload sem vazios; chip da carteira; guarda de rota; tela de

@@ -49,12 +49,20 @@ rascunho e o atleta ainda não viu o valor atual, preservando o rascunho.
 - **THEN** recebe o conflito com o valor atual, e nada é sobrescrito
 
 ### Requirement: Precedência entre treinador e atleta
-Na primeira conclusão pelo atleta, o sistema SHALL manter o nível definido pelo treinador, aplicar o
-objetivo e os dias do atleta e mostrar ao treinador cada divergência.
+Em toda conclusão feita pelo atleta, o sistema SHALL manter o nível já gravado, aplicar o objetivo e os
+dias do atleta e mostrar ao treinador cada divergência até que ele a revise.
 
 #### Scenario: Nível divergente
-- **WHEN** o treinador definiu iniciante e o atleta informa avançado
+- **WHEN** o nível gravado é iniciante e o atleta informa avançado, na primeira conclusão ou depois
 - **THEN** o atleta segue iniciante e o treinador vê o que o atleta informou
+
+#### Scenario: Edição que não revisa os três campos
+- **WHEN** há divergência e o treinador salva só o nome
+- **THEN** o aviso permanece
+
+#### Scenario: Treinador confirma que viu
+- **WHEN** o treinador confirma a divergência
+- **THEN** o aviso some e os valores gravados não mudam
 
 ### Requirement: Estado do convite na pendência
 O sistema SHALL mostrar na carteira, para cada atleta pendente, se não foi convidado, se o aceite está

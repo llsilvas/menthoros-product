@@ -25,7 +25,7 @@ Validação de cada bloco: backend `./mvnw clean verify`; frontend `npm run lint
 - [ ] 3.2 `GET .../onboarding/current-data`, com testes de tenant e posse
 - [ ] 3.3 Conclusão exige obrigatórios e não sobrescreve com nulo (CA3)
 - [ ] 3.4 Conflito por `version` com `code REGISTRATION_CHANGED` e `seenVersion`, lesão incluída (CA6)
-- [ ] 3.5 Precedência e `coach_divergences`; perfil do coach devolve, `PUT` limpa (CA8)
+- [ ] 3.5 Precedência e `coach_divergences`; perfil do coach devolve; `PUT` que muda os três campos e `ack` limpam (CA8)
 
 ## 4. Frontend — treinador (D7)
 
@@ -34,7 +34,7 @@ Validação de cada bloco: backend `./mvnw clean verify`; frontend `npm run lint
 - [ ] 4.3 Chip "Cadastro pendente" com o que falta na carteira (CA1, CA5)
 - [ ] 4.4 Perfil do atleta e `/atletas` com dados ausentes (CA7)
 - [ ] 4.5 Estado do convite junto do chip de pendência (CA9)
-- [ ] 4.6 Divergências no perfil do atleta (CA8)
+- [ ] 4.6 Divergências no perfil do atleta, com botão "Vi" (CA8)
 
 ## 5. Frontend — atleta (D5, D6)
 
@@ -48,4 +48,4 @@ Validação de cada bloco: backend `./mvnw clean verify`; frontend `npm run lint
 - [ ] V1 (antes do deploy em produção) Cronometrar o cadastro atual de um atleta pelo treinador — produção, front
 - [ ] V2 CA2: criar atleta mínimo, convidar com e-mail de teste, aceitar, ser levado ao onboarding — ambiente de testes, front + backend
 - [ ] V3 Cronometrar o cadastro mínimo depois do deploy — produção, front
-- [ ] V4 Fração dos atletas criados após o deploy, pendentes na criação, que concluíram em 48h (`created_pending` e `registration_completed_at`, contando desde a criação e desde o envio do convite) — produção, banco, 14 dias após o deploy
+- [ ] V4 Fração dos atletas criados após o deploy, pendentes na criação, que concluíram em 48h (`created_pending` e `registration_completed_at`, contando desde a criação e desde o envio do convite; contar também os que saíram da pendência sem nascimento ou dia longo, Q7) — produção, banco, 14 dias após o deploy

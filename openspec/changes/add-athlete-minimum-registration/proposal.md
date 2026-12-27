@@ -1,8 +1,9 @@
 **Tamanho:** L · **Trilha:** Full
 **Iniciativa:** nenhuma — pedido do fundador a partir de um caso real de cadastro
 **Gaps:** nenhum
-**Decisões:** DEC-1 a DEC-5, decisões do fundador de 2026-12-27 (ver "Decisões do fundador")
-**Evidências:** handoff `HND-cadastro-minimo-atleta-20261227` (`menthoros-brain/10-Product/Engineering Handoffs/sem-iniciativa/`); EV-20261227-540, EV-20261227-541; atende o GAP-192, não declarado acima porque nenhuma iniciativa do G5 o cobre
+**Decisões:** DEC-1 a DEC-7, decisões do fundador de 2026-12-27 (ver "Decisões do fundador")
+**Evidências:** handoffs `HND-cadastro-minimo-atleta-20261227`, `HND-revisao-cadastro-minimo-20261227` e
+`HND-adendo-cadastro-minimo-premissas-20261227` (`menthoros-brain/10-Product/Engineering Handoffs/sem-iniciativa/`); EV-20261227-540, EV-20261227-541; atende o GAP-192, não declarado acima porque nenhuma iniciativa do G5 o cobre
 
 ## Why
 
@@ -37,10 +38,24 @@ Respostas do fundador às perguntas abertas, mesma data, na sessão de elaboraç
   opcionais.
 - **DEC-5:** a carteira mostra o estado do convite junto da pendência, nesta change.
 
+Depois do adendo de premissas, mesma data:
+
+- **DEC-6:** o nível do treinador prevalece **sempre**, inclusive quando o atleta conclui o onboarding de
+  novo: o atleta não tem conhecimento suficiente e pode superestimar. Ele só preenche o nível vazio.
+- **DEC-7:** o aviso de divergência só some quando o treinador muda objetivo, nível ou dias, ou confirma
+  que viu.
+
 `temLesao` continua obrigatório na API: o formulário envia a resposta da caixa "Possui lesão"
 (desmarcada = não), como hoje. É a guarda contra liberar lesão por omissão, não um dado novo.
 
 ## Fatos conferidos no HEAD (backend `7ab7b6fa`, front `c9cdb30`)
+
+Reconferido para o adendo em backend `7ab7b6fa` e front `1a94eda` (o front só mudou em telas do
+treinador): `PUT` de atleta é só `TECNICO`/`ADMIN` (`AtletaController.java:61-62`); o perfil do atleta não
+edita dados (`AthleteProfilePage.tsx:21-50`); o único link para `/athlete/onboarding` é o banner que não
+aparece; `salvarRascunho` e `concluirOnboarding` não travam por `status`
+(`OnboardingServiceImpl.java:206-247,266-344`), então quem abrir a URL ainda salva e conclui de novo, com
+cópia de objetivo, nível e dias (`:305-311`).
 
 O handoff se sustenta nos fatos sobre modal, contrato, geração de plano, rotas e passos do onboarding.
 Correções e achados que mudam o desenho:
@@ -62,14 +77,16 @@ Quem é afetado: treinador (`TECNICO`/`ADMIN`) por `/coach/athletes` e `POST /ap
 
 ## Critérios de aceite
 
-- **CA1 (A1):** Dado um treinador, quando cria um atleta informando só nome e e-mail, então o cadastro é
+- **CA1 (A1):** Dado um treinador, quando cria um atleta informando só nome e e-mail, enviando o formulário a caixa de
+  lesão desmarcada (`temLesao=false`), então o cadastro é
   aceito, o atleta aparece na carteira marcado como "cadastro pendente" com objetivo, nível e dias
   listados, e nenhum desses três campos é gravado.
 - **CA2 (A2):** Dado um atleta pendente, quando o treinador envia o convite e o atleta aceita e entra,
   então ele é levado a completar o cadastro, e Hoje, Plano e Treino de hoje redirecionam para lá
   enquanto a pendência existir.
 - **CA3 (A3):** Dado um atleta pendente, quando informa objetivo, nível, dias, relógio, peso, altura,
-  nascimento, sexo e dia do treino longo e conclui, então o perfil do atleta guarda cada valor.
+  nascimento, sexo e dia do treino longo e conclui, então o perfil do atleta guarda cada valor,
+  salvo o nível já definido pelo treinador, que prevalece (CA8).
   Sem nascimento ou dia do treino longo (entre os dias marcados), a conclusão é recusada (DEC-4).
 - **CA4 (A4):** Dado um atleta sem objetivo, nível ou dias, quando o treinador tenta gerar plano, então
   a geração é recusada com mensagem que lista **todos** os que faltam, e nenhum campo é preenchido.
@@ -83,9 +100,11 @@ Quem é afetado: treinador (`TECNICO`/`ADMIN`) por `/coach/athletes` e `POST /ap
   Home, Plano e onboarding são abertos, então os dados vazios aparecem como "não informado" (ou "—") e
   nenhuma tela ou cálculo de carga falha.
 
-- **CA8 (DEC-3):** Dado um atleta cujo treinador definiu nível, objetivo e dias, quando o atleta conclui
-  pela primeira vez informando valores diferentes, então o nível do treinador permanece, objetivo e dias
-  passam a ser os do atleta, e o perfil do atleta para o treinador mostra cada divergência.
+- **CA8 (DEC-3, DEC-6, DEC-7):** Dado um atleta com nível, objetivo e dias já gravados, quando o próprio
+  atleta conclui o onboarding (a primeira vez ou de novo) informando valores diferentes, então o nível
+  gravado permanece, objetivo e dias passam a ser os do atleta, e o perfil do atleta para o treinador
+  mostra cada divergência. O aviso some quando o treinador altera objetivo, nível ou dias, ou confirma que
+  viu; salvar só outros dados não o apaga.
 - **CA9 (DEC-5):** Dado um atleta pendente, quando o treinador abre a carteira, então vê um entre: não
   convidado, aguardando aceite, convite expirado ou aguardando preenchimento.
 
@@ -125,8 +144,8 @@ Compass: Enabler — menos formulário para o treinador, dado de quem sabe, leit
 | Risco | Mitigação |
 |---|---|
 | Atletas ficam pendentes e ninguém cobra (cobrança ficou fora) | Pendência na carteira; medir as 48h; change própria se preciso |
-| Sem data de nascimento, as zonas de FC caem em FC máxima 180 (`Atleta.java:234-238`), valor não informado pelo atleta. Já é possível hoje pela API | Questão aberta; disclosure de zona estimada é a change `fix-zone-estimated-disclosure` |
-| Sem dia do treino longo, o prompt usa `SABADO` mesmo que não esteja nos dias (`PlanoTreinoPromptBuilder.java:470-471`) | Questão aberta |
+| Sem data de nascimento, as zonas de FC caem em FC máxima 180 (`Atleta.java:234-238`), valor não informado pelo atleta. Já é possível hoje pela API | Risco aceito nesta change (Q7, decisão adiada); disclosure de zona estimada é a change `fix-zone-estimated-disclosure` |
+| Sem dia do treino longo, o prompt usa `SABADO` mesmo que não esteja nos dias (`PlanoTreinoPromptBuilder.java:470-471`) | Risco aceito nesta change (Q7, decisão adiada) |
 | Rollback com atletas sem nível: o código antigo quebra | Entrega em dois PRs; o primeiro (tolerância a nulo) não é revertido (`design.md` D3) |
 | Projeção de prova de atleta sem nível quebra (`RaceProjectionSkill.java:230`) | Recusa com a lista do que falta (D4) |
 | Plano degradado sem o treinador perceber: atleta pula os dados físicos e a pendência some | Q1, Q4 e Q7 |
@@ -142,13 +161,13 @@ Quem responde entre parênteses. A coluna "premissa" é o que o `design.md` assu
 | Q4 | A carteira mostra também o nível "incompleto" (físicos)? (fundador) | Só o que bloqueia o plano |
 | Q5 | O cadastro mínimo vale na tela legada `/atletas`? (fundador) | Sim, mesmo componente e endpoint |
 | Q6 | A documentação de peso e altura acompanha o contrato? (engenharia) | Sim, no mesmo PR |
-| Q7 | Se o treinador preencher objetivo, nível e dias, o atleta não é redirecionado e nascimento e dia longo podem nunca ser coletados (FC 180, `SABADO`). Aceitável? (fundador) | Sim nesta change; é comportamento atual |
+| Q7 | Se o treinador preencher objetivo, nível e dias, o atleta não é redirecionado e nascimento e dia longo podem nunca ser coletados. É esta change que cria a condição: hoje a tela exige os dois (fundador) | **Decisão adiada** (aceita pelo fundador em 2026-12-27): nesta change não redireciona; V4 conta esses atletas |
 | Q9 | Que taxa de conclusão em 48h abre a change de cobrança? (fundador) | Não definida |
 
-**Premissas sobre as decisões:** a precedência da DEC-3 vale só na primeira conclusão feita pelo próprio
-atleta (depois dela o atleta pode mudar o nível; o treinador preenchendo como proxy sempre vale). A
-divergência fica visível até o treinador salvar o atleta de novo. A revisão de produto (veredito Refine)
-originou as DEC-3 a DEC-5.
+**Premissas sobre as decisões:** o treinador preenchendo o onboarding como proxy grava o que informar,
+inclusive o nível. Se o treinador deixou o nível vazio, vale o que o atleta informar, até o treinador
+mudar. A revisão de produto (veredito Refine) originou as DEC-3 a DEC-5; o adendo de premissas, as DEC-6
+e DEC-7.
 
 **Hipótese (do handoff, não verificada):** o cadastro completo de hoje vem da trava do modal, não de os
 dados chegarem sozinhos. Aberto o cadastro mínimo, haverá pendentes.
