@@ -6,7 +6,8 @@
 `HND-adendo-cadastro-minimo-premissas-20261227`,
 `HND-adendo-cadastro-minimo-nivel-20261227` (`menthoros-brain/10-Product/Engineering Handoffs/sem-iniciativa/`); EV-20261227-540, EV-20261227-541; atende o GAP-192, não declarado acima porque nenhuma iniciativa do G5 o cobre
 
-**Depende de:** `fix-athlete-update-preserves-fields` (o `PUT` que preserva campos ausentes)
+**Depende de:** `fix-athlete-update-preserves-fields`, mergeada em 2026-12-27 (backend #306, front #270). Referências
+de linha abaixo são anteriores ao merge; o estado atual é backend `d041b35`, front `98b594f`.
 
 ## Why
 
@@ -58,6 +59,11 @@ Revisão do nível, mesma data (substitui o que DEC-2, DEC-3 e DEC-6 diziam sobr
 
 `temLesao` continua obrigatório na API: o formulário envia a resposta da caixa "Possui lesão"
 (desmarcada = não), como hoje. É a guarda contra liberar lesão por omissão, não um dado novo.
+
+Depois do DoR, mesma data:
+
+- **DEC-10:** o atleta não refaz um onboarding concluído; depois de concluir, só o treinador edita. Substitui a
+  parte "inclusive quando o atleta conclui de novo" da DEC-6.
 
 ## Fatos conferidos no HEAD (backend `7ab7b6fa`, front `c9cdb30`)
 
@@ -112,10 +118,13 @@ Quem é afetado: treinador (`TECNICO`/`ADMIN`) por `/coach/athletes` e `POST /ap
   nenhuma tela ou cálculo de carga falha. Home e Plano são conferidos com um atleta com objetivo e dias e
   sem dados físicos, porque o pendente é redirecionado (CA2).
 
-- **CA8 (DEC-3, DEC-7):** Dado um atleta com objetivo e dias já gravados, quando o próprio atleta conclui o
-  onboarding informando valores diferentes, então valem os do atleta e o perfil para o treinador mostra
+- **CA8 (DEC-3, DEC-7):** Dado um atleta com objetivo ou dias já gravados pelo treinador, quando o próprio atleta conclui o
+  onboarding pela primeira vez informando valores diferentes, então valem os do atleta e o perfil para o treinador mostra
   cada divergência. Ao alterar objetivo ou dias, o treinador remove só o aviso do campo alterado; ao
   confirmar que viu, remove todos.
+- **CA11 (DEC-10):** Dado um atleta com onboarding concluído e sem pendência, quando ele abre
+  `/athlete/onboarding` ou envia rascunho ou conclusão, então é levado à Home e a API responde 409
+  `ONBOARDING_ALREADY_COMPLETED`, sem gravar nada. O treinador como proxy não é afetado.
 - **CA10 (DEC-8, DEC-9):** Dado um atleta que informou o maior treino recente, quando o treinador abre o
   perfil, então vê a distância junto do nível; sem resposta, vê "não informado".
 - **CA9 (DEC-5):** Dado um atleta pendente, quando o treinador abre a carteira, então vê um entre: não
@@ -136,7 +145,7 @@ Quem é afetado: treinador (`TECNICO`/`ADMIN`) por `/coach/athletes` e `POST /ap
 ## Impact
 
 - **Repos:** backend e front.
-- **API:** `POST /api/v1/atletas` passa a exigir e-mail e deixa de exigir objetivo, nível (padrão `INICIANTE`) e dias;
+- **API:** o onboarding do atleta concluído passa a ser recusado; `POST /api/v1/atletas` passa a exigir e-mail e deixa de exigir objetivo, nível (padrão `INICIANTE`) e dias;
   a preservação no `PUT` vem da change de que esta depende; carteira ganha `pendingFields`;
   `/users/me` ganha `registrationPending`; onboarding ganha campos, um `GET` de dados atuais e um `code` no 409.
 - **Schema:** `tb_atleta.objetivo` aceita nulo; `nivel_experiencia` segue obrigatório; colunas novas em

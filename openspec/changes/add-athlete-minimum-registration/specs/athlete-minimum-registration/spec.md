@@ -42,8 +42,8 @@ exigir objetivo, dias, relógio, data de nascimento e dia do treino longo, sem s
 - **THEN** é recusada e o atleta permanece inalterado
 
 ### Requirement: Conflito entre treinador e atleta é informado
-O sistema SHALL recusar a conclusão quando um dado que ela gravaria difere do que o atleta viu no primeiro
-salvamento do rascunho e ele ainda não viu o valor atual, preservando o rascunho.
+O sistema SHALL recusar a conclusão quando um dado que ela gravaria difere do que era conhecido no primeiro
+salvamento do rascunho e quem conclui ainda não viu o valor atual, preservando o rascunho.
 
 #### Scenario: Edição entre dois passos
 - **WHEN** o treinador muda o objetivo depois do primeiro passo e o atleta salva mais passos e conclui
@@ -52,6 +52,18 @@ salvamento do rascunho e ele ainda não viu o valor atual, preservando o rascunh
 #### Scenario: Rascunho retomado
 - **WHEN** o treinador muda o objetivo depois do primeiro salvamento e o atleta retoma o rascunho e conclui
 - **THEN** recebe o conflito
+
+#### Scenario: Rascunho começado pelo treinador
+- **WHEN** o treinador salva o rascunho como proxy, depois muda o objetivo do atleta, e o atleta conclui
+- **THEN** recebe o conflito
+
+### Requirement: Onboarding concluído não se refaz
+O sistema SHALL recusar rascunho e conclusão do próprio atleta quando o onboarding já está concluído e não há
+pendência.
+
+#### Scenario: Atleta reabre o onboarding
+- **WHEN** um atleta com onboarding concluído tenta salvar ou concluir
+- **THEN** recebe 409 `ONBOARDING_ALREADY_COMPLETED` e nada é gravado
 
 ### Requirement: Nível definido só pelo treinador
 O sistema SHALL mostrar e permitir definir o nível apenas ao treinador, e SHALL mostrar a ele o maior
@@ -62,7 +74,7 @@ treino recente informado pelo atleta.
 - **THEN** não vê nem informa nível, e o nível gravado não muda
 
 ### Requirement: Divergência visível ao treinador
-Quando o atleta concluir com objetivo ou dias diferentes dos gravados, o sistema SHALL aplicar os do
+Quando o atleta concluir com objetivo ou dias diferentes de um valor já gravado, o sistema SHALL aplicar os do
 atleta e mostrar a divergência até o treinador revisá-la.
 
 #### Scenario: Edição que não revisa os campos
