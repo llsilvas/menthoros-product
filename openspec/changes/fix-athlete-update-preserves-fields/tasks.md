@@ -13,9 +13,9 @@ Backend antes do front. Gates: backend `./mvnw clean verify`; front `npm run lin
 
 ## 2. Frontend
 
-- [ ] 2.1 Diálogo de edição envia só o alterado; `descricaoLesao` só com a caixa marcada; sem mescla nem GET prévio em `CoachAthletesPage` e `useCrud`; atualizar `CoachAthletesPage.test.tsx` e `useCrud.test.ts` (CA2, CA5)
+- [x] 2.1 Diálogo de edição envia só o alterado; `descricaoLesao` só com a caixa marcada; sem mescla nem GET prévio em `CoachAthletesPage` e `useCrud`; atualizar `CoachAthletesPage.test.tsx` e `useCrud.test.ts` (CA2, CA5)
   - verify: testes com o diálogo real, incluindo marcar, digitar e desmarcar, e o corpo do `PUT` nos dois chamadores
-- [ ] 2.2 E2E da edição: o corpo do `PUT` leva só o campo alterado
+- [x] 2.2 E2E da edição: o corpo do `PUT` leva só o campo alterado
   - verify: spec Playwright em `tests/e2e`
 
 ## Validação pós-deploy
