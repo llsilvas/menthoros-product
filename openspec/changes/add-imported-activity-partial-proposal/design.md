@@ -49,12 +49,16 @@ Todas devolvem `TreinoHojeDto` e travam o planejado de hoje como o "Concluí"
 | `POST /dismiss` | `{ plannedWorkoutId }` | grava `partialProposalDismissedAt`; idempotente | o planejado de hoje é outro | sem treino hoje, ou planejado fora de `PENDENTE` |
 | `POST /shown` | `{ plannedWorkoutId }` | grava a primeira exibição; idempotente | o planejado de hoje é outro | sem treino hoje |
 
+Ordem das checagens no `confirm`: (1) repetição (`PARCIAL` com `partialConfirmedAt`, mesmo planejado e
+fração) devolve 200; (2) planejado diferente, 409; (3) sem proposta, 422; (4) atividade ou fração
+diferente, 409.
+
 O `POST .../parcial` manual não muda.
 
 ## D4. Persistência
 
 Migration aditiva em `tb_treino_planejado` (próximo número livre; hoje V128), três colunas
-`timestamp` nulas: `partial_proposal_shown_at`, `partial_proposal_dismissed_at`,
+`timestamptz` nulas: `partial_proposal_shown_at`, `partial_proposal_dismissed_at`,
 `partial_confirmed_at`. Sem FK nova, sem enum, sem backfill. O planejado tem `@Version`, então escrita
 concorrente falha em vez de sobrescrever. `partial_confirmed_at` distingue o parcial confirmado do
 declarado.
@@ -63,8 +67,9 @@ declarado.
 
 Cartão acima das ações em `AthleteWorkoutPage`: "Seu relógio registrou 34 de 55 min (61%)", com
 "Confirmar" e "Não registrar como parcial". Ao mostrar o cartão o front chama `shown` e ignora erro
-dessa chamada. Em 409 ou 422 de `confirm` ou `dismiss`, o front recarrega o treino e mostra a
-mensagem. "Concluí o treino", "Fiz só uma parte" e o pulo continuam. Depois de confirmar vale o estado
+dessa chamada. Em 409 ou 422 de `confirm` ou `dismiss`, o front recarrega o treino e mostra
+"O treino mudou. Confira e tente de novo." (409) ou a mensagem da API (422). Se a recarga trouxer
+`PERDIDO`, vale o cartão de pulo, sem mensagem. "Concluí o treino", "Fiz só uma parte" e o pulo continuam. Depois de confirmar vale o estado
 "Feito em parte" que já existe.
 
 ## D6. O dia confirmado sai da conciliação automática
@@ -72,7 +77,8 @@ mensagem. "Concluí o treino", "Fiz só uma parte" e o pulo continuam. Depois de
 Se há planejado do atleta na data da atividade, de tipo compatível, com `partialConfirmedAt`
 preenchido, `CandidateSelector` devolve lista vazia. A atividade sai como `NAO_PLANEJADO` e não se
 vincula a vizinho. Cobre a cópia que chega depois, sem regra de similaridade, nos três caminhos
-automáticos. O vínculo manual do treinador não usa o seletor e não muda.
+automáticos. O vínculo manual do treinador não usa o seletor e não muda. O marcador não é apagado quando o
+treinador leva o dia a `PERDIDO`: o dia segue excluído.
 
 Corrida entre confirmar e conciliar: a proposta só existe quando o motor não vincularia, e o
 `confirm` refaz o cálculo. Uma conciliação em voo sobre os mesmos dados chega à mesma decisão de não

@@ -10,11 +10,14 @@ dispensa a espera até 2027-01-14). Deploy em produção não está autorizado.
 - [ ] 1.2 `ReconciliationDecisionExecutor.avaliar` sem efeito, usado por `executar` (D1.5).
       verify: testes do executor existentes passam; teste novo de que `avaliar` não grava.
 - [ ] 1.3 Exclusão do dia confirmado no `CandidateSelector` (D6).
-      verify: unitários de vizinho compatível, mesmo dia e tipo incompatível.
+      verify: unitários de vizinho compatível, mesmo dia, tipo incompatível, cópia de outra fonte (A6) e o
+      caso do empate: hoje 55 min/8 km confirmado, vizinho 47 min/7,7 km, atividade 46 min/7,7 km segue
+      sem vínculo.
 - [ ] 1.4 Derivar `partialProposal` em `GET /me/treinos/hoje` (D1, D2), sem escrita.
       verify: unitários de A1, cada negativo de A5 e veto por distância ausente.
 - [ ] 1.5 Endpoints `confirm`, `dismiss`, `shown` (D3), com isolamento de atleta e tenant.
-      verify: A2, A3, A7, idempotência, 409, 422; teste de integração em Postgres do fluxo completo.
+      verify: A2, A3, A7, idempotência, 409, 422; teste de integração em Postgres do fluxo completo; A4: scheduler e
+      fechamento semanal sem confirmação não gravam `PARCIAL`.
 - [ ] 1.6 Validar: `./mvnw clean verify`.
 
 ## 2. Frontend

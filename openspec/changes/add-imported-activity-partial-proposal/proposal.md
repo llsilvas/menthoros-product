@@ -93,9 +93,11 @@ fração (percentual) pelo treinador (Q8; o card "Feito em parte" está em `fix-
 - **Front:** `AthleteWorkoutPage`, `useTodayWorkout`, cliente da API e E2E.
 - **Capability:** `athlete-workout-execution` (ainda não consolidada em `openspec/specs/`).
 - **Deploy:** backend antes do front; o campo é aditivo.
-- **Rollback:** reverter o front esconde a proposta. Reverter o backend remove a exclusão de D6; o que
-  já foi confirmado continua sem vínculo, porque a proposta só existe quando o motor não vincularia. As
-  colunas nulas podem ficar.
+- **Rollback:** reverter o front esconde a proposta. Reverter o backend remove a exclusão de D6, e aí uma
+  atividade confirmada pode vincular um vizinho: sem o planejado de hoje nos candidatos, um empate que
+  segurava o vínculo deixa de existir. Só acontece enquanto o scheduler ainda olha o dia da atividade
+  (o anterior). Antes de reverter, conferir os `partial_confirmed_at` das últimas 48 h. As colunas nulas
+  podem ficar.
 - **Desvio declarado:** os campos em português de `TreinoPlanejado` não são renomeados nesta change
   (ADR-0007): a entidade inteira é legado e o rename quebraria o contrato do front.
 
