@@ -50,7 +50,7 @@ Todas devolvem `TreinoHojeDto` e travam o planejado de hoje como o "Concluí"
 | `POST /shown` | `{ plannedWorkoutId }` | grava a primeira exibição; idempotente | o planejado de hoje é outro | sem treino hoje |
 
 Ordem das checagens no `confirm`: (1) repetição (`PARCIAL` com `partialConfirmedAt`, mesmo planejado e
-fração) devolve 200; (2) planejado diferente, 409; (3) sem proposta, 422; (4) atividade ou fração
+fração) devolve 200; (2) sem proposta, 422; (3) planejado diferente, 409; (4) atividade ou fração
 diferente, 409.
 
 O `POST .../parcial` manual não muda.
