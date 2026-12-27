@@ -12,5 +12,10 @@
 
 ## Validação pós-deploy
 
+**Estado:** VALIDATION_PENDING
+
+PR front #268 mergeado em `develop` em 2026-12-27 (`1a94eda`). Deploy em testes não observado. Prazo de 2.1:
+2027-01-03.
+
 - [ ] 2.1 A1/A2 · testes (Railway) · front · fundador, até 7 dias após o merge em `develop`: atleta
       declara um parcial; o treinador vê "Feito em parte" no perfil, no card e no detalhe de Planos.
