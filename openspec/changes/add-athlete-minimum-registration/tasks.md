@@ -35,6 +35,13 @@ front `npm run lint && npm run build && npm run test:run`.
 - [ ] 2.5 E2E com API simulada: cadastro mínimo, pendência, recusa e liberação
   - verify: `npx playwright test tests/e2e/coach`
 
+## Notas do DoR (rodada 9)
+
+- 2.1: peso e altura vazios viram `0` no diálogo atual; omitir pelo campo vazio, não por `NaN`.
+- 1.5: a liberação com lesão substitui a descrição ativa; registrar em log que houve substituição, sem o texto.
+- 1.6: nesta change sozinha o atleta ainda pode concluir de novo; o 409 chega com `add-athlete-self-completion`.
+- 1.6: usuário com papéis de atleta e treinador grava o rascunho como atleta (`preenchido_por_coach=false`).
+
 ## Validação pós-deploy
 
 - [ ] V1 (fundador, antes do deploy em produção) Cronometrar o cadastro atual de um atleta

@@ -29,6 +29,10 @@ A exigência dos sete campos vale só para atleta pendente. Dias que excluam o d
 `INATIVO` com 404 e, com perfil `COMPLETO`, respondem 409 `ONBOARDING_ALREADY_COMPLETED`. Depois de concluir, a
 tela mostra o estado concluído.
 
+O `ack` e a limpeza de divergências pelo `PUT` travam a linha do atleta antes de ler o perfil, como salvar e
+concluir, e o `ack` de atleta inativo responde 404. Sem isso, um `ack` concorrente com a exclusão regravaria os
+dados anulados.
+
 ## D4. Guarda de rota
 
 `/users/me` devolve `registrationPending` para `ATLETA` pendente. Pendente em `/athlete/home`, `/athlete/plan` ou
