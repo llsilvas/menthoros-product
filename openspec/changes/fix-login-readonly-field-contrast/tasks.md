@@ -45,13 +45,15 @@ Ordem: 1.1 → 2.1 → 3.1 a 3.3 → 3.4 → 3.5 → PR. A 3.2 prepara o atribut
 
 ## 3. Verificação local
 
-- [ ] 3.1 Em Chromium e WebKit, nos dois modos, medir (A2): usuário, senha, recuperação de senha (link "esqueci a
+- [x] 3.1 Em Chromium e WebKit, nos dois modos, medir (A2): usuário, senha, recuperação de senha (link "esqueci a
       senha") e redefinição (ação `UPDATE_PASSWORD` no usuário de teste, sem SMTP), cada um em normal, foco e erro; e
       o somente leitura na tela de senha (este também no Firefox, A1). Autofill simulado nos campos das quatro telas (usuário, senha, recuperação e
       redefinição; fundo claro forçado mais as declarações da regra): testa a paleta, não prova que o seletor casa (isso é 3.4 e V.2).
       verify: tabela tela x estado x modo x contraste anexada aqui, todos ≥ 4,5:1.
       **Parcial 12-28:** Chromium e WebKit, `light` e `dark`, 88 medições, 0 abaixo de 4,5:1. **Falta o Firefox** (somente
       leitura), que não abre no ambiente do agente; fazer junto da 3.4.
+      **Fechado 12-28** (`33d481f`): Firefox headless do Playwright 1.60.0 no homelab (Linux), `light` e `dark`,
+      44 medições, 0 abaixo de 4,5:1; somente leitura 16,48:1, desabilitado 6,72:1. Autofill real segue na 3.4.
 
       | Estado (usuário, senha, recuperação, redefinição) | Texto / fundo | Contraste |
       |---|---|---|
