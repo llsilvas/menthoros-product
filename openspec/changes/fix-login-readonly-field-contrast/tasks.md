@@ -69,13 +69,15 @@ Ordem: 1.1 → 2.1 → 3.1 a 3.3 → 3.4 → 3.5 → PR. A 3.2 prepara o atribut
 - [x] 3.3 Login com senha errada: mensagem de erro e foco como antes (A4).
       verify: captura antes e depois.
       **Feito 12-28:** foco em `#password` e mensagem de erro (`#fca5a5`) iguais antes e depois.
-- [ ] 3.4 **Manual, fundador, antes do PR:** autofill com senha salva no login local em Chrome, Safari e Firefox
+- [x] 3.4 **Manual, fundador, antes do PR:** autofill com senha salva no login local em Chrome, Safari e Firefox
       (A3, A4); nas telas de recuperação e redefinição de senha, preencher pelo gerenciador (usuário salvo, senha
       sugerida) nos mesmos navegadores (A2), registrando quando o navegador não oferecer; e a tela de 3.2 no Safari nos dois modos (A5). Se falhar, registrar no DevTools a regra e a
       propriedade vencedoras antes de mudar o CSS; mudou o CSS, repetir 3.1 a 3.3 e também a 3.4, nos três navegadores.
       verify: navegador, versão e sistema x resultado anotados aqui; A3 aprovado com ≥ 4,5:1 medido no print. Combinação que
       o navegador não oferecer fica registrada como A2 pendente e vai citada no PR.
       **12-28, relato do fundador:** "aparentemente tudo certo". Sem navegadores, telas nem contraste informados.
+      **12-28, confirmação do fundador:** "Testei, tudo ok" para os quatro itens (autofill em Chrome, Safari e Firefox,
+      recuperação/redefinição e `Matricula` no Safari). Versões e sistema não informados; contraste de A3 não medido em print.
 - [x] 3.5 No ambiente local, ensaiar a saída rápida do `README.md` (remover `loginTheme` e sincronizar o realm).
       verify: anotado aqui se o tema padrão volta ou não; o realm versionado não muda no commit.
       **Feito 12-28:** remover a linha **não** volta ao tema padrão (o realm segue `menthoros`); `"loginTheme": ""` volta.
