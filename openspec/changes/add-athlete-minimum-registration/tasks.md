@@ -5,19 +5,19 @@ front `npm run lint && npm run build && npm run test:run`.
 
 ## 1. Backend
 
-- [ ] 1.1 Migration (`objetivo` anulável, duas colunas) e entidade (D1, D7)
+- [x] 1.1 Migration (`objetivo` anulável, duas colunas) e entidade (D1, D7)
   - verify: teste com Postgres que torna a coluna `NOT NULL` antes da migration e grava atleta sem objetivo; insert sem `requires_onboarding` nasce pendente;
     apaga só o rascunho do treinador não concluído (CA19)
-- [ ] 1.2 `POST` mínimo, e-mail na criação, nível `INICIANTE`, `idade` `Integer`, Swagger (CA1, CA2)
+- [x] 1.2 `POST` mínimo, e-mail na criação, nível `INICIANTE`, `idade` `Integer`, Swagger (CA1, CA2)
   - verify: testes de controller e service, incluindo `PUT` sem e-mail
-- [ ] 1.3 Faltantes, encerramento da pendência, `pendingFields` e bloqueio na geração (CA3, CA4, CA7, CA8, CA12)
+- [x] 1.3 Faltantes, encerramento da pendência, `pendingFields` e bloqueio na geração (CA3, CA4, CA7, CA8, CA12)
   - verify: testes de service por caminho e ordem; `pendingFields` para pendente, anterior à regra e concluído
     (CA18); recusa sem chamada ao modelo; contagem de consultas da carteira
-- [ ] 1.4 Motivo no lote sem contar para o corte (CA5)
+- [x] 1.4 Motivo no lote sem contar para o corte (CA5)
   - verify: teste do `BatchPlanProcessor` com lote misto
 - [ ] 1.5 Liberação (CA6, CA9)
   - verify: testes de service e controller, incluindo tenant, inativo, lesão ativa, atleta já não pendente (CA15) e corrida com a conclusão em Postgres
-- [ ] 1.6 Onboarding só do atleta, lesão obrigatória, sem apagar com vazio, sem gravar nível; sem recusa por `updatedAt` (CA10, CA11, CA16, CA17)
+- [x] 1.6 Onboarding só do atleta, lesão obrigatória, sem apagar com vazio, sem gravar nível; sem recusa por `updatedAt` (CA10, CA11, CA16, CA17)
   - verify: testes de papel e de conclusão
 - [ ] 1.7 Consumidores com atleta mínimo (CA13)
   - verify: um teste por consumidor (carteira, perfil, fila de atenção, `GET /atletas`, prompt); carga com Postgres
