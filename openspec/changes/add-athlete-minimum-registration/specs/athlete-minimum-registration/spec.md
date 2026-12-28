@@ -12,19 +12,21 @@ objetivo nem dias, e SHALL gravar o nível Iniciante quando não informado.
 - **WHEN** a criação chega sem e-mail
 - **THEN** é recusada
 
-### Requirement: Pendência de cadastro visível
-O sistema SHALL marcar na carteira o atleta sem objetivo ou dias, listando o que falta.
+### Requirement: Cadastro pendente não recebe treino
+O sistema SHALL NOT gerar plano semanal para atleta criado sob esta regra enquanto faltar objetivo, dias,
+nascimento, sexo, peso, altura, dia do treino longo ou a conclusão do onboarding, e SHALL informar o que falta.
 
-#### Scenario: Pendência some
-- **WHEN** o treinador preenche o último campo faltante
-- **THEN** a carteira deixa de marcar o atleta
+#### Scenario: Geração em lote
+- **WHEN** o lote inclui atletas pendentes e completos
+- **THEN** cada pendente recebe o motivo com o que falta e os completos são gerados
 
-### Requirement: Geração bloqueada com cadastro pendente
-O sistema SHALL recusar a geração do plano semanal de atleta pendente listando todos os campos faltantes.
+#### Scenario: Onboarding concluído pelo treinador
+- **WHEN** os campos estão preenchidos e o treinador conclui o onboarding no lugar do atleta
+- **THEN** o atleta pode receber plano
 
-#### Scenario: Dois campos faltando
-- **WHEN** o treinador gera plano para um atleta só com nome e e-mail
-- **THEN** a recusa cita objetivo e dias disponíveis
+#### Scenario: Atleta anterior à regra
+- **WHEN** um atleta já existente está com o cadastro incompleto
+- **THEN** recebe o aviso na carteira e a geração funciona como antes
 
 ### Requirement: Dados ausentes são legíveis
 As telas e o cálculo de carga SHALL funcionar com atleta sem os dados opcionais.

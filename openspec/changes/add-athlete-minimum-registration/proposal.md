@@ -1,70 +1,73 @@
 **Tamanho:** M · **Trilha:** Full
 **Iniciativa:** nenhuma — pedido do fundador a partir de um caso real de cadastro
 **Gaps:** nenhum
-**Decisões:** DEC-1, DEC-2, DEC-8 e DEC-11 (2026-12-27)
+**Decisões:** DEC-1, DEC-2, DEC-8, DEC-11 a DEC-15 (2026-12-27)
 
 ## Why
 
 O treinador só consegue cadastrar um atleta preenchendo nome, nascimento, sexo, peso, altura, objetivo, nível,
-dias e dia do treino longo (`AtletaDialog.tsx`, `validateForm`, front `98b594f`). Parte disso só o atleta sabe e
-o treinador nem sempre tem na hora.
+dias e dia do treino longo (`AtletaDialog.tsx`, `validateForm`, front `98b594f`), e nada garante que o atleta
+passou pelo onboarding antes de receber treino.
 
 ## What Changes
 
-1. **Cadastro mínimo.** O treinador cria o atleta com nome e e-mail. O resto é opcional e pode ser completado
-   por ele depois.
-2. **Pendência visível.** Enquanto faltar objetivo ou dias, a carteira marca "Cadastro pendente" e lista o que
-   falta.
-3. **Sem valor inventado.** A geração de plano é recusada listando tudo o que falta.
-4. **Nível.** Não informado, começa como `INICIANTE`.
+1. **Cadastro mínimo.** O treinador cria o atleta com nome e e-mail.
+2. **Cadastro pendente.** Atleta novo só recebe treino com o cadastro completo e o onboarding concluído.
+3. **Visibilidade.** A carteira lista o que falta; a geração, inclusive em lote, diz o que falta.
+4. **Atletas atuais** recebem só o aviso, sem bloqueio.
 
 ## Decisões do fundador
 
-- **DEC-1:** nome e e-mail são os únicos obrigatórios; o resto fica pendente e visível.
-- **DEC-2:** sem valor provisório para objetivo ou dias; geração bloqueada até existirem.
-- **DEC-8:** nível não informado começa como `INICIANTE`.
-- **DEC-11:** a change foi dividida. O atleta completar o próprio cadastro pelo onboarding, o conflito com o
-  treinador, a divergência e o estado do convite são de `add-athlete-self-completion`. Até ela, quem completa é
-  o treinador; a parte "o atleta completa" da DEC-1 fica adiada.
+- **DEC-1:** o treinador cadastra com o que tem; nome e e-mail bastam, e o e-mail é obrigatório.
+- **DEC-2:** sem valor provisório para objetivo ou dias.
+- **DEC-8:** nível é só do treinador; não informado, começa como `INICIANTE`.
+- **DEC-11:** o preenchimento pelo atleta é a change `add-athlete-self-completion`; **as duas vão para produção na
+  mesma promoção**.
+- **DEC-12:** atleta com cadastro pendente não recebe treino. Completo = objetivo, dias, nascimento, sexo, peso,
+  altura, dia do treino longo e onboarding concluído (que exige o relógio e a resposta sobre lesão).
+- **DEC-13:** o onboarding concluído pelo treinador no lugar do atleta vale.
+- **DEC-14:** a regra vale para atletas criados depois do deploy; os atuais só são avisados.
+- **DEC-15:** atleta sem relógio marca "Outro".
 
 ## Premissas conferidas (backend `d041b35`, front `98b594f`)
 
 - `AtletaInputDto`: objetivo, nível, dias e `temLesao` são obrigatórios só no grupo `OnCreate`, acionado pelo
   `POST`; e-mail é opcional; `objetivo` tem `@Pattern` que recusa texto em branco.
-- `Atleta.objetivo` é `nullable = false` na entidade; a coluna é `NOT NULL` em produção (leitura do CPO, não
-  reconferida). `nivelExperiencia` também.
-- `createAtleta` é o único lugar que cria atleta a partir de entrada do usuário (`AtletaServiceImpl`).
-- A geração semanal passa por `PlanGenerationContextLoader.validarEstadoAtleta`, que falha um campo por vez.
-- A temporada (`SeasonPlanServiceImpl.generate`) parte da prova alvo e não usa objetivo nem dias.
-- `AtletaOutputDto.idade` é `int`; `Atleta.getIdade()` devolve nulo sem nascimento.
-- A conclusão do onboarding copia objetivo, nível, dias e volume do rascunho mesmo nulos, por cima do atleta
-  (`OnboardingServiceImpl.concluirOnboarding`).
+- `createAtleta` é o único lugar que cria atleta a partir de entrada do usuário.
+- `PlanoSemanal` novo só nasce em `PlanGenerationPersister`; inclusão manual, prova e ações do atleta atuam sobre
+  plano existente. Bloquear a geração impede o atleta de receber treino.
+- A geração vai pelo lote, inclusive para um atleta (`usePlanoSemanal.ts`); `BatchPlanProcessor` troca a mensagem
+  de regra por uma genérica e conta a recusa para o corte de três falhas seguidas.
+- `PlanGenerationContextLoader.validarEstadoAtleta` falha um campo por vez.
+- A temporada (`SeasonPlanServiceImpl.generate`) parte da prova alvo e não cria treino.
+- `Atleta.objetivo` é `nullable = false` na entidade; `V1` cria a coluna anulável, e a leitura do CPO diz que em
+  produção ela é `NOT NULL` (não reconferida).
+- `AtletaOutputDto.idade` é `int`.
+- A conclusão do onboarding copia objetivo, nível, dias e volume do rascunho mesmo nulos.
+- `Atleta.email` é único entre todas as assessorias, e a exclusão só inativa.
 
-Quem é afetado: treinador (`TECNICO`/`ADMIN`) em `/coach/athletes`; `ADMIN` também em `/atletas`, mesmo diálogo.
+Quem é afetado: treinador (`TECNICO`/`ADMIN`) em `/coach/athletes`; `ADMIN` também em `/atletas`.
 
 ## Critérios de aceite
 
-- **CA1:** Dado um treinador, quando cria um atleta só com nome e e-mail e a caixa de lesão desmarcada, então o
-  cadastro é aceito, objetivo e dias ficam vazios e o nível fica `INICIANTE`.
-- **CA2:** Dado um `POST` sem e-mail, então a API responde 400. A edição continua sem exigir e-mail.
-- **CA3:** Dado um atleta sem objetivo ou dias, então a carteira mostra "Cadastro pendente" com o que falta; a
-  marca some quando o treinador preenche os dois.
-- **CA4:** Dado um atleta sem objetivo e sem dias, quando o treinador gera o plano semanal, então a recusa (422)
-  cita os dois e nenhum campo é gravado.
-- **CA5:** Dado um atleta mínimo, quando carteira, perfil do treinador, `/atletas` e a Home do treinador são
-  abertos, então os vazios aparecem como "—" ou "não informado", a idade não aparece como 0 e nada falha.
-- **CA6:** Dado um atleta mínimo com atividade registrada, quando a carga é calculada, então o cálculo termina.
-- **CA7:** Dado um atleta com objetivo e dias, quando uma conclusão de onboarding chega sem eles, então os
-  valores gravados permanecem.
-- **CA8:** Dado um atleta mínimo, quando o treinador edita e salva só o objetivo, então o `PUT` leva só o
-  objetivo e o nome, e o salvamento é aceito.
+- **CA1:** criar só com nome e e-mail (`temLesao=false` no corpo) é aceito; objetivo e dias ficam vazios e o
+  nível fica `INICIANTE`.
+- **CA2:** `POST` sem e-mail responde 400; a edição não passa a exigir e-mail.
+- **CA3:** a carteira mostra "Cadastro pendente" com o que falta, incluindo o onboarding; a marca some quando
+  nada falta.
+- **CA4:** atleta novo pendente não ganha plano semanal: a geração individual e em lote recusa listando tudo o que
+  falta, e nenhum plano nem treino é gravado.
+- **CA5:** num lote com três ou mais pendentes e outros completos, os completos são gerados.
+- **CA6:** atleta anterior ao deploy com campos ou onboarding faltando gera plano como hoje e aparece com aviso.
+- **CA7:** carteira, perfil, `/atletas` e Home do treinador abrem com atleta mínimo; vazios aparecem como "—",
+  idade não aparece como 0 e o cálculo de carga de atividade termina.
+- **CA8:** conclusão de onboarding sem objetivo, nível, dias ou volume não apaga os gravados.
+- **CA9:** o treinador edita e salva um único campo de um atleta mínimo, e o `PUT` leva só esse campo e o nome.
 
 ## Non-goals
 
-- O atleta completar os próprios dados, conflito, divergência e estado do convite (`add-athlete-self-completion`).
-- Link de convite por WhatsApp (`add-athlete-invite-whatsapp-link`).
-- Valores provisórios; bloqueio da temporada; importação por CSV.
-- Limpar um valor já preenchido pela edição (o `PUT` preserva o que não vai).
+- Atleta completar os próprios dados e ser levado a isso (`add-athlete-self-completion`).
+- Convite pelo WhatsApp; bloqueio da temporada; importação por CSV; limpar valor já preenchido.
 
 ## Capabilities
 
@@ -72,24 +75,22 @@ Quem é afetado: treinador (`TECNICO`/`ADMIN`) em `/coach/athletes`; `ADMIN` tam
 
 ## Impact
 
-- **Repos:** backend e front. **Schema:** `tb_atleta.objetivo` passa a aceitar nulo.
-- **API:** `POST /api/v1/atletas` exige e-mail e deixa de exigir objetivo, nível e dias; carteira ganha
-  `pendingFields`; `idade` pode ser nula.
+Backend e front. Schema: `tb_atleta.objetivo` anulável e `tb_atleta.requires_onboarding`. API: `POST` de atleta,
+`pendingFields` na carteira, `idade` anulável.
 
 ## Métrica de sucesso
 
-Tempo do treinador para cadastrar um atleta, cronometrado antes e depois do deploy.
+Tempo do treinador para cadastrar um atleta, antes e depois; atletas novos ainda pendentes 14 dias após o deploy.
 
 ## Riscos e mitigações
 
 | Risco | Mitigação |
 |---|---|
-| Atletas ficam pendentes e ninguém completa | Marca na carteira; contagem 14 dias após o deploy (V3) |
-| Sem nascimento, as zonas usam FC máxima 180 (`Atleta.getFcMaximaCalculada`) | Risco aceito; já é possível pela API |
-| Sem dia do treino longo, o prompt usa sábado | Risco aceito; já é o comportamento atual |
-| E-mail é único entre assessorias e agora é obrigatório | Duplicado segue respondendo 409, como hoje |
+| Atleta novo fica sem treino esperando o onboarding | Lista do que falta; o treinador pode completar e concluir por ele (DEC-13) |
+| Entre as duas entregas o atleta não tem como preencher tudo | Sobem juntas (DEC-11) |
+| Atleta que já passou por outra assessoria não pode ser cadastrado com o mesmo e-mail (409) | Aceito; change própria se ocorrer |
+| Atletas atuais sem nascimento seguem com FC máxima estimada (180 no cálculo, 190 no card de zonas) | Aceito; aviso na carteira |
 
 ## Open Questions & Assumptions
 
-- Premissa: o `NOT NULL` de produção em `objetivo` sai com a migration; `DROP NOT NULL` é seguro também onde a
-  coluna já aceita nulo.
+- Premissa: `DROP NOT NULL` é seguro onde a coluna já é anulável.

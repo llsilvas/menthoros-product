@@ -4,43 +4,49 @@ Referências: backend `d041b35`, front `98b594f`.
 
 ## D1. Pendência derivada
 
-Uma função devolve os campos que faltam (`objetivo`, `diasDisponiveis`), sem coluna nem flag. Usam-na a carteira
-(`CoachAtletaResumoDto.pendingFields`, lista de strings) e `validarEstadoAtleta`, que passa a juntar os faltantes
-numa mensagem só. A carteira não pode ganhar uma consulta por atleta para ler os dias.
+Uma função devolve os itens faltantes, na ordem: `objetivo`, `diasDisponiveis`, `dataNascimento`, `sexo`,
+`pesoKg`, `alturaCm`, `diaPreferidoLongo`, `onboarding` (sem perfil `COMPLETO`). Usam-na a carteira
+(`CoachAtletaResumoDto.pendingFields` e `registrationBlocked`) e a geração. A carteira não ganha consulta por
+atleta para isso.
 
-## D2. Contrato
+## D2. Quem é bloqueado
+
+`tb_atleta.requires_onboarding boolean not null default false`; `createAtleta` grava `true`. A geração recusa só
+quando `requires_onboarding` e há item faltante. Para os demais, `validarEstadoAtleta` segue como hoje.
+
+## D3. Recusa visível no lote
+
+A recusa é uma exceção própria, subclasse de `DomainRuleViolationException`, com os itens. No
+`BatchPlanProcessor` ela vira o motivo do atleta ("Cadastro pendente: falta ...") e **não** incrementa
+`falhasConsecutivas`. O endpoint síncrono responde 422 com a mesma mensagem. A verificação vem antes de qualquer
+chamada ao modelo.
+
+## D4. Contrato
 
 - No `OnCreate`: saem objetivo, nível e dias; entra `@NotBlank` em `email`; `temLesao` permanece.
 - `createAtleta` grava `INICIANTE` quando o nível vem nulo.
-- Objetivo ausente é nulo. Texto em branco continua recusado pelo `@Pattern`; o front omite o campo vazio.
-- `AtletaOutputDto.idade` passa a `Integer`.
-- Swagger atualizado.
+- Texto em branco em objetivo continua recusado; o front omite o campo vazio.
+- `idade` passa a `Integer`. Swagger atualizado.
 
-## D3. Banco, deploy e rollback
+## D5. Banco, deploy e rollback
 
-Migration com o próximo número livre: `ALTER TABLE tb_atleta ALTER COLUMN objetivo DROP NOT NULL`; a entidade
-perde `nullable = false` em `objetivo`.
+Migration com o próximo número livre: `DROP NOT NULL` em `objetivo` e a coluna de D2. A entidade perde
+`nullable = false` em `objetivo`.
 
-Backend antes do front. **Na janela entre os dois**, o front antigo envia `email: ""` quando o campo fica vazio e
-passa a receber 400: o treinador precisa informar o e-mail.
+Publicar em produção junto com `add-athlete-self-completion`, backend antes do front. Na janela, o front antigo
+envia `email: ""` e recebe 400 se o campo ficar vazio. Rollback: front e depois backend; o backend anterior ignora
+`requires_onboarding`, então o bloqueio deixa de existir; atletas mínimos voltam a sair com idade `0`, e o front
+anterior exige todos os campos para salvar a edição.
 
-Rollback: front e depois backend. A coluna fica relaxada (o backend anterior lê objetivo nulo; a geração já
-recusa). Atletas mínimos permanecem: idade volta a sair como `0` e, para editar, o front anterior exige que o
-treinador preencha todos os campos.
+## D6. Vazios e front
 
-## D4. Vazios nos consumidores
+- Backend: carteira, perfil, fila de atenção, `GET /atletas`, prompt (sem "null anos") e carga.
+- Tipos com campos opcionais; criação e edição omitem vazios (`""`, `[]`, `NaN`).
+- Diálogo: criação exige nome e e-mail (e descrição, se marcar lesão); edição exige nome. Nível pré-selecionado em
+  "Iniciante" na criação. Subtítulo diz que o treino exige o cadastro completo.
+- Carteira: "Cadastro pendente" com o que falta quando bloqueado; aviso neutro "Cadastro incompleto" para os
+  atuais.
 
-- Backend: carteira, perfil do treinador, fila de atenção, `GET /atletas`, prompt do plano e carga.
-- Front: `Atleta` e `CreateAtleta` com os campos opcionais; o payload de criação **omite** os vazios (hoje
-  `toPayload` envia `""` e `NaN`); telas mostram "—" ou "não informado".
+## D7. Onboarding não apaga
 
-## D5. Diálogo
-
-Criação: exige nome e e-mail (e a descrição, se marcar lesão). Edição: exige só o nome (e a descrição com lesão).
-Os demais perdem o `*`. Na criação o nível vem pré-selecionado em "Iniciante". O subtítulo diz que o que ficar
-vazio pode ser completado depois e que o plano exige objetivo e dias. A carteira mostra a marca com o que falta.
-
-## D6. Onboarding não apaga
-
-`concluirOnboarding` só grava objetivo, nível, dias (lista não vazia) e volume quando o rascunho os tem. Nenhuma
-outra mudança no onboarding.
+`concluirOnboarding` só grava objetivo, nível, dias (lista não vazia) e volume quando o rascunho os tem.
