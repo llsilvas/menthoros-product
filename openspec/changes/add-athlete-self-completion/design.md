@@ -1,53 +1,48 @@
 # Design — add-athlete-self-completion
 
-Referências: backend `d041b35`, front `98b594f`.
+Referências: backend `d041b35`, front `98b594f`. Pendência, faltantes, liberação e autoria do onboarding são os da
+change de origem.
 
-## D1. Rascunho guarda só o que foi respondido
+## D1. Rascunho guarda só o que o atleta respondeu
 
 `GET /api/v1/atletas/{id}/onboarding/current-data` (dono, `TECNICO`, `ADMIN`; `@RequireTenant` e posse) devolve os
-valores gravados no atleta. A tela exibe o rascunho sobre esses valores e **envia no rascunho só o que a pessoa
-alterou**; o resto vai nulo. A conclusão grava, campo a campo, apenas o que o rascunho tem, e valida o resultado
-(cadastro + rascunho). Sai a recusa por `updatedAt`. Depois de concluir, os campos espelhados do rascunho são
-anulados, para uma nova conclusão pelo treinador não reaplicar respostas antigas. A lesão mantém a regra atual.
+valores gravados no atleta. A tela exibe o rascunho sobre esses valores e **envia no `POST` só o que o atleta
+alterou**; o resto vai nulo. Como só o atleta escreve e a resposta dele prevalece, não há controle de versão. A
+conclusão grava, campo a campo, apenas o que o rascunho tem, e valida o resultado (cadastro + rascunho).
 
-## D2. Concorrência do rascunho
+## D2. Campos novos
 
-Coluna `version` (`@Version`) no perfil de onboarding; devolvida no `GET` e no `PUT` do rascunho e exigida no
-salvamento de um rascunho existente. Divergente: 409 `DRAFT_CHANGED`, e a tela recarrega avisando. Salvamento,
-conclusão e `ack` travam a linha do atleta antes de ler o perfil.
+`data_nascimento`, `sexo`, `peso_kg`, `altura_cm`, `dia_preferido_longo` e `coach_divergences jsonb`, anuláveis.
+Passo "Você": nascimento, sexo, peso, altura. "Rotina": dia do treino longo, entre os dias marcados. Peso e altura
+com os limites do `AtletaInputDto`; nascimento no passado, idade de 5 a 100 anos. Enums trafegam no formato que o
+cliente já normaliza, com teste de salvar e retomar.
 
-## D3. Campos novos
+## D3. Conclusão
 
-`data_nascimento`, `sexo`, `peso_kg`, `altura_cm`, `dia_preferido_longo`, `coach_divergences jsonb`, anuláveis,
-com os limites do `AtletaInputDto`. Passo "Você": nascimento, sexo, peso, altura. "Rotina": dia do treino longo.
-Enums trafegam no formato que o cliente já normaliza, com teste de salvar e retomar.
+A exigência dos sete campos vale só para atleta pendente. Salvar e concluir travam a linha do atleta, recusam
+`INATIVO` com 404 e, com perfil `COMPLETO`, respondem 409 `ONBOARDING_ALREADY_COMPLETED`. Depois de concluir, a
+tela mostra o estado concluído.
 
-## D4. Nível
+## D4. Guarda de rota
 
-Para `ATLETA`, a pergunta e a linha do resumo saem, as respostas não devolvem nível e o enviado é ignorado sem
-apagar o do rascunho. O perfil do treinador mostra `maiorTreinoRecenteKm` junto do nível.
+`/users/me` devolve `registrationPending` para `ATLETA` pendente. Pendente em `/athlete/home`, `/athlete/plan` ou
+`/athlete/workout/today` vai para o onboarding; se `/me` falhar, mostra erro com "tentar novamente". Depois de
+concluir, o front relê `/me` antes de navegar.
 
-## D5. Guarda de rota e conclusão única
+## D5. Divergência
 
-`/users/me` devolve `registrationPending` para `ATLETA` bloqueado. Pendente em `/athlete/home`, `/athlete/plan` ou
-`/athlete/workout/today` vai para o onboarding; se `/me` falhar, mostra erro com "tentar novamente". Para chamador
-`ATLETA`, rascunho e conclusão de perfil `COMPLETO` sem pendência: 409 `ONBOARDING_ALREADY_COMPLETED`. Perfil
-`COMPLETO` com pendência pode ser salvo e concluído de novo.
+Na conclusão, objetivo e dias respondidos diferentes de um valor gravado entram em `coach_divergences` (`field`,
+`previousValue`, `athleteValue`). O `PUT` do atleta que muda o campo limpa o aviso dele;
+`POST /api/v1/atletas/{id}/onboarding/divergences/ack` (`TECNICO`, `ADMIN`; `@RequireTenant`) limpa todos. O
+perfil do treinador mostra as divergências e `maiorTreinoRecenteKm` junto do nível.
 
-## D6. Divergência
+## D6. Convite e exclusão
 
-Objetivo e dias do rascunho diferentes de um valor gravado entram em `coach_divergences` (`field`,
-`previousValue`, `athleteValue`), só na conclusão pelo atleta. Limpeza por campo no `PUT` e na conclusão pelo
-treinador; `POST .../onboarding/divergences/ack` limpa tudo.
-
-## D7. Convite, métrica e exclusão
-
-Carteira, só para pendentes e em lote: `hasAccess`, `inviteSentAt`, `inviteExpiresAt`. Precedência: tem acesso;
-sem convite enviado; expirado; aguardando aceite. `registration_completed_at` e `_by` (`ATHLETE`/`COACH`) são
-gravados quando o atleta deixa de ser pendente. `deleteAtleta` anula os campos de D3 na mesma transação.
+Carteira, só para pendentes e em lote: `hasAccess` (atleta com usuário vinculado), `inviteSentAt`,
+`inviteExpiresAt`. Precedência: tem acesso ("aguardando preenchimento"); sem envio; expirado; aguardando aceite.
+`deleteAtleta` anula os campos de D2 na mesma transação.
 
 ## Deploy e rollback
 
-Backend antes do front, na mesma promoção da change de origem. O front anterior não envia `version`: na janela, o
-salvamento de rascunho existente responde 409. Rollback: só o front; o atleta mínimo passa a ser completado pelo
-treinador (cadastro e conclusão no lugar dele).
+Backend antes do front, junto com a change de origem. Rollback: front e depois backend; o front anterior não
+coleta os campos novos, a conclusão do pendente responde 422 e o treinador completa no cadastro e libera.

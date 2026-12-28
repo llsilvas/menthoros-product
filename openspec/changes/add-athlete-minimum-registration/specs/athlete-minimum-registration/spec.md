@@ -5,7 +5,7 @@ O sistema SHALL criar atleta com nome e e-mail como únicos dados pessoais obrig
 objetivo nem dias, e SHALL gravar o nível Iniciante quando não informado.
 
 #### Scenario: Criação só com nome e e-mail
-- **WHEN** o treinador cria um atleta informando nome e e-mail
+- **WHEN** o treinador cria um atleta informando nome e e-mail, sem marcar lesão
 - **THEN** o atleta é criado sem objetivo nem dias, com nível iniciante
 
 #### Scenario: Criação sem e-mail

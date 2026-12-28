@@ -21,7 +21,9 @@ conclusão do onboarding e pela liberação. Nunca volta a nulo, então não há
 
 `POST /api/v1/atletas/{id}/release` (`TECNICO`/`ADMIN`, `@RequireTenant`), corpo `temLesao` obrigatório e
 `descricaoLesao` obrigatória quando `true`. 204; 422 com os faltantes; 403 para atleta de outro tenant (`@RequireTenant`) e 404 para inativo.
-`descricaoLesao` tem no máximo 1000 caracteres.
+`descricaoLesao` tem no máximo 1000 caracteres; o 422 usa o corpo de erro padrão, com os faltantes na mensagem.
+Com lesão já ativa, `true` substitui a descrição e encerra o pedido de liberação pendente, como o reporte de lesão
+(`InjuryClearanceServiceImpl.java:77-81`).
 `true` **sempre** grava a lesão, com a linha travada, mesmo que o atleta já não esteja pendente; `false` nunca
 altera um registro com lesão ativa. Em atleta não pendente, a operação não exige os sete campos: `true` grava a lesão e `false` responde
 204 sem efeito. A operação limpa os
@@ -40,14 +42,9 @@ e não incrementa `falhasConsecutivas`. O endpoint síncrono responde 422 com a 
   também tem papel de treinador. Os `GET` seguem como hoje.
 - **Nível (DEC-8):** a conclusão não grava o nível do rascunho; a linha de base usa o do atleta. Saem a pergunta
   "há quanto tempo você corre" e a linha do resumo.
-- A recusa por edição posterior ao rascunho (`updatedAt`) segue como hoje. Para o rascunho antigo não desfazer a
-  edição do treinador, o `PUT` do atleta que muda `objetivo`, `diasDisponiveis` ou `volumeSemanalMax` grava, na
-  mesma transação, o valor novo no rascunho não concluído, quando houver. O front, ao receber o 409, recarrega o
-  rascunho antes de salvar de novo; esse salvamento precisa destravar a conclusão, mesmo sem mudança de valor.
-- Sai o botão do perfil do atleta e a rota do treinador.
-- Conclusão: para atleta pendente, `temLesao` nulo no rascunho é 422. Objetivo, dias, volume e campos de
-  lesão só são gravados quando o rascunho os tem; lesão ativa continua intocada. Dias que excluam o dia longo o
-  limpam, como no `PUT`.
+- **Quem prevalece (DEC-20):** a resposta do atleta. Sai a recusa da conclusão por edição posterior ao rascunho
+  (`updatedAt`, `OnboardingServiceImpl.java:296-303`). O que o atleta não respondeu não é gravado, então o valor
+  do treinador permanece; depois da conclusão, a edição do treinador vale como qualquer outra.
 - Front: a etapa "Saúde" exige a resposta.
 
 ## D5. Contrato

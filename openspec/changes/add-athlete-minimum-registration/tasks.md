@@ -16,7 +16,7 @@ front `npm run lint && npm run build && npm run test:run`.
   - verify: teste do `BatchPlanProcessor` com lote misto
 - [ ] 1.5 Liberação (CA6, CA9)
   - verify: testes de service e controller, incluindo tenant, inativo, lesão ativa, atleta já não pendente (CA15) e corrida com a conclusão em Postgres
-- [ ] 1.6 Onboarding só do atleta, lesão obrigatória, sem apagar com vazio, sem gravar nível; `PUT` atualiza o rascunho aberto (CA10, CA11, CA16, CA17)
+- [ ] 1.6 Onboarding só do atleta, lesão obrigatória, sem apagar com vazio, sem gravar nível; sem recusa por `updatedAt` (CA10, CA11, CA16, CA17)
   - verify: testes de papel e de conclusão
 - [ ] 1.7 Consumidores com atleta mínimo (CA13)
   - verify: um teste por consumidor (carteira, perfil, fila de atenção, `GET /atletas`, prompt); carga com Postgres
@@ -29,7 +29,7 @@ front `npm run lint && npm run build && npm run test:run`.
   - verify: testes de `CoachAthletesPage` e do resultado do lote
 - [ ] 2.3 Perfil, `/atletas` e Home do treinador com vazios; remover botão e rota de onboarding do treinador (CA11, CA13)
   - verify: testes das telas e de rota
-- [ ] 2.4 "Saúde" obrigatória, sem a pergunta de nível, e recarga do rascunho após o 409 (CA10, CA16, CA17)
+- [ ] 2.4 "Saúde" obrigatória, sem a pergunta de nível (CA10, CA16, CA17)
   - verify: teste da página; atualizar `onboarding-fluxo.spec.ts` e `onboarding-marca.spec.ts`
 - [ ] 2.5 E2E com API simulada: cadastro mínimo, pendência, recusa e liberação
   - verify: `npx playwright test tests/e2e/coach`
