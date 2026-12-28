@@ -24,15 +24,15 @@ front `npm run lint && npm run build && npm run test:run`.
 
 ## 2. Frontend
 
-- [ ] 2.1 Tipos, cliente, diálogo mínimo e payload sem vazios (CA1, CA14)
+- [x] 2.1 Tipos, cliente, diálogo mínimo e payload sem vazios (CA1, CA14)
   - verify: testes do diálogo nos dois modos, com o corpo enviado
-- [ ] 2.2 Marcas e "Liberar para treino" na carteira; motivo do lote visível (CA3, CA4, CA6, CA12)
+- [x] 2.2 Marcas e "Liberar para treino" na carteira; motivo do lote visível (CA3, CA4, CA6, CA12)
   - verify: testes de `CoachAthletesPage` e do resultado do lote
-- [ ] 2.3 Perfil, `/atletas` e Home do treinador com vazios; remover botão e rota de onboarding do treinador (CA11, CA13)
+- [x] 2.3 Perfil, `/atletas` e Home do treinador com vazios; remover botão e rota de onboarding do treinador (CA11, CA13)
   - verify: testes das telas e de rota
-- [ ] 2.4 "Saúde" obrigatória, sem a pergunta de nível (CA10, CA16, CA17)
+- [x] 2.4 "Saúde" obrigatória, sem a pergunta de nível (CA10, CA16, CA17)
   - verify: teste da página; atualizar `onboarding-fluxo.spec.ts` e `onboarding-marca.spec.ts`
-- [ ] 2.5 E2E com API simulada: cadastro mínimo, pendência, recusa e liberação
+- [x] 2.5 E2E com API simulada: cadastro mínimo, pendência, recusa e liberação
   - verify: `npx playwright test tests/e2e/coach`
 
 ## Notas do DoR (rodada 9)
