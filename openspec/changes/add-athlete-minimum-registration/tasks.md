@@ -15,11 +15,11 @@ front `npm run lint && npm run build && npm run test:run`.
     (CA18); recusa sem chamada ao modelo; contagem de consultas da carteira
 - [x] 1.4 Motivo no lote sem contar para o corte (CA5)
   - verify: teste do `BatchPlanProcessor` com lote misto
-- [ ] 1.5 Liberação (CA6, CA9)
+- [x] 1.5 Liberação (CA6, CA9)
   - verify: testes de service e controller, incluindo tenant, inativo, lesão ativa, atleta já não pendente (CA15) e corrida com a conclusão em Postgres
 - [x] 1.6 Onboarding só do atleta, lesão obrigatória, sem apagar com vazio, sem gravar nível; sem recusa por `updatedAt` (CA10, CA11, CA16, CA17)
   - verify: testes de papel e de conclusão
-- [ ] 1.7 Consumidores com atleta mínimo (CA13)
+- [x] 1.7 Consumidores com atleta mínimo (CA13)
   - verify: um teste por consumidor (carteira, perfil, fila de atenção, `GET /atletas`, prompt); carga com Postgres
 
 ## 2. Frontend
