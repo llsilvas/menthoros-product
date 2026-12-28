@@ -44,7 +44,8 @@ dia do treino longo, e nada leva o atleta até ele.
 ## Critérios de aceite
 
 - **CA1:** atleta pendente que entra é levado ao onboarding; Hoje, Plano e Treino de hoje redirecionam para lá.
-- **CA2:** a tela mostra os valores do cadastro, e o que o atleta não alterou não é enviado no rascunho.
+- **CA2:** a tela mostra os valores do cadastro, exceto lesão, que começa em branco; o que o atleta nunca alterou
+  não é enviado no rascunho, e o que respondeu antes é preservado ao retomar.
 - **CA3:** a conclusão de atleta pendente sem qualquer item da DEC-12 (contando cadastro e rascunho), ou com o
   dia longo fora dos dias, responde 422 listando o que falta, sem gravar; com tudo, grava e a pendência acaba.
 - **CA4:** campo que o atleta não respondeu mantém o valor do treinador, inclusive quando alterado durante o

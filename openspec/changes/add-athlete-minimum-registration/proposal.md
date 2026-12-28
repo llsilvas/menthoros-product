@@ -35,6 +35,7 @@ está completo antes de o atleta receber treino.
   "Liberar para treino". Substitui o preenchimento do onboarding pelo treinador.
 - **DEC-18:** a resposta sobre lesão é obrigatória no onboarding e na liberação.
 - **DEC-19:** o convite pelo WhatsApp está estacionado.
+- **DEC-21:** os onboardings começados pelo treinador e não concluídos são descartados no deploy.
 - **DEC-20:** em objetivo e dias, a resposta do atleta prevalece sobre o que o treinador preencheu.
 
 ## Premissas conferidas (backend `d041b35`, front `98b594f`)
@@ -80,6 +81,8 @@ está completo antes de o atleta receber treino.
 - **CA16:** a conclusão do onboarding não altera o nível, e a tela do atleta não o pergunta.
 - **CA17:** o treinador muda objetivo ou dias com o onboarding pela metade; o atleta conclui sem erro e a resposta
   dele é gravada.
+- **CA19:** rascunho não concluído preenchido pelo treinador deixa de existir na migration; rascunho do atleta e
+  onboarding concluído permanecem.
 - **CA18:** a carteira não lista `onboarding` como faltante para atleta anterior à regra, e não mostra aviso para
   quem já completou.
 - **CA11:** `TECNICO` e `ADMIN` recebem 403 ao salvar ou concluir onboarding.

@@ -14,13 +14,14 @@ Uma função devolve os faltantes: `objetivo`, `diasDisponiveis`, `dataNasciment
 `pendingFields` por situação: pendente, os oito itens que faltarem; atleta anterior à regra, só os sete campos;
 quem tem `registration_completed_at`, lista vazia. `registrationBlocked` é verdadeiro só para pendente. Uma única operação grava
 `registration_completed_at` quando o atleta está pendente e ativo, os sete campos estão preenchidos e há perfil
-de onboarding `COMPLETO` ou pedido de liberação. É chamada, na transação e com a linha travada, pelo `PUT`, pela
+de onboarding `COMPLETO` ou chamada de liberação pelo treinador. É chamada, na transação e com a linha travada, pelo `PUT`, pela
 conclusão do onboarding e pela liberação. Nunca volta a nulo, então não há corrida entre edição e geração.
 
 ## D2. Liberação
 
 `POST /api/v1/atletas/{id}/release` (`TECNICO`/`ADMIN`, `@RequireTenant`), corpo `temLesao` obrigatório e
-`descricaoLesao` obrigatória quando `true`. 204; 422 com os faltantes; 403 para atleta de outro tenant (`@RequireTenant`) e 404 para inativo.
+`descricaoLesao` obrigatória quando `true`. 204; 422 com os faltantes; Atleta pendente com campo faltando recebe 422 sem gravar nada, nem a lesão. A liberação não cria `InjuryEvent`
+e não se confunde com o pedido de liberação de lesão. 403 para atleta de outro tenant (`@RequireTenant`) e 404 para inativo.
 `descricaoLesao` tem no máximo 1000 caracteres; o 422 usa o corpo de erro padrão, com os faltantes na mensagem.
 Com lesão já ativa, `true` substitui a descrição e encerra o pedido de liberação pendente, como o reporte de lesão
 (`InjuryClearanceServiceImpl.java:77-81`).
@@ -46,6 +47,11 @@ e não incrementa `falhasConsecutivas`. O endpoint síncrono responde 422 com a 
   (`updatedAt`, `OnboardingServiceImpl.java:296-303`). O que o atleta não respondeu não é gravado, então o valor
   do treinador permanece; depois da conclusão, a edição do treinador vale como qualquer outra.
 - Front: a etapa "Saúde" exige a resposta.
+
+**Rascunhos do treinador (DEC-21).** A migration apaga, em `tb_perfil_onboarding_atleta`, as linhas com
+`status='RASCUNHO'` e `preenchido_por_coach=true`; o cadastro do atleta não muda. Sem isso, um rascunho antigo do
+treinador sobrescreveria o cadastro na conclusão, agora que não há recusa por `updatedAt`. Antes de apagar,
+conferir as referências à tabela; o rollback não os restaura.
 
 ## D5. Contrato
 

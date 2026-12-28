@@ -6,7 +6,8 @@ front `npm run lint && npm run build && npm run test:run`.
 ## 1. Backend
 
 - [ ] 1.1 Migration (`objetivo` anulável, duas colunas) e entidade (D1, D7)
-  - verify: teste com Postgres que torna a coluna `NOT NULL` antes da migration e grava atleta sem objetivo; insert sem `requires_onboarding` nasce pendente
+  - verify: teste com Postgres que torna a coluna `NOT NULL` antes da migration e grava atleta sem objetivo; insert sem `requires_onboarding` nasce pendente;
+    apaga só o rascunho do treinador não concluído (CA19)
 - [ ] 1.2 `POST` mínimo, e-mail na criação, nível `INICIANTE`, `idade` `Integer`, Swagger (CA1, CA2)
   - verify: testes de controller e service, incluindo `PUT` sem e-mail
 - [ ] 1.3 Faltantes, encerramento da pendência, `pendingFields` e bloqueio na geração (CA3, CA4, CA7, CA8, CA12)
