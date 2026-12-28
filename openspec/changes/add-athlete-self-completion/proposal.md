@@ -1,3 +1,6 @@
+> **Desatualizado:** precisa ser refeito conforme DEC-16 a DEC-18 de `add-athlete-minimum-registration` (pendência em
+> uma direção, sem rascunho compartilhado, lesão obrigatória). Não implementar.
+
 # add-athlete-self-completion
 
 **Tamanho:** L · **Trilha:** Full

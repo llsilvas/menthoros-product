@@ -1,3 +1,5 @@
+> **Estacionada** em 2026-12-27 (DEC-19). Retomar só se o e-mail de convite se mostrar um problema no piloto.
+
 # add-athlete-invite-whatsapp-link
 
 **Tamanho:** S · **Trilha:** Full

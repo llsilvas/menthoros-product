@@ -5,32 +5,36 @@ front `npm run lint && npm run build && npm run test:run`.
 
 ## 1. Backend
 
-- [ ] 1.1 Migration (`objetivo` anulável, `requires_onboarding`) e entidade (D2, D5)
+- [ ] 1.1 Migration (`objetivo` anulável, duas colunas) e entidade (D1, D7)
   - verify: teste com Postgres que torna a coluna `NOT NULL` antes da migration e grava atleta sem objetivo
 - [ ] 1.2 `POST` mínimo, e-mail na criação, nível `INICIANTE`, `idade` `Integer`, Swagger (CA1, CA2)
   - verify: testes de controller e service, incluindo `PUT` sem e-mail
-- [ ] 1.3 Pendência, `pendingFields` e `registrationBlocked` na carteira, bloqueio na geração (CA3, CA4, CA6)
-  - verify: testes de service; contagem de consultas da carteira
+- [ ] 1.3 Faltantes, encerramento da pendência, `pendingFields` e bloqueio na geração (CA3, CA4, CA7, CA8, CA12)
+  - verify: testes de service por caminho e ordem; contagem de consultas da carteira
 - [ ] 1.4 Motivo no lote sem contar para o corte (CA5)
   - verify: teste do `BatchPlanProcessor` com lote misto
-- [ ] 1.5 Consumidores com atleta mínimo (CA7)
-  - verify: um teste por consumidor; carga com Postgres
-- [ ] 1.6 Conclusão do onboarding não grava vazio (CA8)
-  - verify: teste de service
+- [ ] 1.5 Liberação (CA6, CA9)
+  - verify: testes de service e controller, incluindo tenant, inativo e lesão ativa
+- [ ] 1.6 Onboarding só do atleta, lesão obrigatória, sem apagar com vazio (CA10, CA11)
+  - verify: testes de papel e de conclusão
+- [ ] 1.7 Consumidores com atleta mínimo (CA13)
+  - verify: um teste por consumidor (carteira, perfil, fila de atenção, `GET /atletas`, prompt); carga com Postgres
 
 ## 2. Frontend
 
-- [ ] 2.1 Tipos, cliente, diálogo mínimo e payload sem vazios (CA1, CA9)
+- [ ] 2.1 Tipos, cliente, diálogo mínimo e payload sem vazios (CA1, CA14)
   - verify: testes do diálogo nos dois modos, com o corpo enviado
-- [ ] 2.2 Marcas na carteira e motivo do lote visível (CA3, CA4, CA6)
+- [ ] 2.2 Marcas e "Liberar para treino" na carteira; motivo do lote visível (CA3, CA4, CA6, CA12)
   - verify: testes de `CoachAthletesPage` e do resultado do lote
-- [ ] 2.3 Perfil, `/atletas` e Home do treinador com vazios (CA7)
-  - verify: testes das telas
-- [ ] 2.4 E2E com API simulada: cadastro mínimo, pendência, edição e recusa da geração
-  - verify: spec Playwright em `tests/e2e/coach`
+- [ ] 2.3 Perfil, `/atletas` e Home do treinador com vazios; remover botão e rota de onboarding do treinador (CA11, CA13)
+  - verify: testes das telas e de rota
+- [ ] 2.4 "Saúde" obrigatória no onboarding (CA10)
+  - verify: teste da página; atualizar `onboarding-fluxo.spec.ts`
+- [ ] 2.5 E2E com API simulada: cadastro mínimo, pendência, recusa e liberação
+  - verify: `npx playwright test tests/e2e/coach`
 
 ## Validação pós-deploy
 
 - [ ] V1 (fundador, antes do deploy em produção) Cronometrar o cadastro atual de um atleta
-- [ ] V2 (fundador, até 7 dias após o deploy) Cadastrar só com nome e e-mail, ver a recusa, completar, concluir o onboarding e gerar — ambiente de testes
+- [ ] V2 (fundador, até 7 dias após o deploy) Cadastrar só com nome e e-mail, ver a recusa, completar, liberar e gerar — ambiente de testes
 - [ ] V3 (fundador, 14 dias após o deploy) Contar atletas novos ainda pendentes — produção, banco
