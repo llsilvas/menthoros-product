@@ -10,7 +10,9 @@ insert que não informe a coluna, como o do backend anterior num rollback, tamb�
 grava `true`. Pendente = `requires_onboarding` e `registration_completed_at` nulo.
 
 Uma função devolve os faltantes: `objetivo`, `diasDisponiveis`, `dataNascimento`, `sexo`, `pesoKg`, `alturaCm`,
-`diaPreferidoLongo` (vazio ou fora dos dias) e `onboarding`. Uma única operação grava
+`diaPreferidoLongo` (vazio ou fora dos dias) e `onboarding`. `onboarding` só conta para quem está pendente.
+`pendingFields` por situação: pendente, os oito itens que faltarem; atleta anterior à regra, só os sete campos;
+quem tem `registration_completed_at`, lista vazia. `registrationBlocked` é verdadeiro só para pendente. Uma única operação grava
 `registration_completed_at` quando o atleta está pendente e ativo, os sete campos estão preenchidos e há perfil
 de onboarding `COMPLETO` ou pedido de liberação. É chamada, na transação e com a linha travada, pelo `PUT`, pela
 conclusão do onboarding e pela liberação. Nunca volta a nulo, então não há corrida entre edição e geração.
@@ -18,9 +20,11 @@ conclusão do onboarding e pela liberação. Nunca volta a nulo, então não há
 ## D2. Liberação
 
 `POST /api/v1/atletas/{id}/release` (`TECNICO`/`ADMIN`, `@RequireTenant`), corpo `temLesao` obrigatório e
-`descricaoLesao` obrigatória quando `true`. 204; 422 com os faltantes; 404 para inativo ou de outro tenant.
+`descricaoLesao` obrigatória quando `true`. 204; 422 com os faltantes; 403 para atleta de outro tenant (`@RequireTenant`) e 404 para inativo.
+`descricaoLesao` tem no máximo 1000 caracteres.
 `true` **sempre** grava a lesão, com a linha travada, mesmo que o atleta já não esteja pendente; `false` nunca
-altera um registro com lesão ativa. Em atleta não pendente, `false` responde 204 sem efeito. A operação limpa os
+altera um registro com lesão ativa. Em atleta não pendente, a operação não exige os sete campos: `true` grava a lesão e `false` responde
+204 sem efeito. A operação limpa os
 mesmos caches de atleta que o registro de lesão (`InjuryClearanceServiceImpl`).
 
 ## D3. Recusa visível no lote
@@ -36,8 +40,10 @@ e não incrementa `falhasConsecutivas`. O endpoint síncrono responde 422 com a 
   também tem papel de treinador. Os `GET` seguem como hoje.
 - **Nível (DEC-8):** a conclusão não grava o nível do rascunho; a linha de base usa o do atleta. Saem a pergunta
   "há quanto tempo você corre" e a linha do resumo.
-- A recusa por edição posterior ao rascunho (`updatedAt`) segue como hoje; salvar o rascunho de novo precisa
-  destravá-la, mesmo sem mudança de valor.
+- A recusa por edição posterior ao rascunho (`updatedAt`) segue como hoje. Para o rascunho antigo não desfazer a
+  edição do treinador, o `PUT` do atleta que muda `objetivo`, `diasDisponiveis` ou `volumeSemanalMax` grava, na
+  mesma transação, o valor novo no rascunho não concluído, quando houver. O front, ao receber o 409, recarrega o
+  rascunho antes de salvar de novo; esse salvamento precisa destravar a conclusão, mesmo sem mudança de valor.
 - Sai o botão do perfil do atleta e a rota do treinador.
 - Conclusão: para atleta pendente, `temLesao` nulo no rascunho é 422. Objetivo, dias, volume e campos de
   lesão só são gravados quando o rascunho os tem; lesão ativa continua intocada. Dias que excluam o dia longo o

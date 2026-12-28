@@ -41,7 +41,8 @@ está completo antes de o atleta receber treino.
 - `AtletaInputDto`: objetivo, nível, dias e `temLesao` são obrigatórios só no grupo `OnCreate`, acionado pelo
   `POST`; e-mail é opcional; `objetivo` tem `@Pattern` que recusa texto em branco.
 - `createAtleta` é o único lugar que cria atleta a partir de entrada do usuário.
-- `PlanoSemanal` novo só nasce em `PlanGenerationPersister`; inclusão manual, prova e ações do atleta atuam sobre
+- Nos caminhos alcançáveis, `PlanoSemanal` novo só nasce em `PlanGenerationPersister`
+  (`TreinoServiceImpl.gravarTreino` não tem chamador); inclusão manual, prova e ações do atleta atuam sobre
   plano existente. Com DEC-16, atleta pendente nunca teve plano.
 - A geração vai pelo lote, inclusive para um atleta; `BatchPlanProcessor` troca a mensagem de regra por uma
   genérica e conta a recusa para o corte de três falhas seguidas.
@@ -76,7 +77,10 @@ está completo antes de o atleta receber treino.
 - **CA15:** uma lesão informada na liberação é gravada mesmo que o atleta tenha deixado de ser pendente nesse
   meio-tempo.
 - **CA16:** a conclusão do onboarding não altera o nível, e a tela do atleta não o pergunta.
-- **CA17:** depois de uma edição do treinador, o atleta salva o rascunho de novo e conclui.
+- **CA17:** depois de o treinador mudar objetivo ou dias, o atleta recarrega, salva de novo e conclui, e o valor do
+  treinador permanece enquanto o atleta não o alterar.
+- **CA18:** a carteira não lista `onboarding` como faltante para atleta anterior à regra, e não mostra aviso para
+  quem já completou.
 - **CA11:** `TECNICO` e `ADMIN` recebem 403 ao salvar ou concluir onboarding.
 - **CA12:** atleta anterior ao deploy com cadastro incompleto gera plano como hoje e aparece com aviso.
 - **CA13:** carteira, perfil, `/atletas` e Home do treinador abrem com atleta mínimo; vazios aparecem como "—",
