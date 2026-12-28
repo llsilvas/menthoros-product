@@ -48,6 +48,10 @@ ou o treinador liberar, e SHALL NOT reabri-la.
 - **WHEN** o atleta tem lesão registrada e o treinador libera respondendo que não há
 - **THEN** o registro de lesão permanece
 
+#### Scenario: Lesão informada depois de o atleta concluir
+- **WHEN** o atleta deixa de ser pendente e o treinador, na tela antiga, libera informando lesão
+- **THEN** a lesão é gravada
+
 ### Requirement: Onboarding é do atleta
 O sistema SHALL aceitar escrita no onboarding somente do próprio atleta, SHALL exigir a resposta sobre lesão do
 atleta pendente e SHALL NOT apagar dados gravados com valores vazios.
@@ -59,6 +63,10 @@ atleta pendente e SHALL NOT apagar dados gravados com valores vazios.
 #### Scenario: Conclusão sem resposta de lesão
 - **WHEN** o atleta pendente conclui sem responder sobre lesão
 - **THEN** é recusada
+
+#### Scenario: Nível preservado
+- **WHEN** o atleta conclui o onboarding
+- **THEN** o nível definido pelo treinador não muda
 
 ### Requirement: Dados ausentes são legíveis
 As telas e o cálculo de carga SHALL funcionar com atleta sem os dados opcionais.

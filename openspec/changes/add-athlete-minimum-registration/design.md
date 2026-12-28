@@ -4,8 +4,10 @@ Referências: backend `d041b35`, front `98b594f`.
 
 ## D1. Estado em uma direção
 
-`tb_atleta`: `requires_onboarding boolean not null default false` (`createAtleta` grava `true`) e
-`registration_completed_at timestamptz` nulo. Pendente = `requires_onboarding` e `registration_completed_at` nulo.
+`tb_atleta`: `requires_onboarding boolean not null` e `registration_completed_at timestamptz` nulo. A migration
+cria a primeira com `default false` (atletas atuais) e em seguida muda o default para `true`, de modo que um
+insert que não informe a coluna, como o do backend anterior num rollback, também nasce pendente. `createAtleta`
+grava `true`. Pendente = `requires_onboarding` e `registration_completed_at` nulo.
 
 Uma função devolve os faltantes: `objetivo`, `diasDisponiveis`, `dataNascimento`, `sexo`, `pesoKg`, `alturaCm`,
 `diaPreferidoLongo` (vazio ou fora dos dias) e `onboarding`. Uma única operação grava
@@ -17,19 +19,27 @@ conclusão do onboarding e pela liberação. Nunca volta a nulo, então não há
 
 `POST /api/v1/atletas/{id}/release` (`TECNICO`/`ADMIN`, `@RequireTenant`), corpo `temLesao` obrigatório e
 `descricaoLesao` obrigatória quando `true`. 204; 422 com os faltantes; 404 para inativo ou de outro tenant.
-`true` grava a lesão; `false` não altera um registro com lesão ativa. Atleta não pendente: 204 sem efeito.
+`true` **sempre** grava a lesão, com a linha travada, mesmo que o atleta já não esteja pendente; `false` nunca
+altera um registro com lesão ativa. Em atleta não pendente, `false` responde 204 sem efeito. A operação limpa os
+mesmos caches de atleta que o registro de lesão (`InjuryClearanceServiceImpl`).
 
 ## D3. Recusa visível no lote
 
 A geração recusa o pendente com uma exceção própria, subclasse de `DomainRuleViolationException`, antes de
-qualquer chamada ao modelo. No `BatchPlanProcessor` ela vira o motivo do atleta ("Cadastro pendente: falta ...")
+qualquer chamada ao modelo e **antes** de `validarEstadoAtleta`, para o pendente sem dias receber o motivo
+completo. No `BatchPlanProcessor` ela vira o motivo do atleta ("Cadastro pendente: falta ...")
 e não incrementa `falhasConsecutivas`. O endpoint síncrono responde 422 com a mesma mensagem.
 
 ## D4. Onboarding
 
-- `POST .../onboarding` e `.../concluir` passam a `ATLETA`. Os `GET` seguem como hoje.
+- `POST .../onboarding` e `.../concluir` passam a `ATLETA`, sempre com a checagem de posse, inclusive para quem
+  também tem papel de treinador. Os `GET` seguem como hoje.
+- **Nível (DEC-8):** a conclusão não grava o nível do rascunho; a linha de base usa o do atleta. Saem a pergunta
+  "há quanto tempo você corre" e a linha do resumo.
+- A recusa por edição posterior ao rascunho (`updatedAt`) segue como hoje; salvar o rascunho de novo precisa
+  destravá-la, mesmo sem mudança de valor.
 - Sai o botão do perfil do atleta e a rota do treinador.
-- Conclusão: para atleta pendente, `temLesao` nulo no rascunho é 422. Objetivo, nível, dias, volume e campos de
+- Conclusão: para atleta pendente, `temLesao` nulo no rascunho é 422. Objetivo, dias, volume e campos de
   lesão só são gravados quando o rascunho os tem; lesão ativa continua intocada. Dias que excluam o dia longo o
   limpam, como no `PUT`.
 - Front: a etapa "Saúde" exige a resposta.
@@ -57,5 +67,6 @@ Migration com o próximo número livre: `DROP NOT NULL` em `objetivo` e as duas 
 
 Publicar em produção junto com `add-athlete-self-completion`, backend antes do front. Na janela, o front antigo
 recebe 400 ao criar sem e-mail e 403 no onboarding pelo treinador. Rollback: front e depois backend; o backend
-anterior ignora as colunas, o bloqueio deixa de existir, atletas mínimos voltam a sair com idade `0`, e o front
+anterior ignora as colunas e o bloqueio deixa de existir enquanto ele estiver no ar, mas os atletas criados nesse
+período nascem pendentes pelo default (D1) e voltam a ser bloqueados quando a versão nova retornar; atletas mínimos voltam a sair com idade `0`, e o front
 anterior exige todos os campos para salvar a edição.

@@ -6,7 +6,7 @@ front `npm run lint && npm run build && npm run test:run`.
 ## 1. Backend
 
 - [ ] 1.1 Migration (`objetivo` anulável, duas colunas) e entidade (D1, D7)
-  - verify: teste com Postgres que torna a coluna `NOT NULL` antes da migration e grava atleta sem objetivo
+  - verify: teste com Postgres que torna a coluna `NOT NULL` antes da migration e grava atleta sem objetivo; insert sem `requires_onboarding` nasce pendente
 - [ ] 1.2 `POST` mínimo, e-mail na criação, nível `INICIANTE`, `idade` `Integer`, Swagger (CA1, CA2)
   - verify: testes de controller e service, incluindo `PUT` sem e-mail
 - [ ] 1.3 Faltantes, encerramento da pendência, `pendingFields` e bloqueio na geração (CA3, CA4, CA7, CA8, CA12)
@@ -14,8 +14,8 @@ front `npm run lint && npm run build && npm run test:run`.
 - [ ] 1.4 Motivo no lote sem contar para o corte (CA5)
   - verify: teste do `BatchPlanProcessor` com lote misto
 - [ ] 1.5 Liberação (CA6, CA9)
-  - verify: testes de service e controller, incluindo tenant, inativo e lesão ativa
-- [ ] 1.6 Onboarding só do atleta, lesão obrigatória, sem apagar com vazio (CA10, CA11)
+  - verify: testes de service e controller, incluindo tenant, inativo, lesão ativa, atleta já não pendente (CA15) e corrida com a conclusão em Postgres
+- [ ] 1.6 Onboarding só do atleta, lesão obrigatória, sem apagar com vazio, sem gravar nível (CA10, CA11, CA16, CA17)
   - verify: testes de papel e de conclusão
 - [ ] 1.7 Consumidores com atleta mínimo (CA13)
   - verify: um teste por consumidor (carteira, perfil, fila de atenção, `GET /atletas`, prompt); carga com Postgres
@@ -28,7 +28,7 @@ front `npm run lint && npm run build && npm run test:run`.
   - verify: testes de `CoachAthletesPage` e do resultado do lote
 - [ ] 2.3 Perfil, `/atletas` e Home do treinador com vazios; remover botão e rota de onboarding do treinador (CA11, CA13)
   - verify: testes das telas e de rota
-- [ ] 2.4 "Saúde" obrigatória no onboarding (CA10)
+- [ ] 2.4 "Saúde" obrigatória e sem a pergunta de nível no onboarding (CA10, CA16)
   - verify: teste da página; atualizar `onboarding-fluxo.spec.ts`
 - [ ] 2.5 E2E com API simulada: cadastro mínimo, pendência, recusa e liberação
   - verify: `npx playwright test tests/e2e/coach`

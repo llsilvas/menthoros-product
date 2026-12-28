@@ -71,8 +71,12 @@ está completo antes de o atleta receber treino.
   campos forem preenchidos depois da conclusão, a edição que completa o conjunto tem o mesmo efeito.
 - **CA8:** quem deixou de ser pendente não volta a ser, mesmo que um campo seja apagado pela regra do dia longo.
 - **CA9:** a liberação nunca remove uma lesão ativa.
-- **CA10:** a conclusão de atleta criado sob a regra sem resposta sobre lesão responde 422; a tela não deixa pular
-  "Saúde". A conclusão não apaga objetivo, nível, dias, volume nem dados de lesão gravados.
+- **CA10:** a conclusão de atleta pendente sem resposta sobre lesão responde 422; a tela não deixa pular
+  "Saúde". A conclusão não apaga objetivo, dias, volume nem dados de lesão gravados.
+- **CA15:** uma lesão informada na liberação é gravada mesmo que o atleta tenha deixado de ser pendente nesse
+  meio-tempo.
+- **CA16:** a conclusão do onboarding não altera o nível, e a tela do atleta não o pergunta.
+- **CA17:** depois de uma edição do treinador, o atleta salva o rascunho de novo e conclui.
 - **CA11:** `TECNICO` e `ADMIN` recebem 403 ao salvar ou concluir onboarding.
 - **CA12:** atleta anterior ao deploy com cadastro incompleto gera plano como hoje e aparece com aviso.
 - **CA13:** carteira, perfil, `/atletas` e Home do treinador abrem com atleta mínimo; vazios aparecem como "—",
