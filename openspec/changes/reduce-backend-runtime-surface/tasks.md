@@ -1,13 +1,13 @@
 ## 1. Configuração (não depende da onda 1)
 
-- [ ] 1.1 Teste que carrega os YAML e exige: no `cloud`, documentação desligada e `min-spare` 2; em
+- [x] 1.1 Teste que carrega os YAML e exige: no `cloud`, documentação desligada e `min-spare` 2; em
   `dev` e `local`, nada sobrescreve o `springdoc` ligado do perfil base (A2). Depois a configuração.
   verify: `./mvnw clean test`
-- [ ] 1.2 Teste com contexto completo (`@SpringBootTest`): com o `springdoc` desligado, as rotas do A1
+- [x] 1.2 Teste com contexto completo (`@SpringBootTest`): com o `springdoc` desligado, as rotas do A1
   respondem 404 sem credencial (MockMvc); com o padrão, `/api-docs` responde 200 (A2); com o perfil `cloud` e
   `API_DOCS_ENABLED=true`, a configuração liga JSON e UI.
   verify: `./mvnw clean verify`
-- [ ] 1.3 `allowCoreThreadTimeOut(true)` nos 6 executores, com um teste para cada um dos seis (A5).
+- [x] 1.3 `allowCoreThreadTimeOut(true)` nos 6 executores, com um teste para cada um dos seis (A5).
   verify: `./mvnw clean test`
 
 ## 2. Imagem (depois de `limit-backend-jvm-heap` em `develop`)
