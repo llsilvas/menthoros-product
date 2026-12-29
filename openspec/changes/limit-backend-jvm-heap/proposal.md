@@ -20,7 +20,7 @@ dá para separar heap de não-heap dentro do container.
 No `CMD` de `docker/Dockerfile.cloud`, e só ali:
 
 - teto explícito de heap (`-Xmx`) no lugar de `-XX:MaxRAMPercentage`;
-- teto de metaspace, code cache e memória direta;
+- teto de metaspace e memória direta (code cache fica no padrão da JVM, ver `design.md`);
 - `-XX:+ExitOnOutOfMemoryError`;
 - log de GC em stdout.
 
@@ -81,20 +81,20 @@ Os números de Railway e do container são de 2026-12-28 e não foram medidos de
 
 | Risco | Mitigação |
 |---|---|
-| Heap pequeno demais: `OutOfMemoryError` em pico de lote. O conjunto vivo nunca foi medido. | A carga em `develop` (V3) é condição para promover a `main`; a trava é manual e fica no card do Kanban. |
+| Heap pequeno demais: `OutOfMemoryError` em pico de lote. O conjunto vivo nunca foi medido. | A carga em `develop` (V3) é condição para promover a `main`; a trava é manual e fica no card do Kanban. Se V3 falhar, reverter em `develop` antes de qualquer promoção. |
 | `ExitOnOutOfMemoryError` + limite de 3 reinícios: OOM repetido deixa o serviço fora do ar. | Gatilho: qualquer `OutOfMemoryError` em produção → redeploy do deployment anterior e depois revert (ver Impact). Quem fez o deploy confere o log e o estado do serviço após cada lote e ao menos uma vez por dia nos 7 dias. |
 | Reinício no meio de um lote: o job fica em andamento até um boot posterior a 30 min de sua criação (`services/BatchPlanRecoveryService.java`). Comportamento já existente. | O teto menor torna o gatilho mais provável: V3 cobre. Se ocorrer, um redeploy 30 min após a criação do job o encerra; planos gerados persistem. Corrigir a recuperação fica fora do escopo. |
 | Teto de memória direta atingido por biblioteca pode não derrubar a JVM, só falhar a chamada. | Procurar `OutOfMemoryError` no log nos 7 dias. |
-| Metaspace, code cache e memória direta nunca foram medidos; esgotar o metaspace com `ExitOnOutOfMemoryError` também leva a reinícios. | Registrar o metaspace em V1 e V3. |
+| Metaspace e memória direta nunca foram medidos; esgotar o metaspace com `ExitOnOutOfMemoryError` também leva a reinícios. | Registrar o metaspace em V1 e V3. |
 | A retenção de log do Railway não foi conferida; log expirado daria falsa aprovação em V7. | Exportar o log nos dias 1, 3, 5 e 7, ou antes se a retenção (conferida em 1.4) for menor. |
 
 ## Open Questions & Assumptions
 
 | Item | Recomendação | Quem responde |
 |---|---|---|
-| Tetos: heap 1.024 MB, metaspace 256 MB, code cache 128 MB, direct 64 MB. Diverge do handoff (1.792 MB com `Xms` igual; ver `design.md`). | resolvido no DoR: os de `design.md` | — |
+| Tetos: heap 1.024 MB, metaspace 256 MB, direct 64 MB. Diverge do handoff (1.792 MB com `Xms` igual; ver `design.md`). | resolvido no DoR: os de `design.md` | — |
 | Manter `-XX:+UseStringDeduplication`? O handoff recomenda remover. | resolvido no DoR: manter (ver `design.md`) | — |
 | Esta onda não toca o Railway; o destino de `JAVA_OPTS_PROD` fica na onda 3. Confirmado pelo fundador em 2026-12-29. | resolvido | — |
 | Hipótese não medida: o patamar ocioso de 780–930 MB é heap commitado retido pelo G1. | o log de GC da própria change responde | engenharia, na validação |
-| Premissa: heap + não-heap cabem em 1,5 GB (não-heap estimado em ~400 MB, não medido). Os tetos somados (1.472 MB, fora pilhas e G1) **não** provam a folga. | só V6 (pico em 30 dias) decide | engenharia, na validação |
+| Premissa: heap + não-heap cabem em 1,5 GB (não-heap estimado em ~400 MB, não medido). Os tetos somados (1.344 MiB, ou 1.409 MB, fora code cache, pilhas e G1) **não** provam a folga. | só V6 (pico em 30 dias) decide | engenharia, na validação |
 | Maior carga esperada no piloto: 30 a 40 atletas (fundador, 2026-12-29). A API aceita 20 por lote (`dto/input/BatchGeracaoPlanoInputDto.java:17@d041b35`), então são 2 lotes simultâneos; V3 testa 2 × 20 em duas assessorias (3 gerações em voo, `application.yml:338-343`). Subir o limite fica fora do escopo. | resolvido | — |

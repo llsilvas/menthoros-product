@@ -4,19 +4,21 @@
 
 - [ ] 1.1 Trocar as flags do `CMD` de `docker/Dockerfile.cloud` pelas de `design.md`.
 - [ ] 1.2 Validar a imagem: `docker build -f docker/Dockerfile.cloud -t mth-jvm .` e
-  `docker run --rm --memory=8g -e JDK_JAVA_OPTIONS=-XX:+PrintFlagsFinal mth-jvm`. Registrar os cinco
+  `docker run --rm --memory=8g -e JDK_JAVA_OPTIONS=-XX:+PrintFlagsFinal mth-jvm`. Registrar os quatro
   valores efetivos: `MaxHeapSize`=1073741824, `MaxMetaspaceSize`=268435456,
-  `ReservedCodeCacheSize`=134217728, `MaxDirectMemorySize`=67108864, `ExitOnOutOfMemoryError`=true; e
+  `MaxDirectMemorySize`=67108864, `ExitOnOutOfMemoryError`=true; e
   linhas de coleta com antes, depois e commitado (o boot pode falhar por falta de banco).
 - [ ] 1.3 `./mvnw clean verify`.
 - [ ] 1.4 Antes do merge, em `develop`: registrar a duração da **carga padrão** (2 lotes simultâneos de
-  20 atletas, um por assessoria, modo `PROXIMA_SEMANA`, com `gerados` = 40 e `erros` = 0). Conferir
+  20 atletas, um por assessoria, modo `PROXIMA_SEMANA`, com `gerados` = 40 e `erros` = 0). A duração vai
+  do primeiro envio até o último job concluir. Conferir
   também o limite de memória do serviço, a retenção de log e se `BATCH_PLAN_LLM_*` é igual a
   `production`. Sem 40 atletas elegíveis em duas assessorias, parar e reportar.
 
 ## Validação pós-deploy
 
-Responsável por V1 a V7: quem faz o deploy. Prazos contam da data do deploy.
+Responsável por V1 a V7: quem faz o deploy. Prazos contam da data do deploy; um deploy de outra change
+não zera a janela. Exportar o log de cada deployment do período, inclusive antes de cada novo deploy.
 
 - [ ] V1 (A1) · `develop`, backend: boot completo, o log do deployment mostra as linhas de GC;
   registrar o metaspace.
@@ -24,7 +26,8 @@ Responsável por V1 a V7: quem faz o deploy. Prazos contam da data do deploy.
 - [ ] V3 (A5) · `develop`, backend, **antes de promover a `main`**: repetir a carga padrão (1.4). Passa só
   com `gerados` = 40, `erros` = 0, sem `OutOfMemoryError` nem Full GC, heap após coleta ≤ 768 MB,
   pausa máxima ≤ 1 s, duração ≤ 1,5 × a linha de base e memória residente ≤ 1.500 MB. Registrar os
-  valores e o metaspace.
+  valores e o metaspace. V3 gera a semana seguinte à da linha de base. Se falhar, reverter em
+  `develop` antes de qualquer promoção a `main`.
 - [ ] V4 (A1, A5) · `production`, backend: linhas de GC no log e os três fluxos de V2 funcionando.
 - [ ] V5 (A4) · `production`, backend: num ciclo com lote, registrar heap usado/commitado, metaspace,
   residente (Railway) e o não-heap estimado. Dentro da retenção de log.

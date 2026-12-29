@@ -11,7 +11,7 @@ limite de memória do container, e SHALL encerrar o processo em `OutOfMemoryErro
 
 #### Scenario: tetos de não-heap
 - **WHEN** a JVM inicia
-- **THEN** metaspace, code cache e memória direta têm os tetos configurados
+- **THEN** metaspace e memória direta têm os tetos configurados
 
 #### Scenario: falta de memória
 - **WHEN** a JVM lança `OutOfMemoryError`
