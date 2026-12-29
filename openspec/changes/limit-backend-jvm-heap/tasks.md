@@ -5,16 +5,22 @@
 Ordem: 1.1 → 1.2 → 1.3. A 1.4 não depende do código, usa a imagem atual de `develop` e precisa
 acontecer antes do merge; é manual (ambiente de testes).
 
-- [ ] 1.1 Trocar as flags do `CMD` de `docker/Dockerfile.cloud` pelas de `design.md`.
+- [x] 1.1 Trocar as flags do `CMD` de `docker/Dockerfile.cloud` pelas de `design.md`.
   verify: `git diff origin/develop --stat` lista só `docker/Dockerfile.cloud`.
-- [ ] 1.2 Validar a imagem: `docker build -f docker/Dockerfile.cloud -t mth-jvm .` e
+- [x] 1.2 Validar a imagem: `docker build -f docker/Dockerfile.cloud -t mth-jvm .` e
   `docker run --rm --memory=8g -e JDK_JAVA_OPTIONS=-XX:+PrintFlagsFinal mth-jvm`. Registrar os quatro
   valores efetivos: `MaxHeapSize`=1073741824, `MaxMetaspaceSize`=268435456,
   `MaxDirectMemorySize`=67108864, `ExitOnOutOfMemoryError`=true; e
   linhas de coleta com antes, depois e commitado (o boot pode falhar por falta de banco).
   verify: os quatro valores e o trecho do log de coleta colados sob esta task.
-- [ ] 1.3 `./mvnw clean verify`.
+  **2026-12-29** (imagem local, `--memory=8g`, sem banco; o processo saiu com código 1, como previsto):
+  `MaxHeapSize`=1073741824, `MaxMetaspaceSize`=268435456, `MaxDirectMemorySize`=67108864,
+  `ExitOnOutOfMemoryError`=true; `ReservedCodeCacheSize`=251658240 (padrão). Log:
+  `GC(2) Pause Young (Normal) (G1 Evacuation Pause) 16M->11M(129M) 2.704ms` e
+  `GC(2) Metaspace: 3325K(3520K)->3325K(3520K)`.
+- [x] 1.3 `./mvnw clean verify`.
   verify: `BUILD SUCCESS`, com os `*IT` executados.
+  **2026-12-29:** `BUILD SUCCESS`; 16.147 testes unitários (490 ignorados) e 531 `*IT`, sem falhas.
 - [ ] 1.4 Antes do merge, em `develop`: registrar a duração da **carga padrão** (2 lotes simultâneos de
   20 atletas, um por assessoria, modo `PROXIMA_SEMANA`, com `gerados` = 40 e `erros` = 0). A duração vai
   do primeiro envio até o último job concluir. Conferir
