@@ -4,23 +4,32 @@
 
 - [ ] 1.1 Trocar as flags do `CMD` de `docker/Dockerfile.cloud` pelas de `design.md`.
 - [ ] 1.2 Validar a imagem: `docker build -f docker/Dockerfile.cloud -t mth-jvm .` e
-  `docker run --rm --memory=8g mth-jvm`; no log, `[gc,init]` mostra heap máximo de 1024M e há linhas
-  de coleta com antes, depois e commitado (o boot pode falhar por falta de banco). Registrar o trecho.
-- [ ] 1.3 `./mvnw clean test`.
-- [ ] 1.4 Antes do merge, registrar a linha de base em `develop`: duração de 2 lotes simultâneos de 20 atletas
-  (exige 40 atletas elegíveis em `develop`).
+  `docker run --rm --memory=8g -e JDK_JAVA_OPTIONS=-XX:+PrintFlagsFinal mth-jvm`. Registrar os cinco
+  valores efetivos: `MaxHeapSize`=1073741824, `MaxMetaspaceSize`=268435456,
+  `ReservedCodeCacheSize`=134217728, `MaxDirectMemorySize`=67108864, `ExitOnOutOfMemoryError`=true; e
+  linhas de coleta com antes, depois e commitado (o boot pode falhar por falta de banco).
+- [ ] 1.3 `./mvnw clean verify`.
+- [ ] 1.4 Antes do merge, em `develop`: registrar a duração da **carga padrão** (2 lotes simultâneos de
+  20 atletas, um por assessoria, modo `PROXIMA_SEMANA`, com `gerados` = 40 e `erros` = 0). Conferir
+  também o limite de memória do serviço, a retenção de log e se `BATCH_PLAN_LLM_*` é igual a
+  `production`. Sem 40 atletas elegíveis em duas assessorias, parar e reportar.
 
 ## Validação pós-deploy
 
-- [ ] V1 (A1) · `develop`, backend: boot completo e o log do deployment mostra as linhas de GC.
-- [ ] V2 (A5) · `develop`, backend: geração de plano, análise pós-treino e ingestão funcionam.
-- [ ] V3 (A5) · `develop`, backend, **antes de promover a `main`**: 2 lotes simultâneos de 20 atletas terminam
-  sem `OutOfMemoryError`; registrar pico de heap, pausas e duração frente à
-  linha de base (1.4).
-- [ ] V4 (A1, A5) · `production`, backend: linhas de GC no log e os três fluxos funcionando.
+Responsável por V1 a V7: quem faz o deploy. Prazos contam da data do deploy.
+
+- [ ] V1 (A1) · `develop`, backend: boot completo, o log do deployment mostra as linhas de GC;
+  registrar o metaspace.
+- [ ] V2 (A5) · `develop`, backend: geração de plano, análise pós-treino e ingestão (upload de um `.fit`) funcionam.
+- [ ] V3 (A5) · `develop`, backend, **antes de promover a `main`**: repetir a carga padrão (1.4). Passa só
+  com `gerados` = 40, `erros` = 0, sem `OutOfMemoryError` nem Full GC, heap após coleta ≤ 768 MB,
+  pausa máxima ≤ 1 s, duração ≤ 1,5 × a linha de base e memória residente ≤ 1.500 MB. Registrar os
+  valores e o metaspace.
+- [ ] V4 (A1, A5) · `production`, backend: linhas de GC no log e os três fluxos de V2 funcionando.
 - [ ] V5 (A4) · `production`, backend: num ciclo com lote, registrar heap usado/commitado, metaspace,
   residente (Railway) e o não-heap estimado. Dentro da retenção de log.
-- [ ] V6 (A3) · `production`, backend, 30 dias após o deploy: pico residente ≤ 1,5 GB, sem OOMKill;
+- [ ] V6 (A3) · `production`, backend, 30 dias após o deploy: pico residente ≤ 1.500 MB, sem OOMKill;
   registrar média de 30 dias e custo de memória, antes e depois.
-- [ ] V7 (A2) · `production`, backend, 7 dias após o deploy: heap commitado ≤ teto, `/actuator/health`
-  200, nenhum reinício por memória, nenhum `OutOfMemoryError` no log.
+  Anotar a cada 7 dias o maior ponto do gráfico na janela de 7 dias.
+- [ ] V7 (A2) · `production`, backend, 7 dias após o deploy: nenhum crash ou reinício do deployment,
+  nenhum `OutOfMemoryError` no log exportado (dias 1, 3, 5 e 7) e `/actuator/health` 200.

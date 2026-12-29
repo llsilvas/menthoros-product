@@ -48,7 +48,7 @@ misturaria dois efeitos na leitura.
 ### Log de GC
 
 `gc*` em `info` cobre antes/depois da coleta, heap commitado e metaspace, e a configuração efetiva no
-boot. Sem arquivo e rotação: o filesystem é efêmero e o Railway coleta stdout.
+boot para o heap. Sem arquivo e rotação: o filesystem é efêmero e o Railway coleta stdout.
 
 **Limite do A4:** o log não detalha code cache, pilhas nem memória direta; o não-heap sai por
 subtração. Como heap commitado pode não estar todo residente, a subtração é um piso: um valor baixo não prova que o não-heap é pequeno. Se precisar do
@@ -56,5 +56,6 @@ detalhe, Native Memory Tracking é uma change seguinte (a imagem não tem `jcmd`
 
 ## Validação antes do merge
 
-Construir a imagem e subir o container: o JVM imprime `[gc,init]` com os tetos mesmo sem banco. A
-suíte Maven não exercita o `CMD`, e o CI não constrói a imagem.
+Construir a imagem e subir o container com `JDK_JAVA_OPTIONS=-XX:+PrintFlagsFinal`: o JVM imprime os
+valores efetivos mesmo sem banco (`[gc,init]` só mostra o heap). A suíte Maven não exercita o `CMD`,
+e o CI não constrói a imagem.
