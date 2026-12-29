@@ -10,6 +10,10 @@
 - [x] 1.3 `allowCoreThreadTimeOut(true)` nos 6 executores, com um teste para cada um dos seis (A5).
   verify: `./mvnw clean test`
 
+QA da seção 1 (2026-12-29): o springdoc liga com qualquer valor diferente de `false`, então o
+`${API_DOCS_ENABLED:false}` do `design.md` reabria a documentação com a variável vazia. O YAML passou a
+converter todo valor diferente de `true` em `false` (commit `a04ce59`).
+
 ## 2. Imagem (depois de `limit-backend-jvm-heap` em `develop`)
 
 - [ ] 2.1 Com `limit-backend-jvm-heap` já em `develop`, acrescentar ao `CMD` as flags de Reactor e GC e
