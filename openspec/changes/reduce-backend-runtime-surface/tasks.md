@@ -4,10 +4,10 @@
   `dev` e `local`, nada sobrescreve o `springdoc` ligado do perfil base (A2). Depois a configuração.
   verify: `./mvnw clean test`
 - [ ] 1.2 Teste com contexto completo (`@SpringBootTest`): com o `springdoc` desligado, as rotas do A1
-  respondem 404 sem credencial; com o padrão, `/api-docs` responde 200 (A2); com o perfil `cloud` e
+  respondem 404 sem credencial (MockMvc); com o padrão, `/api-docs` responde 200 (A2); com o perfil `cloud` e
   `API_DOCS_ENABLED=true`, a configuração liga JSON e UI.
   verify: `./mvnw clean verify`
-- [ ] 1.3 `allowCoreThreadTimeOut(true)` nos 6 executores, com teste por executor.
+- [ ] 1.3 `allowCoreThreadTimeOut(true)` nos 6 executores, com um teste para cada um dos seis (A5).
   verify: `./mvnw clean test`
 
 ## 2. Imagem (depois de `limit-backend-jvm-heap` em `develop`)
@@ -18,7 +18,12 @@
 - [ ] 2.2 Remover o `JAVA_OPTS`/`OTEL_*` morto do `docker-compose.cloud.yml`.
   verify: `docker compose -f docker-compose.cloud.yml config`
 - [ ] 2.3 Contar as threads do container local ocioso, antes e depois de exercitar os executores.
-  verify: menos de 40 em `ls /proc/<pid-java>/task`; registrar o número no PR.
+  verify: registrar no PR o número e os nomes (`cat /proc/<pid-java>/task/*/comm`); menos de 40 é meta,
+  não bloqueia. Guardar as duas saídas como evidência da medição.
+
+## Notas do DoR (rodada 2)
+
+- "Event loop" e threads de GC são criadas sob demanda: ler os limites de 2 do delta como "no máximo 2".
 
 ## Validação pós-deploy
 
@@ -30,6 +35,7 @@
 - [ ] V3 (engenharia, 7 dias) Produção: A1, A4, A5 e a contagem contra a meta, antes e depois de um lote
   (sem lote em 7 dias, medir no ambiente de testes e repetir no primeiro de produção); sem erro de atendimento; um sync concluído de
   Strava, intervals.icu e Garmin; smoke do treinador (dashboard, revisar e aprovar uma semana).
-- [ ] V4 (engenharia, 7 dias) Comparar as linhas `Pause` do log de GC do deployment (Railway, ligado pelo
+- [ ] V4 (engenharia, 7 dias; exige a onda 1 há pelo menos 7 dias em produção, e este deploy entra na
+  janela de 30 dias do V6 dela) Comparar as linhas `Pause` do log de GC do deployment (Railway, ligado pelo
   `-Xlog:gc` de `limit-backend-jvm-heap`) com as dos 7 dias anteriores a este deploy. Pausa acima de
   200 ms sem equivalente na base remove as flags de GC.
