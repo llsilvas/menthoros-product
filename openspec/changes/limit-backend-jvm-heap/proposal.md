@@ -92,7 +92,7 @@ Os números de Railway e do container são de 2026-12-28 e não foram medidos de
 
 | Item | Recomendação | Quem responde |
 |---|---|---|
-| Tetos: heap 1.024 MB, metaspace 256 MB, direct 64 MB. Diverge do handoff (1.792 MB com `Xms` igual; ver `design.md`). | resolvido no DoR: os de `design.md` | — |
+| Tetos: heap 1.024 MiB, metaspace 256 MiB, direct 64 MiB. Diverge do handoff (1.792 MB com `Xms` igual; ver `design.md`). | resolvido no DoR: os de `design.md` | — |
 | Manter `-XX:+UseStringDeduplication`? O handoff recomenda remover. | resolvido no DoR: manter (ver `design.md`) | — |
 | Esta onda não toca o Railway; o destino de `JAVA_OPTS_PROD` fica na onda 3. Confirmado pelo fundador em 2026-12-29. | resolvido | — |
 | Hipótese não medida: o patamar ocioso de 780–930 MB é heap commitado retido pelo G1. | o log de GC da própria change responde | engenharia, na validação |

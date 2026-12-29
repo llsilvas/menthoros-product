@@ -19,7 +19,7 @@ Flags inline, como hoje (`Dockerfile.cloud:59`); sem variável de opções.
 
 ## Decisões
 
-### Sem `-Xms`; `-Xmx` de 1.024 MB
+### Sem `-Xms`; `-Xmx` de 1.024 MiB
 
 O handoff recomenda 1.792 MB com `Xms` igual. Isso trabalha contra o A3 e contra o custo:
 
