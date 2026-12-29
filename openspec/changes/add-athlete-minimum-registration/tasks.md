@@ -35,6 +35,10 @@ front `npm run lint && npm run build && npm run test:run`.
 - [x] 2.5 E2E com API simulada: cadastro mínimo, pendência, recusa e liberação
   - verify: `npx playwright test tests/e2e/coach`
 
+- [x] 2.9 Correções do QA pedidas pelo fundador (2026-12-29): na primeira conclusão o histórico de lesão
+  informado pelo atleta soma ao gravado (não substitui), e `temLesao` sem descrição responde 422.
+  Acrescentado depois do READY, sem nova revisão de spec. verify: `OnboardingServiceTest`
+
 ## Notas do DoR (rodada 9)
 
 - 2.1: peso e altura vazios viram `0` no diálogo atual; omitir pelo campo vazio, não por `NaN`.
