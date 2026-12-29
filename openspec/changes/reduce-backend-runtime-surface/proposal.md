@@ -106,8 +106,8 @@ evidência de ganho.
 
 | Item | Recomendação | Quem responde |
 |---|---|---|
-| Jar do OTel: remover ou ligar o agente? | remover: não há destino configurado nem uso | fundador |
-| O ambiente de testes precisa da documentação aberta? | não; reabrir por variável se alguém precisar | fundador |
+| Jar do OTel: remover ou ligar o agente? | decidido pelo fundador em 2026-12-29: a imagem sai sem o OTel | resolvido |
+| O ambiente de testes precisa da documentação aberta? | decidido pelo fundador em 2026-12-29: não; reabre por variável se precisar | resolvido |
 | Limitar as threads de GC no `CMD` é aceitável para chegar a menos de 40? Sem isso o piso medido é 43. | aceitar | engenharia (DoR) |
 | Quais são as 9 threads a mais em produção? | executores já usados; confirmar com o dump | engenharia (V1) |
 | Hipótese não medida: menos threads e sem `springdoc` baixam a memória residente. | não prometer | engenharia, na validação |
