@@ -27,7 +27,7 @@ jar de agente OpenTelemetry que nunca é iniciado.
 
 - Repositório: `menthoros-backend`. Sem API de negócio, schema, dependência ou contrato.
 - O perfil `cloud` e o Dockerfile também servem o ambiente de testes: a documentação fecha lá também
-  (reabre com `SPRINGDOC_API_DOCS_ENABLED=true`, sem deploy de código).
+  (a variável `API_DOCS_ENABLED=true` reabre o JSON e o Swagger UI juntos, sem deploy de código).
 - **Só a parte de imagem depende de `limit-backend-jvm-heap`** (onda 1), porque as duas editam o mesmo
   `CMD`. A configuração do perfil `cloud`, que fecha a documentação, pode sair antes.
 - Efeito de memória só é atribuível a esta onda com a onda 1 já medida.
@@ -51,13 +51,19 @@ jar de agente OpenTelemetry que nunca é iniciado.
 - **A3** — Given a mudança, Then `./mvnw clean verify` passa, inclusive `LotePlanosFundadorasIT`
   (lote de planos junto com geração interativa).
 - **A4** — Given o container de produção, Then `/app` não tem `opentelemetry-javaagent.jar`.
-- **A5** — Given o serviço em produção ocioso há 30 minutos, Then o processo Java tem menos de 40
-  threads, medido antes e depois de um lote de planos.
+- **A5** — Given o `CMD` e o perfil `cloud` desta change, When o serviço está ocioso há 30 minutos
+  (sem requisição de usuário nem lote; os jobs agendados seguem), Then os executores não retêm
+  threads, e a contagem de threads do processo Java é registrada contra a meta abaixo.
+
+## Meta (não bloqueia deploy nem causa rollback)
+
+Menos de 40 threads ociosas. Decidido pelo fundador em 2026-12-29: A1 é a entrega principal; se a
+contagem passar de 40, registra-se o número e os nomes, sem apertar mais os limites.
 
 ## Métrica de sucesso
 
-Rotas de documentação fechadas em produção e menos de 40 threads ociosas (hoje 67), sem erro de
-atendimento em 7 dias. Não há meta de memória: o ganho é hipótese (ver abaixo). Não há métrica direta
+Rotas de documentação fechadas em produção, sem erro de atendimento em 7 dias. Threads ociosas (hoje
+67) com meta de menos de 40. Não há meta de memória: o ganho é hipótese (ver abaixo). Não há métrica direta
 de rotina do treinador; a condição é que ela não piore.
 
 ## Premissas conferidas (backend `41dceb9`, 2026-12-29)
@@ -97,10 +103,11 @@ evidência de ganho.
 
 | Risco | Mitigação |
 |---|---|
-| A5 falha em produção: margem de 3 threads e 9 de diferença não explicados. | Explicar a diferença pelo thread dump antes do deploy (V1). Se ainda assim passar de 40, registrar e seguir, sem apertar mais os limites: A1 é a entrega principal. |
+| A meta de 40 não é atingida em produção: margem de 3 threads e 9 de diferença não explicados. | Explicar a diferença pelo thread dump antes do deploy (V1) e registrar o resultado. |
+| A configuração chega à produção antes do V1 e mistura as medições das duas ondas. | V1 é condição para promover `develop` → `main` com esta change; a trava é manual e fica no card do Kanban. |
 | Menos threads de GC alongam as pausas. | V4 reprova pausa acima de 200 ms (meta padrão do G1) que não existia antes: saem as duas flags de GC. |
 | Strava, intervals.icu e Garmin passam a dividir 2 event loops; o `LotePlanosFundadorasIT` usa IA simulada e não exercita isso. | Os `.block()` ficam nos chamadores, não nos loops; conferir um sync de cada integração (V3). |
-| Documentação fechada também no ambiente de testes surpreende quem a usava lá. | Variável `SPRINGDOC_API_DOCS_ENABLED=true` no ambiente de testes. |
+| Documentação fechada também no ambiente de testes surpreende quem a usava lá. | Variável `API_DOCS_ENABLED=true` no ambiente de testes. |
 
 ## Open Questions & Assumptions
 
@@ -108,7 +115,7 @@ evidência de ganho.
 |---|---|---|
 | Jar do OTel: remover ou ligar o agente? | decidido pelo fundador em 2026-12-29: a imagem sai sem o OTel | resolvido |
 | O ambiente de testes precisa da documentação aberta? | decidido pelo fundador em 2026-12-29: não; reabre por variável se precisar | resolvido |
-| Limitar as threads de GC no `CMD` é aceitável para chegar a menos de 40? Sem isso o piso medido é 43. | aceitar | engenharia (DoR) |
+| Limitar as threads de GC no `CMD` é aceitável para buscar a meta? Sem isso o piso medido é 43. | aceitar; V4 as remove se as pausas piorarem, e a meta deixa de ser atingida | engenharia (DoR) |
 | Quais são as 9 threads a mais em produção? | executores já usados; confirmar com o dump | engenharia (V1) |
 | Hipótese não medida: menos threads e sem `springdoc` baixam a memória residente. | não prometer | engenharia, na validação |
 | Premissa: `LotePlanosFundadorasIT` é o cenário de pico coberto. Não há teste de carga por HTTP; o máximo do Tomcat não muda. | aceitar | engenharia (DoR) |
