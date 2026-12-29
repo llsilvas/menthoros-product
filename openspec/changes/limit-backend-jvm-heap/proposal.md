@@ -84,7 +84,7 @@ Os números de Railway e do container são de 2026-12-28 e não foram medidos de
 | Heap pequeno demais: `OutOfMemoryError` em pico de lote. O conjunto vivo nunca foi medido. | A carga em `develop` (V3) é condição para promover a `main`; a trava é manual e fica no card do Kanban. Se V3 falhar, reverter em `develop` antes de qualquer promoção. |
 | `ExitOnOutOfMemoryError` + limite de 3 reinícios: OOM repetido deixa o serviço fora do ar. | Gatilho: qualquer `OutOfMemoryError` em produção → redeploy do deployment anterior e depois revert (ver Impact). Quem fez o deploy confere o log e o estado do serviço após cada lote e ao menos uma vez por dia nos 7 dias. |
 | Reinício no meio de um lote: o job fica em andamento até um boot posterior a 30 min de sua criação (`services/BatchPlanRecoveryService.java`). Comportamento já existente. | O teto menor torna o gatilho mais provável: V3 cobre. Se ocorrer, um redeploy 30 min após a criação do job o encerra; planos gerados persistem. Corrigir a recuperação fica fora do escopo. |
-| Teto de memória direta atingido por biblioteca pode não derrubar a JVM, só falhar a chamada. | Procurar `OutOfMemoryError` no log nos 7 dias. |
+| Teto de memória direta atingido por biblioteca pode não derrubar a JVM, só falhar a chamada. | Procurar `OutOfMemoryError`, `OutOfDirectMemoryError` (Netty) e `Direct buffer memory` no log em V3 e nos 7 dias. |
 | Metaspace e memória direta nunca foram medidos; esgotar o metaspace com `ExitOnOutOfMemoryError` também leva a reinícios. | Registrar o metaspace em V1 e V3. |
 | A retenção de log do Railway não foi conferida; log expirado daria falsa aprovação em V7. | Exportar o log nos dias 1, 3, 5 e 7, ou antes se a retenção (conferida em 1.4) for menor. |
 
