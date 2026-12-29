@@ -84,6 +84,11 @@ Ordem: 1.1 → 2.1 → 3.1 a 3.3 → 3.4 → 3.5 → PR. A 3.2 prepara o atribut
       A instrução do `README.md` do `menthoros-infra` está errada; corrigir fora desta change.
 
 ## Validação pós-deploy
+**Estado:** VALIDATION_PENDING
+Engenharia concluída: mergeado em `main` do `menthoros-infra` (`616698b`, merge direto, sem PR).
+Deploy observado em 2026-12-29 04:29: `auth.menthoros.com` (produção) e `auth-develop.menthoros.com` servem o
+`menthoros.css` com sha256 `b5de1d37d9153aa60f7031866b0281c9d7fd01d87e50110e793de3c3e6e5b458`, igual ao de `main`.
+Contraste em produção ainda não medido.
 
 - [ ] V.1 Produção, tema de login. Dono: fundador. Prazo: 2 dias após o merge. Redeploy do serviço Keycloak do
       Railway (manual se o merge não disparar) e registro do deploy e do commit publicado; medir pelo menos 4 horas

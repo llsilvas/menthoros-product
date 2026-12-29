@@ -1877,6 +1877,11 @@ A família `strava-*` — `strava-oauth` (20) · `strava-activity-sync` (12 rest
 
 ## Engenharia concluída, validação pendente (fora de sprint)
 
+### `fix-login-readonly-field-contrast` — **VALIDATION_PENDING** — usuário legível na tela da senha (2026-12-29)
+
+S · Fast. `menthoros-infra` em `main` (`616698b`, sem PR), CSS novo já servido em produção. Abertas V.1 e V.2
+do `tasks.md`; prazo: 2026-12-30. Não arquivar antes.
+
 ### `add-imported-activity-partial-proposal` — **VALIDATION_PENDING** — a importação propõe o parcial (2026-12-27)
 
 M · Full. `menthoros-backend` PR **#305** (`c19f6c2`) e `menthoros-front` PR **#269** (`9111a0c`) em
