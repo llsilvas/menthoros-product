@@ -37,7 +37,7 @@ não zera a janela. Exportar o log de cada deployment do período, inclusive ant
   registrar o metaspace.
 - [ ] V2 (A5) · `develop`, backend: geração de plano, análise pós-treino e ingestão (upload de um `.fit`) funcionam.
 - [ ] V3 (A5) · `develop`, backend, **antes de promover a `main`**: repetir a carga padrão (1.4). Passa só
-  com `gerados` = 40, `erros` = 0, sem `OutOfMemoryError`, `OutOfDirectMemoryError`, `Direct buffer memory` nem Full GC, heap após coleta ≤ 768 MB,
+  com `gerados` = 40, `erros` = 0, sem Full GC e sem `OutOfMemoryError`, `OutOfDirectMemoryError`, `direct buffer memory` ou `of direct memory` no log (busca sem diferenciar maiúsculas), heap após coleta ≤ 768 MB,
   pausa máxima ≤ 1 s, duração ≤ 1,5 × a linha de base e memória residente ≤ 1.500 MB. Registrar os
   valores e o metaspace. V3 gera a semana seguinte à da linha de base. Se falhar, reverter em
   `develop` antes de qualquer promoção a `main`.
@@ -49,6 +49,6 @@ não zera a janela. Exportar o log de cada deployment do período, inclusive ant
   Anotar a cada 7 dias o maior ponto do gráfico na janela de 7 dias.
   Registrar também quantos deploys houve no período.
 - [ ] V7 (A2) · `production`, backend, 7 dias após o deploy: nenhum crash ou reinício do deployment,
-  nenhum `OutOfMemoryError`, `OutOfDirectMemoryError` ou `Direct buffer memory` no log exportado (dias 1,
+  nenhum `OutOfMemoryError`, `OutOfDirectMemoryError`, `direct buffer memory` ou `of direct memory` (busca sem diferenciar maiúsculas) no log exportado (dias 1,
   3, 5 e 7) e `/actuator/health` 200;
   registrar quantos deploys houve no período.
