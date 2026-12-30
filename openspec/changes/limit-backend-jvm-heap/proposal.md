@@ -33,7 +33,9 @@ Valores e justificativa em `design.md`.
 - Rotina do treinador: nada muda. Enabler de custo.
 - Rollback: primeiro redeployar no Railway o último deployment sem esta change (anotar o id antes da
   promoção), em até 30 min da detecção; isso desfaz também os deploys feitos depois dele. Depois
-  reverter o commit por PR em `develop` e em `main`. Conferir lotes interrompidos.
+  reverter o commit por PR em `develop` e em `main`. Se um deploy posterior trouxe migration, não
+  redeployar a imagem antiga: reverter o commit por PR e publicar o revert, que mantém o schema atual.
+  Conferir lotes interrompidos.
 
 ### Non-goals
 
@@ -84,10 +86,10 @@ Os números de Railway e do container são de 2026-12-28 e não foram medidos de
 |---|---|
 | Heap pequeno demais: `OutOfMemoryError` em pico de lote. O conjunto vivo nunca foi medido. | A carga em `develop` (V3) é condição para promover a `main`; a trava é manual e fica no card do Kanban. Se V3 falhar, reverter em `develop` antes de qualquer promoção. |
 | `ExitOnOutOfMemoryError` + limite de 3 reinícios: OOM repetido deixa o serviço fora do ar. | Gatilhos em produção, cada um suficiente: erro de memória no log (termos na linha de memória direta), OOMKill, crash ou reinício não causado por deploy (com ou sem mensagem) e tentativas de reinício esgotadas → rollback (ver Impact). Quem fez o deploy confere o log e o estado do serviço após cada lote e ao menos uma vez por dia nos 7 dias, e uma vez por semana até o 30º; um problema pode levar esse intervalo para ser notado. |
-| Reinício no meio de um lote: o job fica em andamento até um boot posterior a 30 min de sua criação (`services/BatchPlanRecoveryService.java`). Comportamento já existente. | O teto menor torna o gatilho mais provável: V3 cobre. Se ocorrer, um redeploy 30 min após a criação do job o encerra; planos gerados persistem. Corrigir a recuperação fica fora do escopo. |
+| Reinício no meio de um lote: o job fica em andamento até um boot posterior a 30 min de sua criação (`services/BatchPlanRecoveryService.java`). Comportamento já existente. | O teto menor torna o gatilho mais provável; V3 só confere que a carga não reinicia o serviço. A recuperação não é ensaiada: o código dela não muda. Se ocorrer, um redeploy 30 min após a criação do job o encerra; planos gerados persistem. Corrigir a recuperação fica fora do escopo. |
 | Teto de memória direta atingido por biblioteca pode não derrubar a JVM, só falhar a chamada. | Procurar no log, sem diferenciar maiúsculas, `OutOfMemoryError`, `OutOfDirectMemoryError` e `of direct memory` (Netty) e `direct buffer memory` (JDK), em V3 e nos 7 dias. |
-| Metaspace e memória direta nunca foram medidos; esgotar o metaspace com `ExitOnOutOfMemoryError` também leva a reinícios. | Registrar o metaspace em V1 e V3. |
-| A retenção de log do Railway não foi conferida; log expirado daria falsa aprovação em V7. | Exportar o log nos dias 1, 3, 5 e 7, ou antes se a retenção (conferida em 1.4) for menor. |
+| Metaspace e memória direta nunca foram medidos; esgotar o metaspace com `ExitOnOutOfMemoryError` também leva a reinícios. | Registrar o metaspace em V1 e V3. Sem margem mínima para os dois: não há medição de onde tirá-la, e a memória direta não aparece no log de GC; o sinal de falta é o erro no log. |
+| A retenção de log do Railway não foi conferida; log expirado daria falsa aprovação em V7. | Exportar o log nos dias 1, 3, 5 e 7 e depois a cada 7 dias até o 30º, sempre em intervalo menor que a retenção (conferida em 1.4). |
 
 ## Open Questions & Assumptions
 
@@ -98,4 +100,4 @@ Os números de Railway e do container são de 2026-12-28 e não foram medidos de
 | Esta onda não toca o Railway; o destino de `JAVA_OPTS_PROD` fica na onda 3. Confirmado pelo fundador em 2026-12-29. | resolvido | — |
 | Hipótese não medida: o patamar ocioso de 780–930 MB é heap commitado retido pelo G1. | o log de GC da própria change responde | engenharia, na validação |
 | Premissa: heap + não-heap cabem em 1,5 GB (não-heap estimado em ~400 MB, não medido). Os tetos somados (1.344 MiB, ou 1.409 MB, fora code cache, pilhas e G1) **não** provam a folga. | só V6 (pico em 30 dias) decide | engenharia, na validação |
-| Maior carga esperada no piloto: 30 a 40 atletas (fundador, 2026-12-29). A API aceita 20 por lote (`dto/input/BatchGeracaoPlanoInputDto.java:17@d041b35`), então são 2 lotes simultâneos; V3 testa 2 × 20 em duas assessorias (3 gerações em voo, `application.yml:338-343`). Subir o limite fica fora do escopo. | resolvido | — |
+| Maior carga esperada no piloto: 30 a 40 atletas (fundador, 2026-12-29). A API aceita 20 por lote (`dto/input/BatchGeracaoPlanoInputDto.java:17@d041b35`), então são 2 lotes simultâneos; V3 testa 2 × 20 em duas assessorias (3 gerações em voo, `application.yml:344-347`, 1 delas reservada à geração interativa; V3 soma uma geração individual). Subir o limite fica fora do escopo. | resolvido | — |

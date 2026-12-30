@@ -54,7 +54,7 @@ boot para o heap. Sem arquivo e rotação: o filesystem é efêmero e o Railway 
 
 **Limite do A4:** o log não detalha code cache, pilhas nem memória direta; o não-heap sai por
 subtração. Como heap commitado pode não estar todo residente, a subtração é um piso: um valor baixo não prova que o não-heap é pequeno. Se precisar do
-detalhe, Native Memory Tracking é uma change seguinte (a imagem não tem `jcmd`).
+detalhe, Native Memory Tracking é uma change seguinte.
 
 ## Validação antes do merge
 
