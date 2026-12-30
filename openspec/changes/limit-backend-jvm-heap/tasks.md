@@ -6,7 +6,7 @@ Ordem: 1.1 → 1.2 → 1.3. A 1.4 não depende do código, usa a imagem atual de
 acontecer antes do merge; é manual (ambiente de testes).
 
 - [x] 1.1 Trocar as flags do `CMD` de `docker/Dockerfile.cloud` pelas de `design.md`.
-  verify: `git diff origin/develop --stat` lista só `docker/Dockerfile.cloud`.
+  verify: `git diff origin/develop...HEAD --stat` lista só `docker/Dockerfile.cloud`.
 - [x] 1.2 Validar a imagem: `docker build -f docker/Dockerfile.cloud -t mth-jvm .` e
   `docker run --rm --memory=8g -e JDK_JAVA_OPTIONS=-XX:+PrintFlagsFinal mth-jvm`. Registrar os quatro
   valores efetivos: `MaxHeapSize`=1073741824, `MaxMetaspaceSize`=268435456,
@@ -27,6 +27,8 @@ acontecer antes do merge; é manual (ambiente de testes).
   do primeiro envio até o último job concluir. Registrar a latência média das chamadas ao LLM no
   ledger de custo. Conferir também o limite de memória do serviço, a retenção de log, se
   `BATCH_PLAN_LLM_*` é igual a `production` e se há start command ou `JAVA_TOOL_OPTIONS` no serviço.
+  Anotar também se o Railway oferece Rollback (imagem pronta) para o deployment anterior e quanto
+  leva um redeploy.
   Sem 40 atletas elegíveis em duas assessorias, parar e reportar.
   verify: duração, contadores, latência e as quatro conferências registrados sob esta task.
 
@@ -34,6 +36,8 @@ acontecer antes do merge; é manual (ambiente de testes).
 
 Responsável por V1 a V7: quem faz o deploy. Prazos contam da data do deploy; um deploy de outra change
 não zera a janela. Exportar o log de cada deployment do período, inclusive antes de cada novo deploy.
+V1 e V2 antes do V3; V4 no dia do deploy; V5 no primeiro ciclo com lote. Antes de qualquer redeploy
+de rollback, conferir se um deploy posterior trouxe migration.
 
 - [ ] V1 (A1) · `develop`, backend: boot completo, o log do deployment mostra as linhas de GC;
   registrar o metaspace.
@@ -47,7 +51,8 @@ não zera a janela. Exportar o log de cada deployment do período, inclusive ant
   `develop` antes de qualquer promoção a `main`.
 - [ ] V4 (A1, A5) · `production`, backend: linhas de GC no log e os três fluxos de V2 funcionando.
 - [ ] V5 (A4) · `production`, backend: num ciclo com lote, registrar heap usado/commitado, metaspace,
-  residente (Railway) e o não-heap estimado. Dentro da retenção de log.
+  residente (Railway) e o não-heap estimado. Dentro da retenção de log. Anotar o horário das duas
+  amostras e o deployment, usando as mais próximas entre si.
 - [ ] V6 (A3) · `production`, backend, 30 dias após o deploy: pico residente ≤ 1.500 MB, sem OOMKill,
   reinício não causado por deploy nem erro de memória no log (termos de V7). Pico acima sem falha não
   dispara rollback: o fundador decide entre rever o A3 e ajustar os tetos, e mudança no heap repete o
