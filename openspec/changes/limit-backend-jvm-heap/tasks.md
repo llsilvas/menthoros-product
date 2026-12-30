@@ -23,17 +23,18 @@ acontecer antes do merge; é manual (ambiente de testes).
   **2026-12-29:** `BUILD SUCCESS`; 16.147 testes unitários (490 ignorados) e 531 `*IT`, sem falhas.
 - [ ] 1.4 Antes do merge, em `develop`: registrar a duração da **carga padrão** (2 lotes simultâneos de
   20 atletas, um por assessoria, modo `PROXIMA_SEMANA`, com `gerados` = 40 e `erros` = 0; durante os
-  lotes, também: (a) uma geração de plano individual; (b) upload de um `.fit` ainda não importado, que
+  lotes, também: (a) uma geração de plano individual, de um atleta fora dos dois lotes; (b) upload de um `.fit` ainda não importado, que
   cria um treino novo; (c) informar o RPE num treino recente sem análise e conferir a análise nova
   `COMPLETED`. Os três precisam concluir). A duração vai
   do primeiro envio até o último job concluir. Registrar a latência média das chamadas ao LLM no
   ledger de custo. Conferir também o limite de memória do serviço, a retenção de log, se
   `BATCH_PLAN_LLM_*`, `PLANNER_ENGINE_ENABLED` e `SEASON_PLAN_*` são iguais a `production` e se há start
   command, `JAVA_TOOL_OPTIONS` ou `JDK_JAVA_OPTIONS` no serviço. Registrar o commit de `develop` medido.
+  Se houver start command ou variável de opções da JVM, ou se algum desses valores divergir, parar e reportar.
   Anotar também se o Railway oferece Rollback (imagem pronta) para o deployment anterior e quanto
   leva um redeploy.
   Sem 40 atletas elegíveis em duas assessorias, parar e reportar.
-  verify: duração, contadores, latência e as quatro conferências registrados sob esta task.
+  verify: duração, contadores, latência, commit, conferências, Rollback e tempo de redeploy registrados sob esta task.
 
 ### Minor do DoR (rodada 1) sem correção
 
@@ -49,7 +50,8 @@ Responsável por V1 a V7: quem faz o deploy. Prazos contam da data do deploy; um
 não zera a janela. Exportar o log de cada deployment do período, inclusive antes de cada novo deploy.
 V1 e V2 antes do V3; V4 no dia do deploy; V5 no primeiro ciclo com lote. Antes de qualquer redeploy
 de rollback, conferir se um deploy posterior trouxe migration; se trouxe, reverter por PR em vez de
-redeployar a imagem antiga.
+redeployar a imagem antiga. Lote interrompido com menos de 30 min só se encerra num segundo restart,
+feito depois desse prazo.
 
 - [ ] V1 (A1) · `develop`, backend: boot completo, o log do deployment mostra as linhas de GC;
   registrar o metaspace.
