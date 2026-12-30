@@ -30,7 +30,7 @@ O handoff recomenda 1.792 MB com `Xms` igual. Isso trabalha contra o A3 e contra
 Unidades: o A3 usa MB como o gráfico do Railway mostra, lido como decimal; as flags da JVM são MiB.
 Teto derivado do A3: 1.500 MB (~1.430 MiB) menos ~400 MiB de não-heap (estimativa) dá ~1.030 MiB;
 1.024 MiB é o ponto de partida, não prova de folga: os tetos somados já dão 1.344 MiB (1.409 MB), fora
-code cache, pilhas e G1. Se o log de GC mostrar ocupação após coleta perto do teto, subir o número e rever o A3.
+code cache, pilhas e G1. Se o log de GC mostrar ocupação após coleta perto do teto, subir o número e rever o A3 (decide o fundador; mudança no heap repete o V3).
 
 ### Tetos de não-heap
 

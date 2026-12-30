@@ -22,11 +22,13 @@ acontecer antes do merge; é manual (ambiente de testes).
   verify: `BUILD SUCCESS`, com os `*IT` executados.
   **2026-12-29:** `BUILD SUCCESS`; 16.147 testes unitários (490 ignorados) e 531 `*IT`, sem falhas.
 - [ ] 1.4 Antes do merge, em `develop`: registrar a duração da **carga padrão** (2 lotes simultâneos de
-  20 atletas, um por assessoria, modo `PROXIMA_SEMANA`, com `gerados` = 40 e `erros` = 0). A duração vai
-  do primeiro envio até o último job concluir. Conferir
-  também o limite de memória do serviço, a retenção de log e se `BATCH_PLAN_LLM_*` é igual a
-  `production`. Sem 40 atletas elegíveis em duas assessorias, parar e reportar.
-  verify: duração, contadores e as três conferências registrados sob esta task.
+  20 atletas, um por assessoria, modo `PROXIMA_SEMANA`, com `gerados` = 40 e `erros` = 0; durante os
+  lotes, um upload de `.fit` e uma análise pós-treino, que também precisam concluir). A duração vai
+  do primeiro envio até o último job concluir. Registrar a latência média das chamadas ao LLM no
+  ledger de custo. Conferir também o limite de memória do serviço, a retenção de log, se
+  `BATCH_PLAN_LLM_*` é igual a `production` e se há start command ou `JAVA_TOOL_OPTIONS` no serviço.
+  Sem 40 atletas elegíveis em duas assessorias, parar e reportar.
+  verify: duração, contadores, latência e as quatro conferências registrados sob esta task.
 
 ## Validação pós-deploy
 
@@ -37,16 +39,20 @@ não zera a janela. Exportar o log de cada deployment do período, inclusive ant
   registrar o metaspace.
 - [ ] V2 (A5) · `develop`, backend: geração de plano, análise pós-treino e ingestão (upload de um `.fit`) funcionam.
 - [ ] V3 (A5) · `develop`, backend, **antes de promover a `main`**: repetir a carga padrão (1.4). Passa só
-  com `gerados` = 40, `erros` = 0, sem Full GC e sem `OutOfMemoryError`, `OutOfDirectMemoryError`, `direct buffer memory` ou `of direct memory` no log (busca sem diferenciar maiúsculas), heap após coleta ≤ 768 MB,
+  com `gerados` = 40, `erros` = 0, sem Full GC e sem `OutOfMemoryError`, `OutOfDirectMemoryError`, `direct buffer memory` ou `of direct memory` no log (busca sem diferenciar maiúsculas), heap após coleta ≤ 768 MiB (o `M` do log de GC),
   pausa máxima ≤ 1 s, duração ≤ 1,5 × a linha de base e memória residente ≤ 1.500 MB. Registrar os
-  valores e o metaspace. V3 gera a semana seguinte à da linha de base. Se falhar, reverter em
+  valores, o metaspace e a latência média do LLM. V3 gera a semana seguinte à da linha de base. Se só
+  a duração estourar, repetir a carga uma vez (gera a semana seguinte); se estourar de novo, V3 falha,
+  salvo decisão do fundador registrada aqui com as latências das três execuções. Se falhar, reverter em
   `develop` antes de qualquer promoção a `main`.
 - [ ] V4 (A1, A5) · `production`, backend: linhas de GC no log e os três fluxos de V2 funcionando.
 - [ ] V5 (A4) · `production`, backend: num ciclo com lote, registrar heap usado/commitado, metaspace,
   residente (Railway) e o não-heap estimado. Dentro da retenção de log.
-- [ ] V6 (A3) · `production`, backend, 30 dias após o deploy: pico residente ≤ 1.500 MB, sem OOMKill;
-  registrar média de 30 dias e custo de memória, antes e depois.
-  Anotar a cada 7 dias o maior ponto do gráfico na janela de 7 dias.
+- [ ] V6 (A3) · `production`, backend, 30 dias após o deploy: pico residente ≤ 1.500 MB, sem OOMKill,
+  reinício não causado por deploy nem erro de memória no log (termos de V7). Pico acima sem falha não
+  dispara rollback: o fundador decide entre rever o A3 e ajustar os tetos, e mudança no heap repete o
+  V3. Registrar média de 30 dias e custo de memória, antes e depois.
+  Anotar a cada 7 dias o maior ponto do gráfico na janela de 7 dias, os reinícios e a busca no log.
   Registrar também quantos deploys houve no período.
 - [ ] V7 (A2) · `production`, backend, 7 dias após o deploy: nenhum crash ou reinício do deployment,
   nenhum `OutOfMemoryError`, `OutOfDirectMemoryError`, `direct buffer memory` ou `of direct memory` (busca sem diferenciar maiúsculas) no log exportado (dias 1,

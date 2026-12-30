@@ -31,8 +31,9 @@ Valores e justificativa em `design.md`.
 - Repositório: `menthoros-backend` (um arquivo). Sem API, schema, dependência ou código Java.
 - O mesmo Dockerfile serve o ambiente de testes (`develop`) e produção (`main`).
 - Rotina do treinador: nada muda. Enabler de custo.
-- Rollback: primeiro redeployar no Railway o deployment anterior (saída imediata, em até 30 min da
-  detecção); depois reverter o commit por PR em `develop` e em `main`. Conferir lotes interrompidos.
+- Rollback: primeiro redeployar no Railway o último deployment sem esta change (anotar o id antes da
+  promoção), em até 30 min da detecção; isso desfaz também os deploys feitos depois dele. Depois
+  reverter o commit por PR em `develop` e em `main`. Conferir lotes interrompidos.
 
 ### Non-goals
 
@@ -48,7 +49,7 @@ Valores e justificativa em `design.md`.
 - **A2** — Given o serviço em produção por 7 dias, Then o Railway não mostra crash nem reinício do
   deployment, o log não tem `OutOfMemoryError` nem erro de memória direta e `GET /actuator/health` responde 200 no fim da janela.
 - **A3** — Given 30 dias em produção, Then o maior ponto do gráfico de memória do serviço (Railway,
-  Metrics) é ≤ 1.500 MB e não há OOMKill.
+  Metrics) é ≤ 1.500 MB e não há OOMKill, reinício não causado por deploy nem erro de memória no log.
 - **A4** — Given o log de um ciclo com lote de geração de planos, Then é possível informar heap
   usado/commitado, metaspace e a parcela não-heap estimada (residente menos heap commitado).
 - **A5** — Given a mudança, Then a suíte do backend passa e, após o deploy, geração de plano, análise
@@ -82,7 +83,7 @@ Os números de Railway e do container são de 2026-12-28 e não foram medidos de
 | Risco | Mitigação |
 |---|---|
 | Heap pequeno demais: `OutOfMemoryError` em pico de lote. O conjunto vivo nunca foi medido. | A carga em `develop` (V3) é condição para promover a `main`; a trava é manual e fica no card do Kanban. Se V3 falhar, reverter em `develop` antes de qualquer promoção. |
-| `ExitOnOutOfMemoryError` + limite de 3 reinícios: OOM repetido deixa o serviço fora do ar. | Gatilho: qualquer `OutOfMemoryError` ou erro de memória direta em produção (termos na linha de memória direta) → redeploy do deployment anterior e depois revert (ver Impact). Quem fez o deploy confere o log e o estado do serviço após cada lote e ao menos uma vez por dia nos 7 dias. |
+| `ExitOnOutOfMemoryError` + limite de 3 reinícios: OOM repetido deixa o serviço fora do ar. | Gatilhos em produção, cada um suficiente: erro de memória no log (termos na linha de memória direta), OOMKill, crash ou reinício não causado por deploy (com ou sem mensagem) e tentativas de reinício esgotadas → rollback (ver Impact). Quem fez o deploy confere o log e o estado do serviço após cada lote e ao menos uma vez por dia nos 7 dias, e uma vez por semana até o 30º; um problema pode levar esse intervalo para ser notado. |
 | Reinício no meio de um lote: o job fica em andamento até um boot posterior a 30 min de sua criação (`services/BatchPlanRecoveryService.java`). Comportamento já existente. | O teto menor torna o gatilho mais provável: V3 cobre. Se ocorrer, um redeploy 30 min após a criação do job o encerra; planos gerados persistem. Corrigir a recuperação fica fora do escopo. |
 | Teto de memória direta atingido por biblioteca pode não derrubar a JVM, só falhar a chamada. | Procurar no log, sem diferenciar maiúsculas, `OutOfMemoryError`, `OutOfDirectMemoryError` e `of direct memory` (Netty) e `direct buffer memory` (JDK), em V3 e nos 7 dias. |
 | Metaspace e memória direta nunca foram medidos; esgotar o metaspace com `ExitOnOutOfMemoryError` também leva a reinícios. | Registrar o metaspace em V1 e V3. |

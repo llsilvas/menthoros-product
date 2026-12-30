@@ -3,7 +3,7 @@
 ### Requirement: Heap com teto explícito na imagem de produção
 
 A imagem de produção do backend SHALL iniciar a JVM com teto explícito de heap, independente do
-limite de memória do container, e SHALL encerrar o processo em `OutOfMemoryError` da JVM.
+limite de memória do container, e SHALL encerrar o processo em `OutOfMemoryError` lançado pela própria JVM.
 
 #### Scenario: limite do container maior que o teto
 - **WHEN** o container sobe com limite de memória de 8 GB
@@ -16,6 +16,10 @@ limite de memória do container, e SHALL encerrar o processo em `OutOfMemoryErro
 #### Scenario: falta de memória
 - **WHEN** a JVM lança `OutOfMemoryError`
 - **THEN** o processo encerra, por `-XX:+ExitOnOutOfMemoryError`
+
+#### Scenario: memória direta esgotada
+- **WHEN** uma biblioteca atinge o teto de memória direta
+- **THEN** a chamada falha e o erro aparece no log, mas o processo pode não encerrar
 
 ### Requirement: Log de GC em stdout
 
