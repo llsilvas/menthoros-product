@@ -53,8 +53,11 @@ de rollback, conferir se um deploy posterior trouxe migration; se trouxe, revert
 redeployar a imagem antiga. Lote interrompido com menos de 30 min só se encerra num segundo restart,
 feito depois desse prazo.
 
-- [ ] V1 (A1) · `develop`, backend: boot completo, o log do deployment mostra as linhas de GC;
+- [x] V1 (A1) · `develop`, backend: boot completo, o log do deployment mostra as linhas de GC;
   registrar o metaspace.
+  **2027-01-01** (testes, `ccbfe82`, leitura de log e `curl`): `/actuator/health` 200; linhas de GC no log,
+  `Heap Max Capacity: 1G`; metaspace 86 MiB no boot e 121 MiB após uso; nas 5.000 linhas lidas
+  (12-31 19:13 a 01-01 11:50), zero `Pause Full` e zero erro de memória.
 - [ ] V2 (A5) · `develop`, backend: geração de plano, análise pós-treino (RPE informado, análise nova `COMPLETED`) e ingestão (upload de um `.fit` novo) funcionam.
 - [ ] V3 (A5) · `develop`, backend, **antes de promover a `main`**: repetir a carga padrão (1.4). Passa só
   com `gerados` = 40, `erros` = 0, sem Full GC e sem `OutOfMemoryError`, `OutOfDirectMemoryError`, `direct buffer memory` ou `of direct memory` no log (busca sem diferenciar maiúsculas), heap após coleta ≤ 768 MiB (o `M` do log de GC),

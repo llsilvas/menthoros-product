@@ -31,9 +31,12 @@ converter todo valor diferente de `true` em `false` (commit `a04ce59`).
 
 ## Validação pós-deploy
 
-- [ ] V1 (engenharia, antes de promover para `main`) Nomes das threads do serviço atual, por SSH:
+- [x] V1 (engenharia, antes de promover para `main`) Nomes das threads do serviço atual, por SSH:
   `cat /proc/<pid-java>/task/*/comm` (a imagem é JRE, sem `jstack`), explicando a diferença para as 58
   threads medidas localmente.
+  **2027-01-01** (testes, `ccbfe82`, `railway ssh`, serviço recém-acordado): `java` com 50 threads (58 no
+  local), RSS 677 MB. Nomes: 8 reactor-http, 8 GC, 5 scheduler, Tomcat, compiladores, Hikari, threads de
+  sistema da JVM. A diferença para o local não foi decomposta thread a thread.
 - [ ] V2 (engenharia, no deploy) Testes: rotas do A1 respondem 404; `/app` sem o jar; contagem de
   threads ocioso e após um lote (A4, A5).
 - [ ] V3 (engenharia, 7 dias) Produção: A1, A4, A5 e a contagem contra a meta, antes e depois de um lote
