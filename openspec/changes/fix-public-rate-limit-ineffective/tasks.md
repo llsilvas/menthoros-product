@@ -2,13 +2,13 @@
 
 ## 1. Diagnóstico
 
-- [ ] 1.1 Medir no ambiente de testes o que chega ao filtro (D1); registrar no `proposal.md` a causa e responder Q1 e Q3
+- [ ] 1.1 Registrar no `proposal.md` a causa a partir das medições de `add-client-ip-diagnostic` (Q1, Q3) e decidir o design
 - [x] 1.2 Repetir a rajada em produção contra `/api/v1/waitlist` com corpo inválido — feito em 2027-01-02, autorizado pelo fundador: 13 POSTs, nenhum `429`
 - [ ] 1.3 Contar no log de produção o pico por minuto do webhook do Garmin, contra o limite de 300
 
 ## 2. Backend
 
-- [ ] 2.1 Resolver o IP do cliente no filtro (D2), com os testes de D3; remover o log de diagnóstico; corrigir o comentário de `application.yml` e o javadoc se não forem verdade
+- [ ] 2.1 Resolver o IP do cliente no filtro (D2), com os testes de D3; remover o filtro de `add-client-ip-diagnostic`; corrigir o comentário de `application.yml` e o javadoc se não forem verdade
 - [ ] 2.2 Casar a rota protegida como o roteamento casa (A5), com regressão para prefixo codificado
 - [ ] 2.3 Validação: `./mvnw clean verify` (`clean test` não roda os testes de integração)
 

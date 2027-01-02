@@ -8,6 +8,19 @@
 
 Trilha Full: risco de segurança.
 
+## Depende de `add-client-ip-diagnostic` (2027-01-02)
+
+A DoR rodada 1 deu NOT READY (`reviews/fix-public-rate-limit-ineffective/`). O design só é decidido com as
+medições do diagnóstico, e a spec volta à DoR depois. Pontos a fechar nessa reescrita:
+
+- dois caminhos de entrada (`api.` e proxy `/api/` do front); A1–A3 em cada um, com o host nomeado; front no escopo se o nginx mudar;
+- origem confiável escolhida, e a regra quando o cabeçalho falta, é inválido ou duplicado;
+- `HEAD` nas rotas `GET`; `X-Forwarded-Prefix`; codificação também no último segmento das rotas exatas;
+- log esperado para URI codificada (`[uri-nao-canonica]`);
+- webhook do Garmin acima de 300/min: condição de deploy;
+- isolamento entre clientes verificado também em produção;
+- testes atuais que isolam contadores por `X-Forwarded-For`; limites do cache e IPv6.
+
 ## Why
 
 No ambiente de testes o limite por IP não dispara. Em 2027-01-02 (`ccbfe82`): 840 POSTs no webhook do
