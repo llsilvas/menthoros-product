@@ -1,0 +1,154 @@
+# Design: add-retroactive-race-from-activity
+
+> Código conferido em `develop`: backend `ccbfe82`, front `87b0e80` (2027-01-02).
+
+## D1. Criar por caminho próprio, não pelo `criarProva`
+
+| Opção | Consequência |
+|---|---|
+| Reusar `POST /atletas/{id}/provas` | `criarProva` chama `aplicarProvaEmSemanaExistente`: apaga `PENDENTE` do dia, insere `PROVA`, recalcula `volumePlanejadoKm` e reabre a revisão de plano `APROVADO`. Contraria T4 |
+| Criar um planejado `PROVA` e conciliar | O plano passa a dizer que a prova estava prevista. Falso, e mexe no volume planejado |
+| **Endpoint próprio (escolhida)** | Grava a prova e o vínculo com a atividade. Não chama `ProvaNoPlanoService` |
+
+`POST /api/v1/coach/atletas/{atletaId}/realizados/{treinoRealizadoId}/prova` · `TECNICO`, `ADMIN` · 201 com
+`ProvaOutputDto`.
+
+```json
+{ "nomeProva": "São Silvestre 2026", "dataProva": "2026-12-31",
+  "tipoProva": "CORRIDA_RUA", "distancia": "CUSTOMIZADA", "distanciaKm": 15.0 }
+```
+
+O servidor define o resto: `foiRealizada = true`, `statusProva = CONCLUIDA`, `provaAlvo = false`,
+`revisadaPeloCoach = true` e `tempoRealizado = realizado.duracaoMin`, a mesma fonte do
+`ProvaResultadoSyncer`. O cliente não envia tempo.
+
+| Situação | Resposta |
+|---|---|
+| Atividade inexistente, de outro atleta ou tenant | 404 |
+| Vinculada a planejado, ou `CANCELADO` | 422 |
+| Atividade já é prova, ou há prova não cancelada na data | 409 |
+| Data a mais de 1 dia da atividade, nome vazio, `CUSTOMIZADA` sem km | 400 |
+
+A divergência de 3% é aviso do front, calculada sobre a distância informada:
+`|relógio − informada| ÷ informada`. O backend não recusa.
+
+## D2. Vínculo prova ↔ atividade
+
+Migration `V130` (conferir o número no init):
+
+```sql
+ALTER TABLE tb_prova
+  ADD COLUMN treino_realizado_id uuid NULL
+      REFERENCES tb_treino_realizado(id) ON DELETE SET NULL,
+  ADD COLUMN registered_from_activity boolean NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX uq_prova_treino_realizado
+  ON tb_prova (treino_realizado_id) WHERE treino_realizado_id IS NOT NULL;
+```
+
+- O índice único garante N5. A violação vira 409.
+- `registered_from_activity` existe por causa da N7: com `ON DELETE SET NULL`, só a FK não diria mais que a
+  prova é retroativa, e ela voltaria a alimentar a inferência.
+- A prova planejada e executada continua ligada por `TreinoPlanejado.prova`. Não há backfill.
+
+**Cancelar ou apagar a prova retroativa** libera a atividade: `treino_realizado_id` é zerado no cancelamento,
+e ela volta a "fora do plano".
+
+## D3. A prova retroativa nunca entra no plano
+
+`ProvaNoPlanoService` ignora provas com `registered_from_activity = true` em `garantirProvasNaSemana` (N6),
+`aplicarProvaEmSemanaExistente`, `removerProvaDeSemanaExistente` e `atualizarTreinoVinculado`. Sem isso,
+"Editar prova" com troca de data inseriria um treino e reabriria a revisão.
+
+`provaNoDiaAnteriorAoInicio` **continua** enxergando a prova: serve para proteger o dia seguinte, e a
+recuperação vale do mesmo jeito.
+
+## D4. Volume da semana
+
+`PlanoVigenteDto` ganha campos aditivos:
+
+```
+weekVolume:          { plannedKm, executedPlannedKm, executedUnplannedKm }
+unplannedActivities: [ { treinoRealizadoId, dataTreino, distanciaKm, duracaoSeg, paceMedia, fcMedia, fcMax,
+                         elevacaoGanhoMetros, percepcaoEsforco, fonteDados, deviceName,
+                         race: { provaId, nomeProva } | ausente } ]
+injuryLoadAlert:     { reason: INJURY_ACTIVE | INJURY_RECENT, excessPct | ausente } | ausente
+```
+
+- **Fora do plano** = realizado do atleta e tenant, com data entre `semanaInicio` e `semanaFim`, sem
+  planejado vinculado e sem `CANCELADO`.
+- **Modalidade:** só entra na soma o que o volume semanal já conta como corrida. O critério vigente é
+  conferido na task 0.3.
+- `plannedKm` soma os treinos exibidos, sem `DESCANSO`.
+- Valores saem sem arredondar. O front soma e só então usa `formatKmPt` (D-T1): arredondar as parcelas antes
+  pode errar o total.
+- Uma consulta a mais por perfil, mais uma para as provas vinculadas. Nenhuma por atividade.
+- Falha parcial segue o padrão `buscarNullable` do perfil: sem o volume, a semana continua como hoje.
+
+## D5. Alerta de lesão
+
+Calculado no backend, com o `InjuryPolicyResolver` e a mesma janela do planner. Não se cria segunda regra.
+
+- `INJURY_ACTIVE` e `INJURY_RECENT` habilitam o alerta. `INJURY_DESCRIPTION_UNSTRUCTURED` não.
+- Dispara com `realizado > plannedKm × (1 + limite)`, `coach.injury-load-alert.excess-threshold-pct: 20`.
+  Exatamente 20% não dispara.
+- `plannedKm = 0` com realizado maior que zero dispara sem `excessPct`.
+- O estado "prova" não entra na conta (D-T4).
+- A tela não mostra a descrição da lesão no alerta; ela já está no cabeçalho do perfil.
+
+Texto: "Volume acima do plano com lesão em retorno" ou "… com lesão ativa". A ação leva à edição do próximo
+treino pendente e some quando não há treino editável.
+
+## D6. "Não planejado" para o atleta
+
+`PlanLinkState` ganha `UNPLANNED`. Revê os passos 3 e 5 da D7 de `fix-athlete-activity-link-visibility`:
+
+1. `CANCELADO` → ausente.
+2. Vinculada: como hoje.
+3. Triada pelo treinador como não planejada → `UNPLANNED` (era ausente, N8).
+4. Planejado livre, devido e visível no dia → `UNLINKED`, como hoje.
+5. **Nenhum** planejado devido no dia, em qualquer visibilidade → `UNPLANNED` (era ausente, A6 e N9).
+6. Senão → ausente. Cobre planejado oculto (N8 desta change) e planejado já ocupado por outra atividade (Q6).
+
+O passo 5 exige uma terceira consulta em lote: dias com planejado devido **sem** o filtro de visibilidade. O
+resultado só decide entre 5 e 6 e nunca sai na resposta.
+
+O delta é `ADDED` porque a capability ainda não é canônica. A2, A5, A7, A8, A10, N5, N6, N7, N10 e N12 da
+change anterior continuam valendo; no archive, A6, N8 e N9 devem ser **substituídos**, não somados.
+
+`ReconciliationStatus` continua fora do DTO (A7). O front que não conhece `UNPLANNED` precisa não mostrar
+nada: hoje `PlanLinkLine` trata todo estado diferente de `UNLINKED` como vinculado, então **o front vai
+antes do backend**, ou os dois juntos.
+
+## D7. Detalhe da atividade
+
+`GET /api/v1/atletas/me/realizados/{id}` · `ATLETA`, `ADMIN` · 404 para id alheio. Necessário porque
+`GET /me/treinos` vai só até 30 dias e "Minhas provas" não tem esse limite.
+
+Devolve `TreinoRealizadoOutputDto` com `planLink` e dois campos novos, nulos em todas as outras respostas:
+`race { provaId, nomeProva }` e `kmSplits [ { km, distanceKm, paceSecPerKm } ]`. `race` também sai em
+`GET /me/treinos`. Análise e trajeto seguem nos endpoints atuais, com carregamento e erro próprios: a falha
+de um não derruba a tela.
+
+Rota `/athlete/training/:id`. A Home reusa `RecentTrainingsList` com 3 itens.
+
+## D8. Parciais por km
+
+Função pura no domínio, entrada `[(distanciaKm, duracao)]` na ordem de `tb_etapa_realizada`:
+
+1. Percorre as parciais acumulando distância.
+2. Parcial que cruza a virada do km é repartida na proporção da distância (P3).
+3. O que sobra no fim vira a última linha, com a distância real.
+4. Parcial sem distância ou sem duração, ou nenhuma parcial: lista vazia. Não inventa linha.
+
+Invariantes de teste: a soma das distâncias e a dos tempos são iguais às da entrada, com tolerância de 1 s.
+Sobra menor que 0,01 km é absorvida pelo último km.
+
+Destaque do km mais rápido: só entre os completos. Fica no front.
+
+## D9. Minhas provas
+
+`ProvaOutputDto` ganha `treinoRealizadoId` e `registeredFromActivity`. O card mostra `tempoRealizado`, a
+distância e o pace calculado dos dois. "Ver atividade" só aparece com `treinoRealizadoId`.
+
+A distância da prova (15,0 oficial) pode diferir da atividade (15,5 do relógio). Cada tela mostra a sua, e o
+pace de cada uma acompanha a própria distância.

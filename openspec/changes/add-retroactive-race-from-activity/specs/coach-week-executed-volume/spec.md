@@ -1,0 +1,70 @@
+# Spec delta: coach-week-executed-volume
+
+## ADDED Requirements
+
+### Requirement: Atividade fora do plano aparece na semana
+
+A semana vigente do perfil do atleta SHALL mostrar, no dia em que ocorreram, as atividades sem treino
+planejado vinculado, com a ação "É uma prova?" e o acesso ao realizado.
+
+#### Scenario: T1 — atividade em dia sem treino
+- **GIVEN** uma corrida de 31/12 sem planejado vinculado, na semana de 28/12 a 03/01
+- **WHEN** o treinador abre o perfil
+- **THEN** a corrida aparece entre os treinos de 30/12 e 02/01, marcada como "Não planejado", com distância, tempo, pace, FC, subida, esforço e fonte
+
+#### Scenario: Atividade confirmada como prova
+- **GIVEN** a corrida foi confirmada como prova
+- **THEN** ela aparece com o nome da prova, "Prova" e "Realizada", com "Editar prova" e sem "É uma prova?"
+
+#### Scenario: N4 — cancelada na origem
+- **WHEN** a atividade está `CANCELADO`
+- **THEN** ela não aparece na semana nem entra na soma
+
+### Requirement: Volume realizado soma tudo que foi corrido
+
+O volume realizado da semana SHALL somar as corridas vinculadas e as fora do plano, com as duas parcelas
+visíveis. O volume planejado MUST NOT mudar por causa de atividade fora do plano.
+
+#### Scenario: T2 — soma e arredondamento
+- **GIVEN** 11,2 km planejados, 7,0 km vinculados e 15,452 km fora do plano
+- **THEN** a tela mostra 22,5 km realizados de 11,2 km, 200% do plano, com 7,0 km no plano e 15,5 km fora dele
+
+#### Scenario: N9 — semana sem volume planejado
+- **GIVEN** 0 km planejados e 5 km realizados
+- **THEN** a tela mostra 5,0 km realizados, sem percentual
+
+#### Scenario: Semana sem atividade fora do plano
+- **GIVEN** todas as corridas da semana têm treino planejado vinculado
+- **THEN** o realizado é a soma dos vinculados e a parcela fora do plano não é mostrada
+
+### Requirement: Alerta de volume com lesão
+
+O sistema SHALL alertar o treinador quando o atleta tem lesão ativa, ou liberada dentro da janela recente do
+planner, e o volume realizado passa do planejado acima do limite configurado (padrão 20%). O alerta MUST NOT
+ser exposto ao atleta nem alterar o plano.
+
+#### Scenario: T8 — lesão recente acima do limite
+- **GIVEN** lesão liberada há 15 dias e semana com 22,452 de 11,2 km
+- **THEN** o alerta aparece com acesso à edição do próximo treino pendente
+
+#### Scenario: Alerta permanece depois da prova
+- **GIVEN** o alerta está visível
+- **WHEN** o treinador confirma a corrida como prova
+- **THEN** o alerta continua
+
+#### Scenario: Limite exato
+- **GIVEN** lesão ativa, 10,0 km planejados e 12,0 km realizados
+- **THEN** não há alerta; com 12,1 km, há
+
+#### Scenario: T9 — sem lesão
+- **GIVEN** atleta sem lesão ativa nem liberada na janela
+- **WHEN** a semana chega a 200% do plano
+- **THEN** não há alerta de lesão
+
+#### Scenario: Lesão fora da janela
+- **GIVEN** lesão liberada há 31 dias, com janela de 30
+- **THEN** não há alerta
+
+#### Scenario: Sem treino editável
+- **GIVEN** o alerta está visível e não há treino pendente editável na semana
+- **THEN** o alerta aparece sem a ação de editar
