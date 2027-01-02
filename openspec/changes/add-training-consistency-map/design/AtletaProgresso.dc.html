@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Atleta — Progresso no celular, com a consistência</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400&amp;display=swap">
+<style>
+body{margin:0;background:#0A1628}
+a{color:#94A3B8}a:hover{color:#F8FAFC}
+button{font-family:inherit;color:inherit}
+button:focus-visible,a:focus-visible{outline:2px solid #BDDE5A;outline-offset:1px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: #0A1628; color: #F8FAFC; font-family: Inter, system-ui, sans-serif">
+  <main id="rolagem" style="position: relative; flex: 1; min-height: 0; overflow-y: auto">
+    <div style="display: flex; flex-direction: column; gap: 16px; padding: 20px 16px 16px">
+      <div style="display: flex; flex-direction: column; gap: 2px"><h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 700">Progresso</h1><div style="font-size: 13px; line-height: 18px; color: #94A3B8">Cinco perguntas sobre o seu treino</div></div>
+      <section style="display: flex; flex-direction: column; gap: 12px; padding: 16px; background: #131F35; border: 1px solid #1E293B; border-radius: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px"><h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Estou ficando mais forte?</h2><span style="font-size: 11px; line-height: 14px; color: #64748B; flex: none">hoje vs 4 semanas atrás</span></div>
+        <div style="display: flex; flex-direction: column; gap: 2px"><div style="font-size: 24px; line-height: 32px; font-weight: 700">Sua carga subiu +6</div><div style="font-size: 13px; line-height: 18px; color: #94A3B8">o que isso significa é conversa com o coach</div></div>
+        <svg viewBox="0 0 326 72" role="img" aria-label="Evolução do condicionamento nas últimas semanas" style="width: 100%; height: 72px; display: block"><line x1="0" y1="60" x2="326" y2="60" stroke="rgba(255,255,255,0.12)" stroke-width="1"></line><path d="M 0.0 52.9 L 29.6 60.0 L 59.3 52.9 L 88.9 45.7 L 118.5 45.7 L 148.2 52.9 L 177.8 52.9 L 207.5 45.7 L 237.1 38.6 L 266.7 31.4 L 296.4 17.1 L 326.0 10.0 L 326 60 L 0 60 Z" fill="rgba(189,222,90,0.1)"></path><path d="M 0.0 52.9 L 29.6 60.0 L 59.3 52.9 L 88.9 45.7 L 118.5 45.7 L 148.2 52.9 L 177.8 52.9 L 207.5 45.7 L 237.1 38.6 L 266.7 31.4 L 296.4 17.1 L 326.0 10.0" fill="none" stroke="#BDDE5A" stroke-width="2.5" stroke-linecap="round"></path><circle cx="322" cy="10.0" r="4" fill="#BDDE5A"></circle><text x="0" y="71" font-family="JetBrains Mono, monospace" font-size="11" fill="#64748B">12 sem atrás</text><text x="326" y="71" font-family="JetBrains Mono, monospace" font-size="11" fill="#64748B" text-anchor="end">hoje</text></svg>
+        <div style="display: flex; align-items: center; gap: 10px; background: #0E1B30; border-radius: 8px; padding: 10px 12px"><span style="font-size: 11px; line-height: 14px; color: #64748B; letter-spacing: 0.04em; text-transform: uppercase">Forma hoje</span><span style="font-size: 14px; line-height: 20px; font-weight: 600; color: #10B981">Forma ideal</span><span style="font-size: 11px; line-height: 14px; color: #64748B; margin-left: auto">classificação do sistema</span></div>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><button type="button" style="display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; font-size: 13px; font-weight: 600; color: #BDDE5A">Ver o gráfico completo<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"></path></svg></button><a href="#" onClick="{{stay}}" style="font-size: 13px; line-height: 18px; font-weight: 600; padding: 6px 0; text-decoration: none">Falar com o coach →</a></div>
+      </section>
+      <section style="display: flex; flex-direction: column; gap: 12px; padding: 16px; background: #131F35; border: 1px solid #1E293B; border-radius: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px"><h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Estou treinando nas zonas certas?</h2><span style="font-size: 11px; line-height: 14px; color: #64748B; flex: none">90 dias</span></div>
+        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #CBD5E1">A maior parte do tempo em <strong style="font-weight: 600; color: #F8FAFC">Z2 — 62%</strong>. Se isso é o combinado, quem sabe é o coach.</p>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; align-items: center; gap: 10px"><span style="width: 24px; font-size: 11px; line-height: 14px; color: #94A3B8">Z1</span><div style="flex: 1; height: 8px; border-radius: 4px; background: #1E293B; overflow: hidden"><div style="width: 12%; height: 8px; border-radius: 4px; background: #C8CDD4"></div></div><span style="width: 32px; text-align: right; font-size: 11px; line-height: 14px; color: #94A3B8; font-variant-numeric: tabular-nums">12%</span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span style="width: 24px; font-size: 11px; line-height: 14px; color: #94A3B8">Z2</span><div style="flex: 1; height: 8px; border-radius: 4px; background: #1E293B; overflow: hidden"><div style="width: 62%; height: 8px; border-radius: 4px; background: #34D399"></div></div><span style="width: 32px; text-align: right; font-size: 11px; line-height: 14px; color: #94A3B8; font-variant-numeric: tabular-nums">62%</span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span style="width: 24px; font-size: 11px; line-height: 14px; color: #94A3B8">Z3</span><div style="flex: 1; height: 8px; border-radius: 4px; background: #1E293B; overflow: hidden"><div style="width: 10%; height: 8px; border-radius: 4px; background: #3B82F6"></div></div><span style="width: 32px; text-align: right; font-size: 11px; line-height: 14px; color: #94A3B8; font-variant-numeric: tabular-nums">10%</span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span style="width: 24px; font-size: 11px; line-height: 14px; color: #94A3B8">Z4</span><div style="flex: 1; height: 8px; border-radius: 4px; background: #1E293B; overflow: hidden"><div style="width: 13%; height: 8px; border-radius: 4px; background: #F59E0B"></div></div><span style="width: 32px; text-align: right; font-size: 11px; line-height: 14px; color: #94A3B8; font-variant-numeric: tabular-nums">13%</span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span style="width: 24px; font-size: 11px; line-height: 14px; color: #94A3B8">Z5</span><div style="flex: 1; height: 8px; border-radius: 4px; background: #1E293B; overflow: hidden"><div style="width: 3%; height: 8px; border-radius: 4px; background: #EF4444"></div></div><span style="width: 32px; text-align: right; font-size: 11px; line-height: 14px; color: #94A3B8; font-variant-numeric: tabular-nums">3%</span></div>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px"><a href="#" onClick="{{stay}}" style="font-size: 13px; line-height: 18px; font-weight: 600; padding: 6px 0; text-decoration: none">Falar com o coach →</a></div>
+      </section>
+      <section id="consistencia" style="display: flex; flex-direction: column; gap: 12px; padding: 16px; background: #131F35; border: 1px solid #1E293B; border-radius: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px"><h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Estou cumprindo o plano?</h2><span style="font-size: 12px; line-height: 16px; color: #94A3B8; flex: none">12 semanas</span></div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <div style="display: flex; align-items: baseline; gap: 8px"><div style="font-size: 24px; line-height: 32px; font-weight: 700; font-variant-numeric: tabular-nums">{{a.done}} <span style="font-size: 16px; font-weight: 600; color: #94A3B8">de {{a.planned}}</span></div><div style="font-size: 13px; line-height: 18px; color: #94A3B8">treinos feitos · {{a.pct}}</div></div>
+          <div style="font-size: 12px; line-height: 16px; color: #CBD5E1">Parcial conta meio treino. Pulo declarado conta como não feito ({{a.skips}} no período).</div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <div aria-hidden="true" style="display: grid; grid-template-columns: 16px repeat(12, minmax(0, 1fr)); font-size: 12px; line-height: 16px; color: #94A3B8"><div></div><sc-for list="{{weeks}}" as="w" hint-placeholder-count="12"><div style="height: 16px; padding-left: 2px; white-space: nowrap">{{w.month}}</div></sc-for></div>
+          <div role="grid" aria-label="Mapa de treinos, 12 semanas. Seta para cima ou para baixo muda o dia, para a esquerda ou para a direita muda a semana, Enter mostra o treino." onKeyDown="{{onKey}}" onBlur="{{onLeave}}" style="display: flex; flex-direction: column">
+            <sc-for list="{{rows}}" as="l" hint-placeholder-count="7">
+              <div role="row" style="display: grid; grid-template-columns: 16px repeat(12, minmax(0, 1fr)); align-items: center">
+                <div role="rowheader" aria-label="{{l.name}}" style="font-size: 12px; line-height: 16px; color: #94A3B8">{{l.short}}</div>
+                <sc-for list="{{l.days}}" as="d" hint-placeholder-count="12">
+                  <div role="gridcell" style="height: 26px"><button type="button" data-k="{{d.key}}" tabindex="{{d.tab}}" aria-pressed="{{d.on}}" aria-label="{{d.tip}}" onClick="{{d.pick}}" onFocus="{{d.focus}}" style="display: block; width: 100%; height: 26px; padding: 1.5px; box-sizing: border-box; border: 0; border-radius: 6px; background: none; cursor: pointer"><span style="display: block; width: 100%; height: 23px; box-sizing: border-box; border-radius: 4px; background: {{d.bg}}; border: {{d.bd}}; box-shadow: {{d.ring}}"></span></button></div>
+                </sc-for>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; background: #1A2940; border-radius: 8px">
+          <button type="button" aria-label="Treino anterior" disabled="{{prev.off}}" onClick="{{prev.go}}" style="flex: none; width: 44px; min-height: 52px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: none; cursor: pointer; color: {{prev.color}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"></path></svg></button>
+          <div aria-live="polite" aria-atomic="true" style="flex: 1; min-width: 0; display: flex; min-height: 54px; box-sizing: border-box; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 8px 0; text-align: center">
+            <div style="font-size: 13px; line-height: 18px"><span style="color: #94A3B8">{{sel.date}} · </span><span style="font-weight: 600">{{sel.title}}</span></div>
+            <div style="font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; color: {{sel.color}}">{{sel.meta}}</div>
+          </div>
+          <button type="button" aria-label="Próximo treino" disabled="{{next.off}}" onClick="{{next.go}}" style="flex: none; width: 44px; min-height: 52px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: none; cursor: pointer; color: {{next.color}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"></path></svg></button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 16px; color: #CBD5E1">
+          <div>Feito · cor = tempo de treino</div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px 14px"><span style="display: flex; gap: 5px; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 2px; background: #5C7523"></span>&lt; 40</span><span style="display: flex; gap: 5px; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 2px; background: #748E32"></span>40–54</span><span style="display: flex; gap: 5px; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 2px; background: #94B144"></span>55–79</span><span style="display: flex; gap: 5px; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 2px; background: #BDDE5A"></span>≥ 80 min</span></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px 14px"><span style="display: flex; gap: 5px; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 2px; background: linear-gradient(135deg, #5C7523 50%, transparent 50%); border: 1.5px solid #F59E0B"></span>Parcial</span><span style="display: flex; gap: 5px; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 2px; border: 1.5px solid #F59E0B"></span>Não feito</span><span style="display: flex; gap: 5px; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 2px; background: #9B6B1C"></span>Pulo declarado</span><span style="display: flex; gap: 5px; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 2px; border: 1px dashed #94A3B8"></span>Planejado</span><span style="display: flex; gap: 5px; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 2px; background: #5A6B8C"></span>Descanso</span></div>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px"><a href="#" onClick="{{stay}}" style="font-size: 13px; line-height: 18px; font-weight: 600; padding: 6px 0; text-decoration: none">Falar com o coach →</a></div>
+      </section>
+      <section style="display: flex; flex-direction: column; gap: 12px; padding: 16px; background: #131F35; border: 1px solid #1E293B; border-radius: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px"><h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Meus Recordes</h2></div>
+        <div style="display: flex; flex-direction: column">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #1E293B"><span style="width: 56px; font-size: 14px; line-height: 20px; font-weight: 600">5 km</span><span style="flex: 1; font-size: 14px; line-height: 20px; font-weight: 700; color: #BDDE5A; font-variant-numeric: tabular-nums">00:24:31</span><span style="font-size: 11px; line-height: 14px; color: #64748B">25 de out</span><span style="font-size: 11px; line-height: 14px; font-weight: 600; color: #10B981">novo</span></div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 0"><span style="width: 56px; font-size: 14px; line-height: 20px; font-weight: 600">10 km</span><span style="flex: 1; font-size: 14px; line-height: 20px; font-weight: 700; color: #F8FAFC; font-variant-numeric: tabular-nums">00:52:08</span><span style="font-size: 11px; line-height: 14px; color: #64748B">3 de mai</span></div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px; background: #0E1B30; border-radius: 8px; padding: 12px"><span style="display: flex; color: #BDDE5A"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M14.4 6 14 4H5v17h2v-7h5.6l.4 2h7V6z"></path></svg></span><span style="font-size: 13px; line-height: 18px"><span style="color: #94A3B8">Próxima: </span><strong style="font-weight: 600">Meia de Floripa</strong><span style="color: #94A3B8"> em 39 dias</span></span></div>
+        <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px"><a href="#" onClick="{{stay}}" style="font-size: 13px; line-height: 18px; font-weight: 600; padding: 6px 0; text-decoration: none">Falar com o coach →</a></div>
+      </section>
+      <section style="display: flex; flex-direction: column; gap: 12px; padding: 16px; background: #131F35; border: 1px solid #1E293B; border-radius: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px"><h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Quais são meus melhores tempos?</h2></div>
+        <div style="display: flex; flex-direction: column">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #1E293B"><span style="width: 56px; font-size: 14px; line-height: 20px; font-weight: 600">5k</span><span style="flex: 1; font-size: 14px; line-height: 20px; font-weight: 700; color: #F8FAFC; font-variant-numeric: tabular-nums">29:56</span><span style="font-size: 11px; line-height: 14px; color: #64748B">5:59/km</span></div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 0"><span style="width: 56px; font-size: 14px; line-height: 20px; font-weight: 600">10k</span><span style="flex: 1; font-size: 14px; line-height: 20px; font-weight: 700; color: #F8FAFC; font-variant-numeric: tabular-nums">1:00:19</span><span style="font-size: 11px; line-height: 14px; color: #64748B">6:02/km</span></div>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><div style="display: flex; gap: 4px"><button type="button" aria-pressed="true" style="padding: 2px 8px; font-size: 11px; font-weight: 700; border: 0; border-radius: 4px; cursor: pointer; background: #BDDE5A; color: #0A1628">42 dias</button><button type="button" aria-pressed="false" style="padding: 2px 8px; font-size: 11px; font-weight: 500; border: 0; border-radius: 4px; cursor: pointer; background: transparent; color: #94A3B8">1 ano</button><button type="button" aria-pressed="false" style="padding: 2px 8px; font-size: 11px; font-weight: 500; border: 0; border-radius: 4px; cursor: pointer; background: transparent; color: #94A3B8">Histórico</button></div><a href="#" onClick="{{stay}}" style="font-size: 13px; line-height: 18px; font-weight: 600; padding: 6px 0; text-decoration: none">Falar com o coach →</a></div>
+      </section>
+    </div>
+  </main>
+  <nav aria-label="Navegação do atleta" style="height: 56px; flex: none; display: flex; align-items: stretch; background: #0E1B30; border-top: 1px solid rgba(255,255,255,0.12)">
+    <button type="button" style="flex: 1; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border: 0; background: none; cursor: pointer; color: #64748B"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"></path></svg><span style="font-size: 11px; line-height: 1.2; letter-spacing: 0.01em; font-weight: 400">Hoje</span></button>
+    <button type="button" style="flex: 1; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border: 0; background: none; cursor: pointer; color: #64748B"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M17 10H7v2h10zm2-7h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2m0 16H5V8h14zm-5-5H7v2h7z"></path></svg><span style="font-size: 11px; line-height: 1.2; letter-spacing: 0.01em; font-weight: 400">Plano</span></button>
+    <button type="button" aria-current="page" style="flex: 1; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border: 0; background: none; cursor: pointer; color: #BDDE5A"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex: none"><path d="m16 6 2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"></path></svg><span style="font-size: 11px; line-height: 1.2; letter-spacing: 0.01em; font-weight: 600">Progresso</span></button>
+    <button type="button" style="flex: 1; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border: 0; background: none; cursor: pointer; color: #64748B"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M21 6h-2v9H6v2c0 .55.45 1 1 1h11l4 4V7c0-.55-.45-1-1-1m-4 6V3c0-.55-.45-1-1-1H3c-.55 0-1 .45-1 1v14l4-4h10c.55 0 1-.45 1-1"></path></svg><span style="font-size: 11px; line-height: 1.2; letter-spacing: 0.01em; font-weight: 400">Coach</span></button>
+    <button type="button" style="flex: 1; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border: 0; background: none; cursor: pointer; color: #64748B"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="flex: none"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4m0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4"></path></svg><span style="font-size: 11px; line-height: 1.2; letter-spacing: 0.01em; font-weight: 400">Perfil</span></button>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { picked: '0-1', stop: '0-1', focus: null }; }
+  // abre a tela já rolada até o bloco da consistência; o resto da página continua rolável
+  componentDidMount() {
+    const go = () => { const m = document.getElementById('rolagem'), c = document.getElementById('consistencia'); if (m && c && !this.moved) { m.scrollTop = c.offsetTop - 16; } };
+    go(); this.timers = [150, 600].map((t) => setTimeout(go, t));
+    this.stopAuto = () => { this.moved = true; };
+    ['pointerdown', 'wheel', 'keydown', 'touchstart'].forEach((e) => document.addEventListener(e, this.stopAuto, { once: true, passive: true }));
+  }
+  componentWillUnmount() { (this.timers || []).forEach(clearTimeout); ['pointerdown', 'wheel', 'keydown', 'touchstart'].forEach((e) => document.removeEventListener(e, this.stopAuto)); }
+  rng(seed) {
+    return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  // dados de exemplo: hoje = qua 11/11/2026; semana começa na segunda 09/11.
+  // "planned" conta só treino já vencido (até hoje), como a aderência de produção.
+  build() {
+    const r = this.rng(19), DOW = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    const plan = [null, ['Intervalado', 55], ['Fácil', 40], ['Tempo', 50], null, ['Longo', 95], null];
+    const RAMP = ['#5C7523', '#748E32', '#94B144', '#BDDE5A'], p2 = (n) => String(n).padStart(2, '0');
+    const hm = (m) => m >= 60 ? Math.floor(m / 60) + 'h' + p2(m % 60) : m + ' min';
+    const weeks = [];
+    for (let w = 11; w >= 0; w--) {
+      const days = []; let month = '';
+      for (let i = 0; i < 7; i++) {
+        const dt = new Date(2026, 10, 9 - w * 7 + i), p = plan[i], future = w === 0 && i > 2;
+        if (dt.getDate() <= 7 && i === 0) month = MES[dt.getMonth()];
+        const date = DOW[i] + ' ' + p2(dt.getDate()) + '/' + p2(dt.getMonth() + 1), x = r(), y = r();
+        const d = { key: w + '-' + i, date: date, state: 'rest', worth: 0, title: 'Descanso', meta: '', color: '#94A3B8', bg: '#5A6B8C', bd: '1.5px solid transparent' };
+        if (p && future) { d.state = 'plan'; d.bg = 'transparent'; d.bd = '1px dashed #94A3B8'; d.title = p[0]; d.meta = 'Planejado'; }
+        else if (p && x < 0.78) { const m = Math.round(p[1] * (0.8 + y * 0.4)); d.state = 'done'; d.worth = 1; d.bg = RAMP[m < 40 ? 0 : m < 55 ? 1 : m < 80 ? 2 : 3]; d.title = p[0]; d.meta = 'Feito · ' + hm(m); d.color = '#BDDE5A'; }
+        else if (p && x < 0.85) { const m = Math.round(p[1] * 0.5); d.state = 'partial'; d.worth = 0.5; d.bg = 'linear-gradient(135deg, #5C7523 50%, transparent 50%)'; d.bd = '1.5px solid #F59E0B'; d.title = p[0]; d.meta = 'Parcial · ' + hm(m) + ' de ' + hm(p[1]); d.color = '#F59E0B'; }
+        else if (p && x < 0.9) { d.state = 'skip'; d.bg = '#9B6B1C'; d.title = p[0]; d.meta = 'Pulo declarado'; d.color = '#F59E0B'; }
+        else if (p) { d.state = 'lost'; d.bg = 'transparent'; d.bd = '1.5px solid #F59E0B'; d.title = p[0]; d.meta = 'Não feito'; d.color = '#F59E0B'; }
+        d.tip = date + ': ' + d.title + (d.meta ? ', ' + d.meta : '');
+        days.push(d);
+      }
+      weeks.push({ month: month, days: days, current: w === 0 });
+    }
+    return weeks;
+  }
+  sum(weeks, label) {
+    const days = weeks.flatMap((w) => w.days), due = days.filter((d) => d.state !== 'rest' && d.state !== 'plan');
+    const done = due.reduce((t, d) => t + d.worth, 0), skips = days.filter((d) => d.state === 'skip').length;
+    const fmt = (n) => n % 1 ? n.toFixed(1).replace('.', ',') : String(n);
+    return { done: fmt(done), planned: due.length, pct: Math.round(done / due.length * 100) + '%', hasSkips: skips > 0, skips: skips === 1 ? '1 pulo declarado' : skips + ' pulos declarados', ratio: done / due.length, short: fmt(done) + '/' + due.length };
+  }
+  renderVals() {
+    if (!this.weeks) this.weeks = this.build();
+    const s = this.state, all = this.weeks.flatMap((w) => w.days), at = all.findIndex((d) => d.key === s.picked), tab = s.focus ?? s.stop;
+    const NOMES = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
+    const choose = (d) => this.setState(d.state === 'rest' ? { picked: d.key } : { picked: d.key, stop: d.key });
+    const cell = (d) => ({
+      ...d, on: d.key === s.picked, tab: d.key === tab ? 0 : -1, ring: d.key === s.picked ? '0 0 0 2px #F8FAFC' : 'none',
+      focus: () => this.setState({ focus: d.key }), pick: () => choose(d),
+    });
+    // as setas do painel pulam os dias de descanso
+    const go = (d) => ({ off: !d, color: d ? '#F8FAFC' : '#475569', go: () => d && choose(d) });
+    return {
+      a: { ...this.sum(this.weeks), skips: all.filter((d) => d.state === 'skip').length }, sel: all[at], stay: (e) => e.preventDefault(),
+      prev: go(all.slice(0, at).reverse().find((d) => d.state !== 'rest')), next: go(all.slice(at + 1).find((d) => d.state !== 'rest')),
+      weeks: this.weeks.map((w) => ({ month: w.month })),
+      rows: NOMES.map((name, i) => ({ name: name, short: i % 2 ? '' : name[0].toUpperCase(), days: this.weeks.map((w) => cell(w.days[i])) })),
+      onLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) this.setState({ focus: null }); },
+      onKey: (e) => {
+        const k = e.target.getAttribute('data-k'); if (!k) return;
+        let w = +k.split('-')[0], i = +k.split('-')[1];
+        if (e.key === 'ArrowUp') i--; else if (e.key === 'ArrowDown') i++;
+        else if (e.key === 'ArrowLeft') w++; else if (e.key === 'ArrowRight') w--;
+        else if (e.key === 'Home') w = 11; else if (e.key === 'End') w = 0; else return;
+        e.preventDefault(); e.stopPropagation();
+        const to = e.currentTarget.querySelector('[data-k="' + Math.min(11, Math.max(0, w)) + '-' + Math.min(6, Math.max(0, i)) + '"]');
+        if (to) to.focus();
+      },
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Treinador — Aderência no perfil do atleta, antes e depois</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap">
+<style>
+body{margin:0;background:#0A1628}
+a{color:#BDDE5A}a:hover{color:#C7E373}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;list-style:none}
+button{cursor:pointer;font-family:inherit}
+button:focus-visible,a:focus-visible{outline:2px solid #BDDE5A;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 960px; height: 1338px; box-sizing: border-box; padding: 32px; display: flex; flex-direction: column; gap: 20px; background: #0A1628; color: #F8FAFC; font-family: Inter, system-ui, sans-serif">
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 700">Treinador · Perfil do atleta</h1>
+    <div style="font-size: 13px; line-height: 18px; color: #CBD5E1">Card de aderência da Visão geral, com os mesmos dados dos dois lados</div>
+    <div style="font-size: 12px; line-height: 16px; color: #94A3B8">Semana de 09/11/2026, dados até qua 11/11 · dados de exemplo, independentes em cada tela</div>
+    <div style="margin-top: 4px; font-size: 14px; line-height: 20px; font-weight: 600"><span style="color: #BDDE5A">O que muda:</span> o treinador ganha a consistência dia a dia no perfil do atleta.</div>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px">
+    <div style="font-size: 12px; line-height: 14px; font-weight: 600; letter-spacing: 0.08em; color: #94A3B8">ANTES — PRODUÇÃO</div>
+    <div style="font-size: 12px; line-height: 14px; font-weight: 600; letter-spacing: 0.08em; color: #BDDE5A">DEPOIS — PROPOSTA</div>
+  </div>
+  <sc-for list="{{rows}}" as="c" hint-placeholder-count="2">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 12px; line-height: 16px; color: #94A3B8">{{c.caption}}</div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px; align-items: start">
+
+        <section style="background: #131F35; border-radius: 16px; overflow: hidden">
+          <div style="padding: 10px 16px; border-bottom: 1px solid #1E293B">
+            <h2 style="margin: 0; font-size: 11px; line-height: 16px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #94A3B8">Aderência (8 semanas)</h2>
+          </div>
+          <div style="padding: 12px; display: flex; flex-direction: column; gap: 8px">
+            <sc-for list="{{c.before}}" as="s" hint-placeholder-count="8">
+              <div style="display: flex; flex-direction: column; gap: 4px">
+                <div style="display: flex; justify-content: space-between; font-size: 11px; line-height: 14px">
+                  <span style="color: #94A3B8">{{s.label}}</span>
+                  <span style="font-weight: 600; color: {{s.color}}">{{s.pct}}</span>
+                </div>
+                <div style="height: 6px; border-radius: 3px; background: #1E293B"><div style="width: {{s.pct}}; height: 6px; border-radius: 3px; background: {{s.color}}"></div></div>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+
+        <section style="background: #131F35; border: 1px solid #1E293B; border-radius: 12px; padding: 20px 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; box-sizing: border-box">
+          <div style="display: flex; align-items: center; gap: 8px">
+            <h2 style="margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #94A3B8">Aderência</h2>
+            <div role="group" aria-label="Período do card: barras, contadores e mapa" style="margin-left: auto; display: flex; border: 1px solid #5A6B8C; border-radius: 6px; overflow: hidden">
+              <button type="button" onClick="{{c.pick4}}" aria-pressed="{{c.is4}}" style="min-height: 36px; padding: 0 12px; border: 0; font-size: 12px; font-weight: {{c.w4}}; background: {{c.bg4}}; color: {{c.fg4}}">4 sem</button>
+              <button type="button" onClick="{{c.pick12}}" aria-pressed="{{c.is12}}" style="min-height: 36px; padding: 0 12px; border: 0; font-size: 12px; font-weight: {{c.w12}}; background: {{c.bg12}}; color: {{c.fg12}}">12 sem</button>
+            </div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; font-size: 13px; color: #CBD5E1">
+            <span><span style="font-family: 'JetBrains Mono', monospace; font-size: 24px; font-weight: 600; color: #F8FAFC">{{c.done}}</span> feitos</span>
+            <span><span style="font-family: 'JetBrains Mono', monospace; font-size: 24px; font-weight: 600; color: #FCD34D">{{c.lost}}</span> não feitos</span>
+            <span><span style="font-family: 'JetBrains Mono', monospace; font-size: 24px; font-weight: 600; color: #F8FAFC">{{c.next}}</span> por vir</span>
+            <span style="color: #94A3B8">de {{c.total}} planejados</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <div style="font-size: 12px; line-height: 16px; color: #94A3B8">% do plano por semana</div>
+            <div style="display: flex; gap: 8px" aria-hidden="true">
+              <div style="width: 28px; height: 40px; display: flex; flex-direction: column; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 12px; color: #94A3B8"><span>100</span><span>0</span></div>
+              <div style="display: flex; gap: 4px; align-items: flex-end; height: 40px; border-bottom: 1px solid #5A6B8C">
+                <sc-for list="{{c.weeks}}" as="w" hint-placeholder-count="12">
+                  <div title="{{w.barTip}}" style="width: 22px; height: 40px; display: flex; align-items: flex-end; justify-content: center; font-size: 12px; line-height: 16px; color: #94A3B8"><div style="width: {{w.barW}}; height: {{w.barH}}; border-radius: 3px 3px 0 0; background: {{w.barColor}}"></div>{{w.barDash}}</div>
+                </sc-for>
+              </div>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <div style="display: flex; gap: 4px; margin-left: 36px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 14px; color: #94A3B8" aria-hidden="true">
+              <sc-for list="{{c.weeks}}" as="w" hint-placeholder-count="12">
+                <div style="width: 22px; height: 14px; white-space: nowrap">{{w.month}}</div>
+              </sc-for>
+            </div>
+            <div style="display: flex; gap: 8px">
+              <div style="width: 28px; display: grid; grid-template-rows: repeat(7, 22px); gap: 4px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 22px; color: #94A3B8" aria-hidden="true">
+                <div>Seg</div><div></div><div>Qua</div><div></div><div>Sex</div><div></div><div>Dom</div>
+              </div>
+              <div role="img" aria-label="{{c.aria}}" style="display: flex; gap: 4px">
+                <sc-for list="{{c.weeks}}" as="w" hint-placeholder-count="12">
+                  <div style="display: flex; flex-direction: column; gap: 4px">
+                    <sc-for list="{{w.days}}" as="d" hint-placeholder-count="7">
+                      <div title="{{d.tip}}" style="width: 22px; height: 22px; box-sizing: border-box; border-radius: 4px; background: {{d.bg}}; border: {{d.bd}}"></div>
+                    </sc-for>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+            <ul class="sr" aria-label="Treinos por semana">
+              <sc-for list="{{c.weeks}}" as="w" hint-placeholder-count="12"><li>{{w.text}}</li></sc-for>
+            </ul>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; line-height: 16px; color: #CBD5E1">
+            <span style="display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center"><span>Feito · cor = tempo de treino:</span><span style="display: flex; gap: 4px; align-items: center"><span style="width: 10px; height: 10px; background: #5C7523; border-radius: 2px"></span>&lt; 40</span><span style="display: flex; gap: 4px; align-items: center"><span style="width: 10px; height: 10px; background: #748E32; border-radius: 2px"></span>40–54</span><span style="display: flex; gap: 4px; align-items: center"><span style="width: 10px; height: 10px; background: #94B144; border-radius: 2px"></span>55–79</span><span style="display: flex; gap: 4px; align-items: center"><span style="width: 10px; height: 10px; background: #BDDE5A; border-radius: 2px"></span>≥ 80 min</span></span>
+            <span style="display: flex; gap: 6px; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border: 1.5px solid #F59E0B; border-radius: 2px"></span>Não feito</span>
+            <span style="display: flex; gap: 6px; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; background: linear-gradient(90deg, #5C7523 33%, #94B144 33% 66%, #BDDE5A 66%); border: 1.5px solid #F59E0B; border-radius: 2px"></span>Feito, diferente do prescrito</span>
+            <span style="display: flex; gap: 6px; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border: 1px dashed #94A3B8; border-radius: 2px"></span>Planejado</span>
+            <span style="display: flex; gap: 6px; align-items: center"><span style="width: 10px; height: 10px; background: #5A6B8C; border-radius: 2px"></span>Descanso</span>
+            <sc-if value="{{c.hasNone}}" hint-placeholder-val="{{ false }}"><span style="display: flex; gap: 6px; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border: 1px solid #5A6B8C; border-radius: 2px"></span>Sem dados</span></sc-if>
+          </div>
+          <div style="display: flex; gap: 12px; align-items: baseline; font-size: 12px; line-height: 16px; color: #94A3B8">
+            <span style="flex: 1">{{c.note}}</span>
+            <sc-if value="{{c.hasYear}}" hint-placeholder-val="{{ true }}"><a href="Coach.dc.html" style="font-size: 12px; white-space: nowrap">Ver 12 meses na Consistência dos atletas</a></sc-if>
+          </div>
+        </section>
+      </div>
+    </div>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":1338}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { p0: 12, p1: 12 }; }
+  rng(seed) {
+    return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  // hoje = qua 11/11/2026 (a mesma data do perfil); semana começa na segunda 09/11.
+  // real[w][i] fixa um dia: 0 descanso · 'L' não feito · 'P' planejado · [tipo, tss, diferente]
+  build(real, seed) {
+    const r = this.rng(seed), DOW = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    const plan = [null, ['Fartlek', 48], ['Regenerativo', 30], ['Contínuo', 45], null, ['Longo', 78], null];
+    const RAMP = ['#5C7523', '#748E32', '#94B144', '#BDDE5A'], p2 = (n) => String(n).padStart(2, '0');
+    // cor em minutos, mesmo corte das três telas: o TSS do exemplo vira duração na proporção do treino prescrito [TSS, min]
+    const DUR = { Fartlek: [48, 55], Regenerativo: [30, 40], 'Contínuo': [45, 50], Longo: [78, 95] };
+    const weeks = [];
+    for (let w = 11; w >= 0; w--) {
+      const days = []; let month = '', label = '';
+      const slump = w === 5 || w === 6;
+      for (let i = 0; i < 7; i++) {
+        const dt = new Date(2026, 10, 9 - w * 7 + i), future = w === 0 && i > 2;
+        if (dt.getDate() <= 7 && i === 0) month = MES[dt.getMonth()];
+        if (i === 0) label = p2(dt.getDate()) + '/' + p2(dt.getMonth() + 1);
+        let v;
+        if (real) v = real[w] ? real[w][i] : null;
+        else { const p = plan[i]; v = !p ? 0 : future ? 'P' : r() < (slump ? 0.35 : 0.86) ? [p[0], Math.round(p[1] * (0.75 + r() * 0.5)), r() < 0.12] : 'L'; }
+        const date = DOW[i] + ' ' + p2(dt.getDate()) + '/' + p2(dt.getMonth() + 1);
+        const d = { state: 'rest', bg: '#5A6B8C', bd: '1.5px solid transparent', tip: date + ' · Descanso' };
+        if (v === null) { d.state = 'none'; d.bg = 'transparent'; d.bd = '1px solid #5A6B8C'; d.tip = date + ' · Sem dados'; }
+        else if (v === 'L') { d.state = 'lost'; d.bg = 'transparent'; d.bd = '1.5px solid #F59E0B'; d.tip = date + ' · Não feito'; }
+        else if (v === 'P') { d.state = 'plan'; d.bg = 'transparent'; d.bd = '1px dashed #94A3B8'; d.tip = date + ' · Planejado'; }
+        else if (v) {
+          const min = Math.round(v[1] * DUR[v[0]][1] / DUR[v[0]][0]);
+          d.state = 'done'; d.bg = RAMP[min < 40 ? 0 : min < 55 ? 1 : min < 80 ? 2 : 3];
+          if (v[2]) d.bd = '1.5px solid #F59E0B';
+          d.tip = date + ' · Feito · ' + v[0] + ' · ' + min + ' min · TSS ' + v[1] + (v[2] ? ' · diferente do prescrito' : '');
+        }
+        days.push(d);
+      }
+      weeks.push({ month: month, label: label, days: days });
+    }
+    return weeks;
+  }
+  // barra de produção: verde >= 80, âmbar >= 50, vermelho abaixo (AdherenceChart.barColor)
+  bar(label, pct) {
+    if (pct === null) return { label: label, pct: '0%', text: 'sem dados', color: 'transparent', textColor: '#94A3B8', none: true };
+    const c = pct >= 80 ? '#10B981' : pct >= 50 ? '#FBBF24' : '#EF4444';
+    return { label: label, pct: pct + '%', text: pct + '%', textColor: pct < 50 ? '#F87171' : c, color: c };
+  }
+  renderVals() {
+    if (!this.sets) {
+      const full = this.build(null, 41);
+      const leandro = this.build({
+        1: [0, 0, 'L', ['Contínuo', 49, false], 'L', 0, 'L'],
+        0: [['Contínuo', 41, true], ['Contínuo', 44, true], 0, 'P', 0, 'P', 0],
+      }, 0);
+      const count = (w, st) => w.days.filter((d) => d.state === st).length;
+      const pct = (w) => Math.round(count(w, 'done') / (count(w, 'done') + count(w, 'lost')) * 100);
+      // Leandro: 25% e 25% são os números do perfil atual; as outras semanas não têm dados
+      const serie = [full.map((w) => this.bar(w.label, pct(w))), leandro.map((w, i) => this.bar(w.label, i > 9 ? 25 : null))];
+      const DOW = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+      [full, leandro].forEach((ws, k) => ws.forEach((w, j) => {
+        const b = serie[k][j], f = count(w, 'done'), l = count(w, 'lost'), p = count(w, 'plan');
+        w.barH = b.none ? '0px' : Math.max(2, Math.round(parseInt(b.pct) * 0.39)) + 'px'; w.barW = b.none ? '0px' : '14px'; w.barColor = b.color; w.barDash = b.none ? '–' : '';
+        w.barTip = 'Semana de ' + w.label + ' · ' + b.text;
+        w.text = 'Semana de ' + w.label + ': ' + (b.none ? 'sem dados' : 'aderência ' + b.text + ', ' + f + (f === 1 ? ' feito' : ' feitos')
+          + (l ? ', não feito: ' + w.days.map((d, n) => d.state === 'lost' ? DOW[n] : '').filter(Boolean).join(', ') : '') + (p ? ', ' + p + ' por vir' : ''));
+      }));
+      this.sets = [
+        { caption: 'Ana Beatriz Rocha · histórico completo', hasYear: true, weeks: full, note: '',
+          before: serie[0].slice(-8) },
+        { caption: 'Leandro Silva · atleta novo, 2 semanas com dados (os números do perfil atual)', weeks: leandro, note: '2 semanas com dados. O mapa preenche conforme o histórico chegar.',
+          before: serie[1].slice(-2) },
+      ];
+    }
+    const on = { w: 600, bg: '#1A2940', fg: '#F8FAFC' }, off = { w: 500, bg: 'transparent', fg: '#94A3B8' };
+    return {
+      rows: this.sets.map((s, i) => {
+        const n = this.state['p' + i], weeks = s.weeks.slice(-n), all = weeks.flatMap((w) => w.days);
+        const count = (st) => all.filter((d) => d.state === st).length;
+        const a = n === 4 ? on : off, b = n === 12 ? on : off;
+        return {
+          caption: s.caption, note: s.note, before: s.before, weeks: weeks, done: count('done'), lost: count('lost'), next: count('plan'), total: count('done') + count('lost') + count('plan'), hasNone: count('none') > 0, hasYear: !!s.hasYear,
+          aria: 'Mapa de treinos das últimas ' + n + ' semanas: ' + count('done') + ' feitos, ' + count('lost') + ' não feitos, ' + count('plan') + ' por vir',
+          is4: n === 4, is12: n === 12, w4: a.w, bg4: a.bg, fg4: a.fg, w12: b.w, bg12: b.bg, fg12: b.fg,
+          pick4: () => this.setState({ ['p' + i]: 4 }), pick12: () => this.setState({ ['p' + i]: 12 }),
+        };
+      }),
+    };
+  }
+}
+</script>
+</body>
+</html>

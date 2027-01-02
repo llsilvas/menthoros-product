@@ -1,0 +1,94 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Coach.dc.html": {
+      "expand": "fill",
+      "h": 1068,
+      "is_interactive": true,
+      "title": "Treinador · Lista de atletas — tela nova, sem equivalente hoje",
+      "w": 1280,
+      "x": 2100,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "h": 774,
+      "is_interactive": true,
+      "title": "Atleta · Progresso — antes × depois",
+      "w": 980,
+      "x": 0,
+      "y": 0
+    },
+    "PerfilConsistencia.dc.html": {
+      "h": 1338,
+      "is_interactive": true,
+      "title": "Treinador · Perfil do atleta — antes × depois",
+      "w": 960,
+      "x": 1060,
+      "y": 0
+    },
+    "AtletaProgresso.dc.html": {
+      "x": 0,
+      "y": 894,
+      "w": 390,
+      "h": 844,
+      "is_interactive": true,
+      "title": "Atleta · Progresso — protótipo no celular"
+    },
+    "AtletaNovo.dc.html": {
+      "x": 470,
+      "y": 894,
+      "w": 390,
+      "h": 844,
+      "is_interactive": true,
+      "title": "Atleta · Progresso — atleta novo, 2 semanas"
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-26T12:00:00Z",
+    "v": 1
+  },
+  "designSystems": [
+    {
+      "artifact": "https://claude.ai/artifact/BGqq4n6Y83Mw8ovomXUnk2",
+      "copiedAt": "2026-12-26T12:00:00Z",
+      "namespace": "menthoros",
+      "title": "Menthoros",
+      "version": null
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "titulo",
+    "analise"
+  ],
+  "notes": {
+    "analise": {
+      "color": "teal",
+      "size": 24,
+      "text": "Hoje\n\n1. Atleta: 4 barras semanais (N de M). Mostra quanto, não quando — não dá para ver que o treino não feito é sempre o de quinta.\n\n2. Treinador, perfil: 8 linhas de % por semana. Mesmo limite; atleta novo aparece como 2 linhas soltas.\n\n3. Execução parcial e pulo declarado existem no contrato, mas somem dentro do percentual.\n\nProposta\n\n1. Um quadrado por dia, 12 semanas. Padrão de dia da semana e buracos aparecem sem ler número.\n\n2. O número de produção (N de M · %) continua no topo; o mapa explica o número.\n\n3. Cada estado tem forma própria: feito (lime, mais claro = mais tempo de treino), parcial, não feito, pulo declarado, planejado.\n\n4. Lista de atletas: faixa de 26 semanas na escala de adesão que a produção já usa (≥90 / 70–89 / 40–69 / <40), ordenada por quem está mais longe do plano.\n\nDepende de\n\nBackend: os endpoints de hoje devolvem agregado semanal. O mapa precisa de planejado × realizado por dia.",
+      "w": 480,
+      "x": 3460,
+      "y": 0
+    },
+    "titulo": {
+      "kind": "title1",
+      "maxW": 3380,
+      "text": "Consistência de treinos — antes × depois",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Coach.dc.html",
+    "PerfilConsistencia.dc.html",
+    "AtletaProgresso.dc.html",
+    "AtletaNovo.dc.html"
+  ],
+  "pages": [],
+  "title": "Consistência de treinos — antes × depois"
+}

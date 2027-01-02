@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Atleta — Estou cumprindo o plano? Antes e depois</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#0A1628}
+a{color:#94A3B8}a:hover{color:#F8FAFC}
+button{font:inherit;color:inherit}
+button:focus-visible,a:focus-visible{outline:2px solid #BDDE5A;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 980px; height: 774px; box-sizing: border-box; padding: 32px; display: flex; flex-direction: column; gap: 20px; background: #0A1628; color: #F8FAFC; font-family: Inter, system-ui, sans-serif">
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 700">Atleta · Progresso</h1>
+    <div style="font-size: 13px; line-height: 18px; color: #CBD5E1">Bloco 3 de 5 — “Estou cumprindo o plano?”, com os mesmos dados dos dois lados</div>
+    <div style="font-size: 12px; line-height: 16px; color: #94A3B8">Ana Beatriz Rocha · semana de 09/11/2026, dados até qua 11/11 · dados de exemplo, independentes em cada tela</div>
+  </div>
+  <div style="display: grid; grid-template-columns: 400px 480px; gap: 36px; align-items: stretch">
+
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 12px; line-height: 14px; font-weight: 600; letter-spacing: 0.08em; color: #94A3B8">ANTES — PRODUÇÃO</div>
+      <div style="display: flex; flex-direction: column; gap: 12px; padding: 16px; background: #131F35; border-radius: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
+          <h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Estou cumprindo o plano?</h2>
+          <span style="font-size: 11px; line-height: 14px; color: #94A3B8">4 semanas</span>
+        </div>
+        <div style="display: flex; align-items: baseline; gap: 8px">
+          <div style="font-size: 24px; line-height: 32px; font-weight: 700; font-variant-numeric: tabular-nums">{{b.done}} <span style="font-size: 16px; font-weight: 600; color: #94A3B8">de {{b.planned}}</span></div>
+          <div style="font-size: 13px; line-height: 18px; color: #94A3B8">treinos feitos · {{b.pct}}</div>
+        </div>
+        <sc-if value="{{b.hasSkips}}" hint-placeholder-val="{{ true }}">
+          <div style="font-size: 11px; line-height: 14px; color: #94A3B8">{{b.skips}}</div>
+        </sc-if>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: end">
+          <sc-for list="{{b.weeks}}" as="s" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 6px">
+              <div style="width: 100%; height: 48px; border-radius: 6px; background: #1E293B; position: relative; overflow: hidden">
+                <div style="position: absolute; bottom: 0; width: 100%; height: {{s.pct}}; background: {{s.fill}}"></div>
+              </div>
+              <div style="font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; color: {{s.color}}">{{s.label}}</div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display: flex; justify-content: flex-end">
+          <a href="#" style="font-size: 13px; line-height: 18px; font-weight: 600; padding: 6px 0; text-decoration: none">Falar com o coach →</a>
+        </div>
+      </div>
+      <section style="flex: 1; margin-top: 10px; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid #5A6B8C; border-radius: 12px">
+        <h2 style="margin: 0; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.08em; color: #BDDE5A">O QUE MUDA</h2>
+        <p style="margin: 0; font-size: 16px; line-height: 24px; font-weight: 600">O atleta ganha um mapa de 12 semanas no Progresso.</p>
+        <ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px">
+          <li style="font-size: 13px; line-height: 20px; color: #CBD5E1">Antes, 4 barras dizem quanto foi feito, mas não em que dia.</li>
+          <li style="font-size: 13px; line-height: 20px; color: #CBD5E1">Depois, um quadrado por dia mostra qual dia da semana costuma falhar.</li>
+          <li style="font-size: 13px; line-height: 20px; color: #CBD5E1">O número continua no topo, agora com a regra de contagem escrita.</li>
+        </ul>
+      </section>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <div style="font-size: 12px; line-height: 14px; font-weight: 600; letter-spacing: 0.08em; color: #BDDE5A">DEPOIS — PROPOSTA</div>
+      <div style="display: flex; flex-direction: column; gap: 12px; padding: 16px; background: #131F35; border-radius: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px">
+          <h2 style="margin: 0; font-size: 16px; line-height: 22px; font-weight: 600">Estou cumprindo o plano?</h2>
+          <span style="font-size: 12px; line-height: 14px; color: #94A3B8">12 semanas</span>
+        </div>
+        <div style="display: flex; align-items: baseline; gap: 8px">
+          <div style="font-size: 24px; line-height: 32px; font-weight: 700; font-variant-numeric: tabular-nums">{{a.done}} <span style="font-size: 16px; font-weight: 600; color: #94A3B8">de {{a.planned}}</span></div>
+          <div style="font-size: 13px; line-height: 18px; color: #94A3B8">treinos feitos · {{a.pct}}</div>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 16px; color: #CBD5E1">
+          <div>parcial conta meio treino · pulo declarado conta como não feito</div>
+          <div>mesmos treinos, janela maior</div>
+        </div>
+        <sc-if value="{{a.hasSkips}}" hint-placeholder-val="{{ true }}">
+          <div style="font-size: 12px; line-height: 16px; color: #94A3B8">{{a.skips}}</div>
+        </sc-if>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <div style="display: grid; grid-template-columns: repeat(12, 32px); gap: 4px; margin-left: 20px; font-size: 12px; line-height: 14px; color: #94A3B8" aria-hidden="true">
+            <sc-for list="{{weeks}}" as="w" hint-placeholder-count="12">
+              <div style="height: 14px; white-space: nowrap">{{w.month}}</div>
+            </sc-for>
+          </div>
+          <div role="grid" aria-label="Mapa de treinos, 12 semanas. Seta para cima ou para baixo muda o dia, para a esquerda ou para a direita muda a semana, Enter mostra o treino." onKeyDown="{{onKey}}" onBlur="{{onLeave}}" style="display: flex; flex-direction: column; gap: 4px">
+            <sc-for list="{{rows}}" as="l" hint-placeholder-count="7">
+              <div role="row" style="display: grid; grid-template-columns: 16px repeat(12, 32px); gap: 4px; align-items: center">
+                <div role="rowheader" aria-label="{{l.name}}" style="font-size: 12px; line-height: 16px; color: #94A3B8">{{l.short}}</div>
+                <sc-for list="{{l.days}}" as="d" hint-placeholder-count="12">
+                  <div role="gridcell" style="width: 32px; height: 32px">
+                    <button type="button" data-k="{{d.key}}" tabindex="{{d.tab}}" aria-pressed="{{d.on}}" aria-label="{{d.tip}}" onClick="{{d.pick}}" onFocus="{{d.focus}}" style="display: block; width: 32px; height: 32px; padding: 0; box-sizing: border-box; border-radius: 5px; cursor: pointer; background: {{d.bg}}; border: {{d.bd}}; box-shadow: {{d.ring}}"></button>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div aria-live="polite" aria-atomic="true" style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 12px; background: #1A2940; border-radius: 8px">
+          <div style="font-size: 13px; line-height: 18px"><span style="color: #94A3B8">{{sel.date}} · </span><span style="font-weight: 600">{{sel.title}}</span></div>
+          <div style="font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; color: {{sel.color}}">{{sel.meta}}</div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 12px; line-height: 14px; color: #94A3B8">
+          <span style="display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center"><span>Feito · cor = tempo de treino:</span><span style="display: flex; gap: 4px; align-items: center"><span style="width: 10px; height: 10px; background: #5C7523; border-radius: 2px"></span>&lt; 40</span><span style="display: flex; gap: 4px; align-items: center"><span style="width: 10px; height: 10px; background: #748E32; border-radius: 2px"></span>40–54</span><span style="display: flex; gap: 4px; align-items: center"><span style="width: 10px; height: 10px; background: #94B144; border-radius: 2px"></span>55–79</span><span style="display: flex; gap: 4px; align-items: center"><span style="width: 10px; height: 10px; background: #BDDE5A; border-radius: 2px"></span>≥ 80 min</span></span>
+          <span style="display: flex; gap: 5px; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; background: linear-gradient(135deg, #5C7523 50%, transparent 50%); border: 1.5px solid #F59E0B; border-radius: 2px"></span>Parcial</span>
+          <span style="display: flex; gap: 5px; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border: 1.5px solid #F59E0B; border-radius: 2px"></span>Não feito</span>
+          <span style="display: flex; gap: 5px; align-items: center"><span style="width: 10px; height: 10px; background: #9B6B1C; border-radius: 2px"></span>Pulo declarado</span>
+          <span style="display: flex; gap: 5px; align-items: center"><span style="width: 10px; height: 10px; box-sizing: border-box; border: 1px dashed #94A3B8; border-radius: 2px"></span>Planejado</span>
+          <span style="display: flex; gap: 5px; align-items: center"><span style="width: 10px; height: 10px; background: #5A6B8C; border-radius: 2px"></span>Descanso</span>
+        </div>
+        <div style="display: flex; justify-content: flex-end">
+          <a href="#" style="font-size: 13px; line-height: 18px; font-weight: 600; padding: 6px 0; text-decoration: none">Falar com o coach →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":980,"height":774}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { picked: null, stop: null, focus: null }; }
+  rng(seed) {
+    return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  // dados de exemplo: hoje = qua 11/11/2026; semana começa na segunda 09/11.
+  // "planned" conta só treino já vencido (até hoje), como a aderência de produção.
+  build() {
+    const r = this.rng(19), DOW = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    const plan = [null, ['Intervalado', 55], ['Fácil', 40], ['Tempo', 50], null, ['Longo', 95], null];
+    const RAMP = ['#5C7523', '#748E32', '#94B144', '#BDDE5A'], p2 = (n) => String(n).padStart(2, '0');
+    const hm = (m) => m >= 60 ? Math.floor(m / 60) + 'h' + p2(m % 60) : m + ' min';
+    const weeks = [];
+    for (let w = 11; w >= 0; w--) {
+      const days = []; let month = '';
+      for (let i = 0; i < 7; i++) {
+        const dt = new Date(2026, 10, 9 - w * 7 + i), p = plan[i], future = w === 0 && i > 2;
+        if (dt.getDate() <= 7 && i === 0) month = MES[dt.getMonth()];
+        const date = DOW[i] + ' ' + p2(dt.getDate()) + '/' + p2(dt.getMonth() + 1), x = r(), y = r();
+        const d = { key: w + '-' + i, date: date, state: 'rest', worth: 0, title: 'Descanso', meta: '', color: '#94A3B8', bg: '#5A6B8C', bd: '1.5px solid transparent' };
+        if (p && future) { d.state = 'plan'; d.bg = 'transparent'; d.bd = '1px dashed #94A3B8'; d.title = p[0]; d.meta = 'Planejado'; }
+        else if (p && x < 0.78) { const m = Math.round(p[1] * (0.8 + y * 0.4)); d.state = 'done'; d.worth = 1; d.bg = RAMP[m < 40 ? 0 : m < 55 ? 1 : m < 80 ? 2 : 3]; d.title = p[0]; d.meta = 'Feito · ' + hm(m); d.color = '#BDDE5A'; }
+        else if (p && x < 0.85) { const m = Math.round(p[1] * 0.5); d.state = 'partial'; d.worth = 0.5; d.bg = 'linear-gradient(135deg, #5C7523 50%, transparent 50%)'; d.bd = '1.5px solid #F59E0B'; d.title = p[0]; d.meta = 'Parcial · ' + hm(m) + ' de ' + hm(p[1]); d.color = '#F59E0B'; }
+        else if (p && x < 0.9) { d.state = 'skip'; d.bg = '#9B6B1C'; d.title = p[0]; d.meta = 'Pulo declarado'; d.color = '#F59E0B'; }
+        else if (p) { d.state = 'lost'; d.bg = 'transparent'; d.bd = '1.5px solid #F59E0B'; d.title = p[0]; d.meta = 'Não feito'; d.color = '#F59E0B'; }
+        d.tip = date + ': ' + d.title + (d.meta ? ', ' + d.meta : '');
+        days.push(d);
+      }
+      weeks.push({ month: month, days: days, current: w === 0 });
+    }
+    return weeks;
+  }
+  sum(weeks, label) {
+    const days = weeks.flatMap((w) => w.days), due = days.filter((d) => d.state !== 'rest' && d.state !== 'plan');
+    const done = due.reduce((t, d) => t + d.worth, 0), skips = days.filter((d) => d.state === 'skip').length;
+    const fmt = (n) => n % 1 ? n.toFixed(1).replace('.', ',') : String(n);
+    return { done: fmt(done), planned: due.length, pct: Math.round(done / due.length * 100) + '%', hasSkips: skips > 0, skips: skips === 1 ? '1 pulo declarado' : skips + ' pulos declarados', ratio: done / due.length, short: fmt(done) + '/' + due.length };
+  }
+  renderVals() {
+    if (!this.weeks) this.weeks = this.build();
+    const picked = this.state.picked ?? '0-1', last4 = this.weeks.slice(-4);
+    const b = this.sum(last4);
+    b.weeks = last4.map((w) => { const s = this.sum([w]); return { pct: Math.round(s.ratio * 100) + '%', fill: w.current ? 'rgba(189,222,90,0.45)' : '#BDDE5A', color: w.current ? '#BDDE5A' : '#94A3B8', label: s.short + (w.current ? ' · esta' : '') }; });
+    const sel = this.weeks.flatMap((w) => w.days).find((d) => d.key === picked);
+    // widget único: uma parada de Tab (último treino escolhido); descanso só por seta
+    const tab = this.state.focus ?? this.state.stop ?? '0-1', NOMES = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
+    const cell = (d) => ({
+      ...d, on: d.key === picked, tab: d.key === tab ? 0 : -1, ring: d.key === picked ? '0 0 0 2px #F8FAFC' : 'none',
+      focus: () => this.setState({ focus: d.key }),
+      pick: () => this.setState(d.state === 'rest' ? { picked: d.key } : { picked: d.key, stop: d.key }),
+    });
+    return {
+      b: b, a: this.sum(this.weeks), sel: sel,
+      weeks: this.weeks.map((w) => ({ month: w.month })),
+      rows: NOMES.map((name, i) => ({ name: name, short: i % 2 ? '' : name[0].toUpperCase(), days: this.weeks.map((w) => cell(w.days[i])) })),
+      onLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) this.setState({ focus: null }); },
+      onKey: (e) => {
+        const k = e.target.getAttribute('data-k'); if (!k) return;
+        let w = +k.split('-')[0], i = +k.split('-')[1];
+        if (e.key === 'ArrowUp') i--; else if (e.key === 'ArrowDown') i++;
+        else if (e.key === 'ArrowLeft') w++; else if (e.key === 'ArrowRight') w--;
+        else if (e.key === 'Home') w = 11; else if (e.key === 'End') w = 0; else return;
+        e.preventDefault(); e.stopPropagation();
+        const to = e.currentTarget.querySelector('[data-k="' + Math.min(11, Math.max(0, w)) + '-' + Math.min(6, Math.max(0, i)) + '"]');
+        if (to) to.focus();
+      },
+    };
+  }
+}
+</script>
+</body>
+</html>
