@@ -10,10 +10,10 @@ protótipo aprovado no canvas "Prova fora do plano" (<https://claude.ai/artifact
 ## Status
 
 - Proposta em 2027-01-02.
-- Q1, Q2 e Q3 respondidas em 2027-01-02 (ver "Respostas às Open Questions"); Q4 decidida no mesmo dia (D-T9).
-- `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente do pre-mortem (0.2), da
-  reconferência em `develop` (0.3, 0.4) e das distâncias da Carla (0.6).
-- Código conferido em `develop`: backend `ccbfe82`, front `87b0e80`.
+- Q1, Q2 e Q3 respondidas em 2027-01-02 (ver "Respostas às Open Questions"); Q4 e Q5 decididas no mesmo dia (D-T9, D-T10).
+- `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. Pre-mortem feito e código reconferido em
+  2027-01-02. DoR pendente das distâncias da Carla (0.6) e da medição de duplicatas (0.7).
+- Código conferido em `develop`: backend `ccbfe82`, front `d68aae3`.
 - Onde o protótipo HTML em `artifacts/prototypes/` diverge desta spec, vale a spec. O HTML é anterior às
   decisões de 2027-01-02.
 
@@ -73,6 +73,9 @@ As fatias são entregáveis em PRs separados. A fatia B depende da A só no selo
 - **D-T9 (Q4).** O treinador resolve a conciliação pendente no próprio item, com "Não era o treino do plano".
   A única tela de conciliação é `/reconciliacao`, restrita a `ADMIN` (`App.tsx`), e sem essa saída uma prova
   real em `AMBIGUO` nunca poderia ser confirmada. O endpoint já existe e aceita `TECNICO`.
+- **D-T10 (Q5).** O alerta de lesão continua depois que a semana vira, enquanto a última atividade fora do plano
+  da semana anterior estiver na janela de Treinos recentes (hoje e os 6 dias antes). O texto diz a que semana se
+  refere.
 
 ## Capabilities
 
@@ -108,6 +111,10 @@ Os cenários completos estão em `specs/`. Cada critério abaixo é verificável
 | `T13` | **Given** atividade fora do plano com menos de 5 km, **Then** ela aparece e conta no volume, sem "É uma prova?", na semana e em Treinos recentes |
 | `T14` | **Given** atividade `AMBIGUO` ou `PENDENTE`, **Then** ela conta no volume, mostra "Conciliação pendente" e não oferece "É uma prova?" |
 | `T15` | **Given** atividade com conciliação pendente, **When** o treinador toca "Não era o treino do plano", **Then** ela passa a "Não planejado" e, com 5 km ou mais, oferece "É uma prova?" |
+| `T16` | **Given** prova criada a partir de atividade, **When** o treinador tenta marcá-la como prova-alvo, **Then** recebe 422, e a prova-alvo e a temporada atuais não mudam |
+| `T17` | **Given** o plano da semana seguinte já foi gerado, **When** o treinador abre o perfil, **Then** o alerta da semana de hoje continua visível |
+| `T19` | **Given** a semana anterior passou do limite e sua última atividade fora do plano foi há até 6 dias, **When** o treinador abre o perfil, **Then** o alerta aparece com o período daquela semana; no 7º dia, não aparece mais |
+| `T18` | **Given** prova confirmada no mesmo dia da corrida, **When** o próximo plano é gerado, **Then** ela não entra como prova por vir |
 | `B1` | **When** o atleta abre a Home, **Then** vê até 3 treinos recentes e cada um abre o detalhe |
 | `B2` | **Given** atividade em dia sem treino devido, **Then** o atleta vê "Não planejado"; depois de confirmada como prova, vê "Prova" |
 | `B3` | **Given** atividade com parciais, **Then** o detalhe mostra uma linha por km e a última com o trecho que sobra |
@@ -132,6 +139,7 @@ Os cenários completos estão em `specs/`. Cada critério abaixo é verificável
 
 ## Fora de escopo
 
+- Alertar atleta lesionado que não tem plano na semana: não existe volume planejado para comparar.
 - Sugerir automaticamente que uma atividade parece prova.
 - O atleta confirmar a própria atividade como prova.
 - Notificar o atleta quando o treinador confirma.
@@ -165,7 +173,7 @@ Os cenários completos estão em `specs/`. Cada critério abaixo é verificável
 - **Q2 — sim, "É uma prova?" também em "Treinos recentes" do perfil (fatia A).** É o caso que motivou a
   feature: a semana 28/12 a 03/01 fecha em 03/01 e, de 04/01 em diante, o plano vigente não mostra mais o dia
   31/12. `realizadosRecentes` já cobre hoje-6 a hoje (`CoachAthleteProfileServiceImpl.buscarRealizadosRecentes`),
-  o que dá até 07/01 para esta dupla. Mesmo dialog (D1), mesmo endpoint, mesma elegibilidade. Ver D10 e T11.
+  o que dá até 06/01 para esta dupla (em 07/01 a janela começa em 01/01). Mesmo dialog (D1), mesmo endpoint, mesma elegibilidade. Ver D10 e T11.
   O prazo real da feature passa a ser 7 dias: passado isso, só backfill.
 - **Q3 — backfill pelo endpoint novo na validação pós-deploy (V.1).** Não usar `POST /atletas/{id}/provas`: em
   semana aberta ele injeta treino `PROVA` em 31/12 e reabre a revisão aprovada, e ainda não vincula ao
@@ -186,10 +194,17 @@ Premissas:
 
 ## Dependências
 
-- `fix-athlete-activity-link-visibility`: dona do `planLink`. Arquivar antes desta; no archive desta, a spec
-  canônica precisa refletir a D-A2. A leitura pós-deploy dela (A9) não muda: conta só `UNLINKED`.
-- `fix-prova-treino-somente-leitura`: "Editar prova" reaproveita o `ProvasDialog` que ela levou ao perfil.
-- `redesign-coach-athlete-profile`: mexe na mesma tela. Conferir a ordem no DoR.
+- `fix-athlete-activity-link-visibility`: **não bloqueia.** O código está em `develop`; falta só a leitura de
+  30 dias depois do deploy em `main` (5.1), e esperar por ela pararia esta change. As duas convivem: a 5.1 conta
+  `UNLINKED`, que não muda. Quem arquivar por último ajusta a spec canônica com a D-A2.
+- `redesign-coach-athlete-profile`: nenhuma task feita. **Esta entra antes.** O `WeekPlanList` e a visão geral
+  dele precisam herdar a atividade fora do plano, o volume em duas parcelas, o alerta e as ações de Treinos
+  recentes. Avisar lá quando esta for aprovada.
+- `add-training-consistency-map`: nenhuma task feita, sem ordem obrigatória. Mexe na mesma página do perfil e
+  avisa "atividade fora do plano" no dia (DP2). As duas devem usar o mesmo predicado.
+- `fix-prova-treino-somente-leitura`: em `develop`. "Editar prova" reaproveita o `ProvasDialog` que ela levou ao
+  perfil, com as proteções da D3.
+- Migration: a última em `develop` e em todas as branches remotas é a `V129`; a `V130` está livre.
 
 ## Riscos
 

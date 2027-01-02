@@ -44,6 +44,25 @@ nem sincronização com o relógio, na criação, na edição ou no cancelamento
 - **WHEN** o treinador muda a data da prova criada a partir de atividade
 - **THEN** nenhum treino é inserido nem removido e a revisão não é reaberta
 
+### Requirement: Edição da prova retroativa não afeta a temporada
+
+A prova criada a partir de atividade MUST NOT virar prova-alvo. Sua edição MUST preservar o tempo realizado, a
+marca de realizada e o status, mesmo que o pedido traga outros valores.
+
+#### Scenario: T16 — tentativa de marcar como alvo
+- **GIVEN** um atleta com prova-alvo e temporada `ACTIVE`, e uma prova criada a partir de atividade
+- **WHEN** o treinador edita essa prova com `provaAlvo = true`
+- **THEN** a resposta é 422, e a prova-alvo e a temporada continuam como estavam
+
+#### Scenario: Resultado protegido
+- **WHEN** o treinador altera o nome da prova e o pedido traz `foiRealizada = false`
+- **THEN** o nome muda e a prova continua realizada, com o tempo da atividade
+
+#### Scenario: T18 — confirmada no dia da corrida
+- **GIVEN** a prova foi confirmada no mesmo dia da corrida
+- **WHEN** o próximo plano é gerado
+- **THEN** ela não aparece entre as provas por vir
+
 ### Requirement: Uma prova por atividade
 
 O sistema SHALL recusar com 409 a confirmação quando a atividade já está vinculada a uma prova ou quando o
@@ -57,6 +76,10 @@ atleta já tem prova não cancelada na data.
 #### Scenario: N5 — confirmações simultâneas
 - **WHEN** duas confirmações da mesma atividade chegam ao mesmo tempo
 - **THEN** uma recebe 201, a outra 409, e existe uma única prova
+
+#### Scenario: Duas atividades do mesmo dia
+- **WHEN** duas atividades do mesmo atleta e dia são confirmadas ao mesmo tempo
+- **THEN** uma recebe 201 e a outra 409
 
 #### Scenario: Prova cancelada libera a atividade
 - **GIVEN** a prova criada a partir da atividade foi cancelada

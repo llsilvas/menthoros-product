@@ -59,6 +59,10 @@ visíveis. O volume planejado MUST NOT mudar por causa de atividade fora do plan
 - **GIVEN** 0 km planejados e 5 km realizados
 - **THEN** a tela mostra 5,0 km realizados, sem percentual
 
+#### Scenario: Plano de semana futura
+- **GIVEN** o perfil mostra um plano que ainda não começou
+- **THEN** o volume realizado não é mostrado
+
 #### Scenario: Semana sem atividade fora do plano
 - **GIVEN** todas as corridas da semana têm treino planejado vinculado
 - **THEN** o realizado é a soma dos vinculados e a parcela fora do plano não é mostrada
@@ -82,6 +86,24 @@ ser exposto ao atleta nem alterar o plano.
 - **GIVEN** o alerta está visível
 - **WHEN** o treinador confirma a corrida como prova
 - **THEN** o alerta continua
+
+#### Scenario: T17 — semana seguinte já gerada
+- **GIVEN** o alerta da semana de hoje está ativo e o perfil já mostra o plano da semana seguinte
+- **WHEN** o treinador abre o perfil
+- **THEN** o alerta aparece e diz a que semana se refere
+
+#### Scenario: T19 — depois da virada da semana
+- **GIVEN** lesão ativa e a semana de 28/12 a 03/01 acima do limite, com a última atividade fora do plano em 31/12
+- **WHEN** o treinador abre o perfil em 06/01
+- **THEN** o alerta aparece e cita a semana de 28/12 a 03/01; em 07/01, não aparece mais
+
+#### Scenario: As duas semanas acima do limite
+- **WHEN** a semana de hoje e a anterior passam do limite
+- **THEN** só o alerta da semana de hoje aparece
+
+#### Scenario: Atleta sem plano na semana
+- **GIVEN** lesão ativa, nenhum plano na semana de hoje e a semana anterior dentro do limite
+- **THEN** não há alerta
 
 #### Scenario: Limite exato
 - **GIVEN** lesão ativa, 10,0 km planejados e 12,0 km realizados

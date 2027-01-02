@@ -1,6 +1,7 @@
 # Design: add-retroactive-race-from-activity
 
-> Código conferido em `develop`: backend `ccbfe82`, front `87b0e80` (2027-01-02).
+> Código conferido em `develop` em 2027-01-02: backend `ccbfe82`, front `d68aae3`. Pre-mortem no fim do
+> documento (PM1 a PM12); as decisões abaixo já o incorporam.
 
 ## D1. Criar por caminho próprio, não pelo `criarProva`
 
@@ -65,6 +66,21 @@ e ela volta a "fora do plano".
 `provaNoDiaAnteriorAoInicio` **continua** enxergando a prova: serve para proteger o dia seguinte, e a
 recuperação vale do mesmo jeito.
 
+`TreinoHistoricoProvider` lista provas de hoje a seis meses como "preparatórias" para o prompt. Uma prova
+confirmada no próprio dia entraria como prova por vir; ali a retroativa também é excluída (PM5).
+
+**Editar a prova retroativa (PM1).** O `ProvasDialog` envia o formulário inteiro, inclusive "prova-alvo" e "já
+foi realizada", e o `PUT` do treinador aceita tudo. Marcar uma prova passada como alvo desmarcaria a alvo atual
+e arquivaria a temporada dela (`garantirAlvoUnica` → `arquivarTemporadas`). Por isso, com
+`registered_from_activity = true`, `atualizarProva`:
+
+- recusa `provaAlvo = true` com 422;
+- mantém `foiRealizada`, `statusProva` e `tempoRealizado` gravados, qualquer que seja o payload; cancelar
+  continua sendo pelo `DELETE`;
+- exige a mesma tolerância de data da criação (P1).
+
+O formulário esconde esses campos. Nome, terreno, distância, posições e comentário seguem editáveis.
+
 ## D4. Volume da semana
 
 `PlanoVigenteDto` ganha campos aditivos:
@@ -75,16 +91,21 @@ unplannedActivities: [ { treinoRealizadoId, dataTreino, distanciaKm, duracaoSeg,
                          elevacaoGanhoMetros, percepcaoEsforco, fonteDados, deviceName,
                          reconciliationPending, raceEligible,
                          race: { provaId, nomeProva } | ausente } ]
-injuryLoadAlert:     { reason: INJURY_ACTIVE | INJURY_RECENT, excessPct | ausente } | ausente
 ```
+
+`injuryLoadAlert` fica na **raiz** do perfil, não no plano (D5).
 
 - **Fora do plano** = realizado do atleta e tenant, com data entre `semanaInicio` e `semanaFim`, sem
   planejado vinculado e sem `CANCELADO`.
 - **`AMBIGUO` e `PENDENTE` contam como fora do plano** (D-T8): entram na soma e na parcela avulsa, para o volume
   não esconder corrida do treinador. Aparecem com "Conciliação pendente" no lugar de "Não planejado", porque
   ainda podem ser o treino do plano, e sem "É uma prova?".
-- **Modalidade:** só entra na soma o que o volume semanal já conta como corrida. O critério vigente é
-  conferido na task 0.3.
+- **Semana exibida × semana de hoje (PM2).** `findMostRecentRelevantPlano` devolve o plano de maior
+  `semanaInicio` com `semanaFim >= hoje`. Quando a semana seguinte já foi gerada, o perfil mostra **ela**, e a
+  atual some. Plano de semana futura sai sem `weekVolume`, para não mostrar "0 km realizados".
+- **Modalidade (conferido).** `getResumoSemanal` soma todo realizado que passa em `contaNaCarga()`, sem filtrar
+  esporte. `TipoTreino` só tem corrida, e Garmin (`TIPOS_CORRIDA`) e Strava (`RUN_SPORT_TYPES`) filtram na
+  entrada. Usar o mesmo predicado, sem filtro novo.
 - `plannedKm` soma os treinos exibidos, sem `DESCANSO`.
 - Valores saem sem arredondar. O front soma e só então usa `formatKmPt` (D-T1): arredondar as parcelas antes
   pode errar o total.
@@ -97,20 +118,31 @@ quando a atividade está sem planejado, não está `CANCELADO`, `AMBIGUO` nem `P
 arredondado: 4,96 km aparece como 5,0 e não pergunta. Status nulo conta como não planejado.
 
 Em `realizadosRecentes` (janela de 7 dias, já existente), `RealizadoRecenteDto` ganha quatro campos aditivos:
-`foraDoPlano`, `reconciliationPending`, `raceEligible` e `race { provaId, nomeProva } | ausente`. Sem consulta nova: `buscarRealizadosRecentes`
-já traz o `id`, a data, a distância e o status; só `race` depende das provas que o perfil já carrega. É o que
-permite a ação da D10.
+`foraDoPlano`, `reconciliationPending`, `raceEligible` e `race { provaId, nomeProva } | ausente`.
+`buscarRealizadosRecentes` já traz o `id`, a data, a distância e o status. `race` precisa da consulta das provas
+vinculadas: o perfil só carrega provas de hoje em diante (`findUpcomingByAtletaIdAndTenantId`). É a mesma
+consulta da semana, feita uma vez para as duas listas.
 
 ## D5. Alerta de lesão
 
 Calculado no backend, com o `InjuryPolicyResolver` e a mesma janela do planner. Não se cria segunda regra.
 
+- **Não depende do plano exibido (PM2).** O cálculo usa a semana de calendário que contém hoje, com o plano
+  dela, mesmo que o perfil já mostre a seguinte. Resposta na raiz do perfil:
+  `injuryLoadAlert { reason, weekStart, plannedKm, executedKm, excessPct, injuryDescription }`.
+- **Depois da virada (D-T10).** Avalia também a semana anterior, enquanto a última atividade fora do plano dela
+  tiver data `>= hoje - 6`, a mesma janela de `realizadosRecentes`. A lesão é avaliada na data de hoje. Sai um
+  alerta só: se as duas semanas passam do limite, vale a de hoje. `weekStart` diz qual é, e o texto da semana
+  anterior traz o período ("Semana de 28/12 a 03/01").
 - `INJURY_ACTIVE` e `INJURY_RECENT` habilitam o alerta. `INJURY_DESCRIPTION_UNSTRUCTURED` não.
 - Dispara com `realizado > plannedKm × (1 + limite)`, `coach.injury-load-alert.excess-threshold-pct: 20`.
   Exatamente 20% não dispara.
-- `plannedKm = 0` com realizado maior que zero dispara sem `excessPct`.
+- Plano aprovado com `plannedKm = 0` e realizado maior que zero dispara sem `excessPct`. **Sem plano na semana não
+  há alerta:** não existe "acima do plano" (PM3).
 - O estado "prova" não entra na conta (D-T4).
-- A tela não mostra a descrição da lesão no alerta; ela já está no cabeçalho do perfil.
+- O cabeçalho do perfil **não** mostra a lesão hoje, e o DTO não a traz (PM4). O alerta leva
+  `injuryDescription` (`descricaoLesao`) só em `INJURY_ACTIVE`. O "Tratando pubalgia" do cabeçalho no protótipo é
+  ilustrativo. A descrição nunca vai para log.
 
 Verificado em produção em 2027-01-02: o resolver lê `AthleteSnapshot` montado de `tb_atleta`
 (`PlanoTreinoPromptBuilder`, `PlannerShadowService`), não de `tb_injury_event`. Por isso lesão cadastrada sem
@@ -122,13 +154,21 @@ treino pendente e some quando não há treino editável.
 
 ## D6. "Não planejado" para o atleta
 
-`PlanLinkState` ganha `UNPLANNED`. Revê os passos 3 e 5 da D7 de `fix-athlete-activity-link-visibility`:
+Campo novo e separado no `TreinoRealizadoOutputDto`: `unplanned: true`, omitido nos outros casos (`NON_NULL`).
+`PlanLinkState` **não** ganha valor.
+
+**Por que não um terceiro valor do enum (PM6).** `PlanLinkLine` trata todo estado diferente de `UNLINKED` como
+vinculado, e o PWA só atualiza quando o atleta aceita (`registerType: 'prompt'`). Um cliente antigo mostraria
+"Vinculada ao treino planejado" numa corrida fora do plano, por tempo indeterminado. Com campo separado, ele não
+mostra nada, e backend e front podem subir em qualquer ordem.
+
+Revê os passos 3 e 5 da D7 de `fix-athlete-activity-link-visibility`:
 
 1. `CANCELADO` → ausente.
 2. Vinculada: como hoje.
-3. Triada pelo treinador como não planejada → `UNPLANNED` (era ausente, N8).
+3. Triada pelo treinador como não planejada → `unplanned` (era ausente, N8).
 4. Planejado livre, devido e visível no dia → `UNLINKED`, como hoje.
-5. **Nenhum** planejado devido no dia, em qualquer visibilidade → `UNPLANNED` (era ausente, A6 e N9).
+5. **Nenhum** planejado devido no dia, em qualquer visibilidade → `unplanned` (era ausente, A6 e N9).
 6. Senão → ausente. Cobre planejado oculto (N8 desta change) e planejado já ocupado por outra atividade (Q6).
 
 O passo 5 exige uma terceira consulta em lote: dias com planejado devido **sem** o filtro de visibilidade. O
@@ -137,9 +177,7 @@ resultado só decide entre 5 e 6 e nunca sai na resposta.
 O delta é `ADDED` porque a capability ainda não é canônica. A2, A5, A7, A8, A10, N5, N6, N7, N10 e N12 da
 change anterior continuam valendo; no archive, A6, N8 e N9 devem ser **substituídos**, não somados.
 
-`ReconciliationStatus` continua fora do DTO (A7). O front que não conhece `UNPLANNED` precisa não mostrar
-nada: hoje `PlanLinkLine` trata todo estado diferente de `UNLINKED` como vinculado, então **o front vai
-antes do backend**, ou os dois juntos.
+`ReconciliationStatus` continua fora do DTO (A7).
 
 ## D7. Detalhe da atividade
 
@@ -160,7 +198,8 @@ Função pura no domínio, entrada `[(distanciaKm, duracao)]` na ordem de `tb_et
 1. Percorre as parciais acumulando distância.
 2. Parcial que cruza a virada do km é repartida na proporção da distância (P3).
 3. O que sobra no fim vira a última linha, com a distância real.
-4. Parcial sem distância ou sem duração, ou nenhuma parcial: lista vazia. Não inventa linha.
+4. Parcial com distância zero e duração (pausa registrada como volta) soma o tempo no km em curso (PM7).
+5. Parcial com distância ou duração **ausente**, ou nenhuma parcial: lista vazia. Não inventa linha.
 
 Invariantes de teste: a soma das distâncias e a dos tempos são iguais às da entrada, com tolerância de 1 s.
 Sobra menor que 0,01 km é absorvida pelo último km.
@@ -206,3 +245,25 @@ Item com `reconciliationPending` mostra "Não era o treino do plano", na semana 
 - Falha mantém o item pendente e mostra o erro.
 
 Fora daqui: o atleta não vê "É uma prova?" em nenhuma superfície, e a confirmação não notifica o atleta.
+
+## Pre-mortem (2027-01-02)
+
+Cenário: três meses depois do deploy, a change foi revertida ou o treinador parou de confiar nela. Por quê?
+Cada causa foi conferida no código.
+
+| # | O que deu errado | Gravidade | Resposta |
+|---|---|---|---|
+| **PM1** | O treinador abriu "Editar prova", marcou "prova-alvo" na São Silvestre passada, e a temporada da prova-alvo real foi arquivada | Crítica | D3: 422 para alvo; resultado e status protegidos. T16 |
+| **PM2** | O plano da semana seguinte foi gerado na sexta. O perfil passou a mostrá-lo, e o alerta de lesão sumiu junto com a semana atual | Crítica | D5: alerta na raiz, calculado pela semana de hoje. T17. A virada da semana ficou na D-T10 (T19) |
+| **PM3** | Atleta lesionado sem plano correu muito e ninguém foi avisado | Alta | Aceito: sem plano não há referência. A corrida aparece em Treinos recentes. Registrado em Fora de escopo |
+| **PM4** | O alerta disse "lesão", e o treinador teve de procurar qual | Média | D5: descrição no alerta |
+| **PM5** | Prova confirmada no mesmo dia entrou no prompt como prova por vir | Alta | D3: fora das preparatórias. T18 |
+| **PM6** | Atletas com o app antigo viram "Vinculada ao treino planejado" em corrida avulsa | Alta | D6: campo separado |
+| **PM7** | Treino intervalado com volta parada ficou sem nenhuma parcial | Média | D8: distância zero é aceita |
+| **PM8** | A mesma corrida entrou por duas fontes, contou em dobro e disparou alerta falso | Alta | Medir antes (0.7). Se houver caso, decidir a regra antes de implementar a soma |
+| **PM9** | Atividade virou prova e depois foi cancelada na origem. "Ver atividade" abriu uma corrida que não existe mais | Baixa | Prova fica; o vínculo não é exposto ao atleta enquanto a atividade estiver `CANCELADO`. Nenhum código apaga realizado hoje: a N7 é garantia do banco |
+| **PM10** | Domingo à noite, a semana virou três horas antes, porque "hoje" é o do servidor | Média | O cálculo novo usa o fuso do atleta. O resto do perfil segue como está |
+| **PM11** | Duas atividades do mesmo dia confirmadas ao mesmo tempo geraram duas provas | Baixa | Trava a linha do atleta durante a confirmação. O índice único cobre só a mesma atividade |
+| **PM12** | O redesign do perfil trocou a lista da semana e apagou a atividade fora do plano | Média | Dependências: esta entra antes, e o `WeekPlanList` herda os itens |
+
+O 409 do índice único já sai pronto do `GlobalExceptionHandler`.

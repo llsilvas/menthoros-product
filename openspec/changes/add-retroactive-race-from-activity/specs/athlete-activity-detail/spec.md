@@ -55,6 +55,10 @@ somados MUST ser iguais aos das parciais gravadas.
 - **GIVEN** parciais de 0,8 km em 4:00 e 0,4 km em 2:00
 - **THEN** a primeira linha é 1 km a 5:00/km e a segunda 0,2 km a 5:00/km
 
+#### Scenario: Volta parada
+- **GIVEN** uma parcial com distância zero e 1:30 de duração entre duas corridas
+- **THEN** as parciais por km são mostradas e o 1:30 soma no km em curso
+
 #### Scenario: Parciais incompletas
 - **GIVEN** uma parcial sem distância
 - **THEN** nenhuma linha é mostrada e a seção explica que as parciais não vieram completas
