@@ -86,3 +86,5 @@ trazem treinador e atleta para dentro.
 - **Webhook do Garmin bloqueado** quando o limite passar a valer: 300/min por IP nunca foi exercido em produção. Conferir o volume real antes do deploy (task 1.3).
 
 Revisão adversarial (Codex, 2027-01-02): um bloqueio e três achados maiores, incorporados; o texto revisado não passou por nova rodada.
+
+**Achado de 2027-01-02 (teste com servidor real, add-client-ip-diagnostic):** uma requisição com `X-Forwarded-Prefix` não é contada pelo rate-limit — com o limite de 1 por minuto, a segunda chamada recebeu `400` do controller em vez de `429`. O `ForwardedHeaderFilter` muda o `getRequestURI()` que o filtro compara.
