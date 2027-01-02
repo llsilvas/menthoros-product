@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 · Coach · Dialog "Essa atividade é uma prova?" · Protótipo Menthoros</title>
+<style>
+:root{
+  --canvas:#0A1628; --panel:#0E1B30; --card:#131F35; --raised:#1A2940;
+  --line:rgba(255,255,255,.12); --line-strong:rgba(255,255,255,.22);
+  --t1:#F8FAFC; --t2:#94A3B8; --t3:#CBD5E1;
+  --lime:#BDDE5A; --lime-bg:rgba(189,222,90,.14); --onlime:#0A1628;
+  --warn:#F59E0B; --warn-bg:rgba(245,158,11,.14); --ok:#10B981; --info:#3B82F6; --danger:#EF4444;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--canvas);color:var(--t1);font:14px/20px "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--t2)}
+.proto{position:sticky;top:0;z-index:100;background:#000;color:#CBD5E1;font-size:12px;display:flex;gap:12px;align-items:center;padding:6px 16px;flex-wrap:wrap}
+.proto b{color:var(--lime)} .proto a{color:#CBD5E1}
+.proto .sp{margin-left:auto}
+.proto button{background:transparent;color:#CBD5E1;border:1px solid #475569;border-radius:4px;font:inherit;padding:2px 8px;cursor:pointer}
+.proto button[aria-pressed="true"]{border-color:var(--lime);color:var(--lime)}
+.tag-prop{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#FCD34D;border:1px dashed #FCD34D;border-radius:4px;padding:0 6px;line-height:16px;vertical-align:middle}
+
+/* fundo: a tela 1 esmaecida (apenas contexto) */
+.bg{padding:24px 32px;max-width:1040px;margin:0 auto;filter:saturate(.7)}
+.bg .row{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:8px;display:flex;gap:16px;align-items:center}
+.bg .row.av{border:1px dashed rgba(245,158,11,.75)}
+.scrim{position:fixed;inset:0;top:32px;background:rgba(5,10,20,.72);display:grid;place-items:center;padding:16px;overflow:auto}
+
+.dlg{background:var(--raised);border:1px solid var(--line);border-radius:12px;box-shadow:0 16px 32px rgba(0,0,0,.4);width:100%;max-width:560px;display:flex;flex-direction:column;max-height:calc(100vh - 64px)}
+.dlg header{padding:20px 24px 8px}
+.dlg h1{font-size:18px;line-height:24px;font-weight:600;margin:0}
+.dlg .sub{color:var(--t2);font-size:13px;margin-top:2px}
+.dlg .body{padding:8px 24px 16px;overflow:auto;display:flex;flex-direction:column;gap:16px}
+.act{display:flex;gap:16px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px}
+.act div{display:flex;flex-direction:column}
+.act small{font-size:11px;letter-spacing:.04em;color:var(--t2);text-transform:uppercase}
+.act b{font-weight:500;font-size:15px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field.full{grid-column:1/-1}
+label,.lbl{font-size:13px;color:var(--t3);font-weight:500}
+input[type=text],input[type=date]{height:44px;border-radius:6px;border:1px solid var(--line-strong);background:rgba(255,255,255,.06);color:var(--t1);padding:0 12px;font:inherit;color-scheme:dark;width:100%}
+input:focus{border-color:var(--lime);outline:none;box-shadow:0 0 0 2px rgba(189,222,90,.35)}
+input[aria-invalid="true"]{border-color:var(--warn)}
+.seg{display:flex;gap:0;border:1px solid var(--line-strong);border-radius:6px;overflow:hidden}
+.seg label{flex:1;position:relative}
+.seg input{position:absolute;opacity:0;inset:0}
+.seg span{display:flex;align-items:center;justify-content:center;height:42px;cursor:pointer;color:var(--t3);border-right:1px solid var(--line)}
+.seg label:last-child span{border-right:0}
+.seg input:checked+span{background:var(--lime-bg);color:var(--lime);font-weight:600}
+.seg input:focus-visible+span{outline:2px solid var(--lime);outline-offset:-2px}
+.suffix{position:relative}.suffix input{padding-right:44px}
+.suffix i{position:absolute;right:12px;top:12px;font-style:normal;color:var(--t2)}
+.help{font-size:12px;color:var(--t2)}
+.warn{display:none;gap:10px;padding:12px;border-radius:8px;background:var(--warn-bg);border:1px solid rgba(245,158,11,.5);color:#FDE68A;font-size:13px}
+.warn.show{display:flex}
+.warn strong{color:#FCD34D}
+.info{display:flex;gap:10px;padding:12px;border-radius:8px;background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.4);color:#DBEAFE;font-size:13px}
+.info ul{margin:6px 0 0;padding-left:18px;color:#BFDBFE}
+.dlg footer{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:12px 24px 20px;border-top:1px solid var(--line)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:6px;font:600 14px/1 "Inter",system-ui,sans-serif;cursor:pointer;border:1px solid transparent;text-decoration:none;white-space:nowrap}
+.btn.primary{background:var(--lime);color:var(--onlime)} .btn.primary:hover{background:#C7E373}
+.btn.ghost{background:transparent;color:var(--t1);border-color:var(--line-strong)} .btn.ghost:hover{background:rgba(255,255,255,.08)}
+@media (max-width:560px){.grid{grid-template-columns:1fr}.dlg footer .btn{flex:1}}
+</style>
+</head>
+<body>
+<div class="proto">
+  <b>PROTÓTIPO</b><span>Tela 2 de 6 · Coach · Dialog da prova</span>
+  <span>Estado:
+    <button id="st-ok" aria-pressed="true" type="button">Distância do relógio (15,4)</button>
+    <button id="st-div" aria-pressed="false" type="button">Distância oficial (15)</button>
+  </span>
+  <span class="sp"><a href="01-coach-semana-avulsa.html">← Anterior</a> · <a href="index.html">Índice</a> · <a href="03-coach-semana-confirmada.html">Próxima: confirmada →</a></span>
+</div>
+
+<!-- Contexto esmaecido -->
+<div class="bg" aria-hidden="true">
+  <h2 style="margin:0 0 12px;font-size:18px">Semana 28/12 a 03/01</h2>
+  <div class="row"><strong>Ter 29/12</strong> Contínuo 4,0 km</div>
+  <div class="row"><strong>Qua 30/12</strong> Fácil 3,0 km</div>
+  <div class="row av"><strong>Qui 31/12</strong> Não planejado · Corrida 15,4 km · 2:04:40 · Garmin</div>
+  <div class="row"><strong>Sáb 02/01</strong> Contínuo 4,0 km</div>
+</div>
+
+<div class="scrim">
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-t" aria-describedby="dlg-d">
+    <header>
+      <h1 id="dlg-t">Essa atividade é uma prova?</h1>
+      <div id="dlg-d" class="sub">Carla Oliveira · corrida avulsa de 31/12, sem treino planejado.</div>
+    </header>
+
+    <div class="body">
+      <div class="act" aria-label="Atividade importada">
+        <div><small>Data</small><b class="num">31/12/2026</b></div>
+        <div><small>Distância</small><b class="num">15,452 km</b></div>
+        <div><small>Tempo</small><b class="num">2:04:40</b></div>
+        <div><small>Fonte</small><b>Garmin</b></div>
+      </div>
+
+      <form id="f" class="grid" onsubmit="return false" novalidate>
+        <div class="field full">
+          <label for="nome">Nome da prova <span class="tag-prop">proposta</span></label>
+          <input id="nome" type="text" value="São Silvestre 2026" autocomplete="off">
+          <span class="help">Sugerido pelo treinador. Aparece em "Minhas provas" da atleta.</span>
+        </div>
+
+        <div class="field">
+          <label for="data">Data</label>
+          <input id="data" type="date" value="2026-12-31">
+        </div>
+
+        <div class="field">
+          <label for="dist">Distância</label>
+          <div class="suffix">
+            <input id="dist" type="text" inputmode="decimal" value="15,4" aria-describedby="dist-help div-aviso">
+            <i aria-hidden="true">km</i>
+          </div>
+          <span id="dist-help" class="help">Começa com a distância do relógio (15,452 km).</span>
+        </div>
+
+        <div class="field full">
+          <span class="lbl" id="tipo-l">Tipo</span>
+          <div class="seg" role="radiogroup" aria-labelledby="tipo-l">
+            <label><input type="radio" name="tipo" value="rua" checked><span>Rua</span></label>
+            <label><input type="radio" name="tipo" value="trail"><span>Trail</span></label>
+            <label><input type="radio" name="tipo" value="outro"><span>Outro</span></label>
+          </div>
+        </div>
+      </form>
+
+      <div id="div-aviso" class="warn" role="status" aria-live="polite">
+        <span aria-hidden="true">&#9888;</span>
+        <div>
+          <strong>Distância diferente do relógio: <span class="num" id="pct">3,01%</span>.</strong><br>
+          Você informou <span class="num" id="d-inf">15,0 km</span> e o relógio registrou <span class="num">15,45 km</span>.
+          Acima de 3% costuma ser percurso medido diferente ou trecho fora da prova. Pode confirmar assim se estiver certo.
+        </div>
+      </div>
+
+      <div class="info">
+        <span aria-hidden="true">&#8505;</span>
+        <div>
+          <strong>O que acontece ao confirmar</strong>
+          <ul>
+            <li>Criamos a prova de 31/12 já fechada, com esta atividade vinculada.</li>
+            <li>A revisão da semana não é reaberta. O plano aprovado continua como está.</li>
+            <li>O volume da semana segue em 22,4 km, agora com a prova identificada.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <a class="btn ghost" href="01-coach-semana-avulsa.html">Não é prova</a>
+      <a class="btn primary" href="03-coach-semana-confirmada.html">Confirmar prova</a>
+    </footer>
+  </div>
+</div>
+
+<script>
+(function(){
+  var REAL = 15.452, LIMITE = 3;
+  var dist = document.getElementById('dist'), aviso = document.getElementById('div-aviso');
+  function fmt(n,c){return n.toFixed(c).replace('.',',')}
+  function calc(){
+    var v = parseFloat(String(dist.value).replace(',','.'));
+    if(!(v>0)){aviso.classList.remove('show');dist.removeAttribute('aria-invalid');return}
+    var pct = Math.abs(REAL - v) / v * 100;   // proporcional à distância da prova
+    var div = pct > LIMITE;
+    aviso.classList.toggle('show', div);
+    if(div){dist.setAttribute('aria-invalid','true');
+      document.getElementById('pct').textContent = fmt(pct,2)+'%';
+      document.getElementById('d-inf').textContent = fmt(v,1)+' km';
+    } else dist.removeAttribute('aria-invalid');
+  }
+  function set(v,ok){dist.value=v;calc();
+    document.getElementById('st-ok').setAttribute('aria-pressed',ok);
+    document.getElementById('st-div').setAttribute('aria-pressed',!ok);}
+  dist.addEventListener('input',function(){
+    document.getElementById('st-ok').setAttribute('aria-pressed','false');
+    document.getElementById('st-div').setAttribute('aria-pressed','false');calc()});
+  document.getElementById('st-ok').onclick=function(){set('15,4',true)};
+  document.getElementById('st-div').onclick=function(){set('15',false)};
+  calc();
+})();
+</script>
+</body>
+</html>

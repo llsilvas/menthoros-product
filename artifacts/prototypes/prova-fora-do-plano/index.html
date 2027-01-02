@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo · Prova fora do plano · Menthoros</title>
+<style>
+:root{--canvas:#0A1628;--card:#131F35;--raised:#1A2940;--line:rgba(255,255,255,.12);--t1:#F8FAFC;--t2:#94A3B8;--t3:#CBD5E1;--lime:#BDDE5A}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--t1);font:14px/20px "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+main{max-width:860px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:24px;line-height:32px;margin:0 0 4px}
+h2{font-size:18px;line-height:24px;margin:32px 0 12px}
+p{color:var(--t2);margin:0 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+a.c{display:flex;flex-direction:column;gap:4px;min-height:96px;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:inherit;text-decoration:none}
+a.c:hover{background:var(--raised);border-color:rgba(189,222,90,.6)}
+a.c b{font-size:16px;font-weight:600}
+a.c span{color:var(--t2);font-size:13px}
+a.c i{font-style:normal;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--lime)}
+.data{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;font-size:13px;color:var(--t3)}
+.data code{font-family:"JetBrains Mono",ui-monospace,monospace}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--t2);margin-top:16px}
+.tag-ph,.tag-prop{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:4px;padding:0 6px;line-height:16px}
+.tag-ph{color:var(--t2);border:1px dashed var(--t2)}
+.tag-prop{color:#FCD34D;border:1px dashed #FCD34D}
+</style>
+</head>
+<body>
+<main>
+  <h1>Prova fora do plano</h1>
+  <p>Protótipo para aprovação visual. HTML estático, sem build. Dados reais de 31/12/2026 (Carla Oliveira e Leandro Silva, São Silvestre).</p>
+
+  <h2>Treinador</h2>
+  <div class="grid">
+    <a class="c" href="01-coach-semana-avulsa.html"><i>1 · Coach</i><b>Semana com corrida avulsa</b><span>Chip "não planejado", soma 22,4 de 11,2 km, ação "É uma prova?".</span></a>
+    <a class="c" href="02-coach-dialog-prova.html"><i>2 · Coach</i><b>Dialog "É uma prova?"</b><span>Data, tipo e distância editáveis. Aviso acima de 3%. Confirmar ou não é prova.</span></a>
+    <a class="c" href="03-coach-semana-confirmada.html"><i>3 · Coach</i><b>Semana com prova confirmada</b><span>Prova realizada na semana, sem pergunta pendente, link "Ver análise".</span></a>
+  </div>
+
+  <h2>Atleta (mobile-first)</h2>
+  <div class="grid">
+    <a class="c" href="04-atleta-entrada-detalhe.html"><i>4 · Atleta</i><b>Entrada para o detalhe</b><span>Card "Treino feito" e lista de recentes, ambos clicáveis.</span></a>
+    <a class="c" href="05-atleta-detalhe-atividade.html"><i>5 · Atleta</i><b>Detalhe da atividade</b><span>Resumo, parciais, zonas, trajeto e análise. Estados de carregando, erro e vazio.</span></a>
+    <a class="c" href="06-atleta-minhas-provas.html"><i>6 · Atleta</i><b>Minhas provas</b><span>Prova realizada com tempo, distância e link para a atividade.</span></a>
+  </div>
+
+  <h2>Dados desta rodada</h2>
+  <div class="data">
+    Carla: <code>15,452 km · 2:04:40 · 8:04/km · FC 156/178 · +402 m · RPE 2</code>, semana <code>11,2 km</code> planejados.<br>
+    Leandro: <code>15,418 km · 2:04:41 · FC 133/161 · +294 m · RPE 4</code>, semana <code>10,5 km</code> planejados.<br>
+    Os protótipos mostram a Carla. Leandro aparece como segundo atleta com avulsa pendente.
+  </div>
+  <div class="key">
+    <span><span class="tag-ph">placeholder</span> dado ilustrativo, não medido</span>
+    <span><span class="tag-prop">proposta</span> contrato ou campo novo, ainda não existe</span>
+  </div>
+</main>
+</body>
+</html>

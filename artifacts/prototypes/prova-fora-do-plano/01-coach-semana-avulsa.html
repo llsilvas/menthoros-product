@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 · Coach · Semana com corrida avulsa · Protótipo Menthoros</title>
+<style>
+:root{
+  --canvas:#0A1628; --panel:#0E1B30; --card:#131F35; --raised:#1A2940;
+  --line:rgba(255,255,255,.12); --line-strong:rgba(255,255,255,.2);
+  --t1:#F8FAFC; --t2:#94A3B8; --t3:#CBD5E1;
+  --lime:#BDDE5A; --lime-bg:rgba(189,222,90,.14); --onlime:#0A1628;
+  --warn:#F59E0B; --warn-bg:rgba(245,158,11,.14); --ok:#10B981; --ok-bg:rgba(16,185,129,.14);
+  --info:#3B82F6; --danger:#EF4444;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--canvas);color:var(--t1);font:14px/20px "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--t2)}
+.proto{position:sticky;top:0;z-index:50;background:#000;color:#CBD5E1;font-size:12px;display:flex;gap:12px;align-items:center;padding:6px 16px;flex-wrap:wrap}
+.proto b{color:var(--lime)} .proto a{color:#CBD5E1}
+.proto .sp{margin-left:auto}
+.tag-prop{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#FCD34D;border:1px dashed #FCD34D;border-radius:4px;padding:0 6px;line-height:16px;vertical-align:middle}
+.tag-ph{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--t2);border:1px dashed var(--t2);border-radius:4px;padding:0 6px;line-height:16px;vertical-align:middle}
+.shell{display:grid;grid-template-columns:220px 1fr;min-height:calc(100vh - 32px)}
+.side{background:var(--canvas);border-right:1px solid var(--line);padding:16px 12px}
+.brand{color:var(--lime);font-weight:700;font-size:18px;padding:4px 12px 16px}
+.nav a{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border-radius:6px;color:var(--t2);text-decoration:none;border-left:3px solid transparent}
+.nav a.on{background:rgba(189,222,90,.15);border-left-color:var(--lime);color:var(--t1)}
+.nav a:hover{background:rgba(255,255,255,.08)}
+.main{padding:24px 32px 64px;max-width:1040px}
+.crumb{font-size:13px;color:var(--t2);margin-bottom:12px}
+.crumb a{text-decoration:none}.crumb a:hover{text-decoration:underline}
+.ath{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.avatar{width:48px;height:48px;border-radius:9999px;background:var(--raised);display:grid;place-items:center;font-weight:600;color:var(--lime)}
+h1{font-size:24px;line-height:32px;font-weight:600;margin:0}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:9999px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip.ok{background:var(--ok-bg);color:#6EE7B7;border:1px solid rgba(16,185,129,.5)}
+.chip.warn{background:var(--warn-bg);color:#FCD34D;border:1px dashed rgba(245,158,11,.8)}
+.chip.lime{background:var(--lime-bg);color:var(--lime);border:1px solid rgba(189,222,90,.5)}
+.chip.neutral{background:var(--raised);color:var(--t3);border:1px solid var(--line)}
+.chip.src{background:rgba(189,222,90,.12);color:var(--lime);height:20px;font-size:11px;border-radius:4px;padding:0 8px}
+.switch{display:flex;gap:8px;margin:0 0 20px;flex-wrap:wrap}
+.switch a{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--line);color:var(--t3);text-decoration:none;background:var(--card)}
+.switch a.on{border-color:rgba(189,222,90,.6);color:var(--t1);background:var(--raised)}
+.dot{width:8px;height:8px;border-radius:9999px;background:var(--warn);display:inline-block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.week-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+h2{font-size:18px;line-height:24px;font-weight:600;margin:0}
+.goal{color:var(--t2);font-size:13px;margin-top:2px}
+.vol{padding:20px;margin-bottom:16px}
+.vol-top{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end}
+.vol-big{font-size:32px;line-height:36px;font-weight:600}
+.vol-big small{font-size:14px;color:var(--t2);font-weight:400;font-family:"Inter",system-ui,sans-serif}
+.pct{font-size:14px;font-weight:600;color:#FCD34D}
+.bar{position:relative;height:14px;border-radius:9999px;background:var(--raised);margin:16px 0 8px;overflow:visible}
+.bar .seg{position:absolute;top:0;bottom:0;border-radius:9999px 0 0 9999px}
+.bar .plan-mark{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--t1);left:50%}
+.bar .plan-lbl{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--t2);white-space:nowrap}
+.legend{display:flex;gap:20px;flex-wrap:wrap;margin-top:28px;font-size:13px;color:var(--t3)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.note{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--warn-bg);border:1px solid rgba(245,158,11,.4);color:#FDE68A;font-size:13px;display:flex;gap:8px}
+.days{display:flex;flex-direction:column;gap:8px}
+.day{display:grid;grid-template-columns:96px 1fr auto;gap:16px;align-items:center;padding:12px 16px;border-radius:8px;background:var(--card);border:1px solid var(--line);min-height:64px}
+.day .d{font-weight:600}.day .d span{display:block;font-size:12px;color:var(--t2);font-weight:400}
+.day.rest{background:transparent;border-style:dashed;color:var(--t2);min-height:48px}
+.day.hoje{border-color:rgba(189,222,90,.6)}
+.day .what{display:flex;flex-direction:column;gap:4px;min-width:0}
+.day .kv{display:flex;gap:16px;flex-wrap:wrap;color:var(--t2);font-size:13px}
+.day .kv b{color:var(--t1);font-weight:500}
+.day.avulsa{border:1px dashed rgba(245,158,11,.75);background:linear-gradient(0deg,rgba(245,158,11,.06),rgba(245,158,11,.06)),var(--card);padding:16px;align-items:start}
+.avulsa-q{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 16px;border-radius:6px;font:600 14px/1 "Inter",system-ui,sans-serif;cursor:pointer;border:1px solid transparent;text-decoration:none;white-space:nowrap}
+.btn.primary{background:var(--lime);color:var(--onlime)} .btn.primary:hover{background:#C7E373}
+.btn.ghost{background:transparent;color:var(--t1);border-color:var(--line-strong)} .btn.ghost:hover{background:rgba(255,255,255,.08)}
+.link{color:var(--lime);font-size:13px;font-weight:600;text-decoration:none;min-height:24px;display:inline-flex;align-items:center}
+.link:hover{text-decoration:underline}
+.ok-mark{color:#6EE7B7;font-weight:600;font-size:13px}
+.hint{font-size:12px;color:var(--t2)}
+@media (max-width:860px){
+  .shell{grid-template-columns:1fr}.side{display:none}.main{padding:16px}
+  .day{grid-template-columns:1fr;gap:8px}.avulsa-q{align-items:flex-start}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="proto">
+  <b>PROTÓTIPO</b><span>Tela 1 de 6 · Coach · Semana com avulsa</span>
+  <span class="sp"><a href="index.html">Índice</a> · <a href="02-coach-dialog-prova.html">Próxima: dialog da prova →</a></span>
+</div>
+
+<div class="shell">
+  <aside class="side" aria-label="Navegação do treinador">
+    <div class="brand">Menthoros</div>
+    <nav class="nav">
+      <a href="#">Painel</a>
+      <a href="#" class="on" aria-current="page">Atletas</a>
+      <a href="#">Planos</a>
+      <a href="#">Caixa de entrada</a>
+      <a href="#">Provas</a>
+    </nav>
+  </aside>
+
+  <main class="main">
+    <div class="crumb"><a href="#">Atletas</a> / Carla Oliveira</div>
+
+    <div class="ath">
+      <div class="avatar" aria-hidden="true">CO</div>
+      <div>
+        <h1>Carla Oliveira</h1>
+        <div class="chips" style="margin-top:6px">
+          <span class="chip neutral">Pubalgia</span>
+          <span class="chip neutral">Garmin Forerunner 970</span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="switch" aria-label="Atletas com atividade avulsa">
+      <a href="#" class="on" aria-current="true">Carla Oliveira <span class="dot" title="1 atividade avulsa"></span></a>
+      <a href="#">Leandro Silva <span class="dot" title="1 atividade avulsa"></span></a>
+      <span class="hint" style="align-self:center">Os dois têm uma corrida avulsa de 31/12 <span class="tag-ph">placeholder</span></span>
+    </nav>
+
+    <div class="week-head">
+      <div>
+        <h2>Semana 28/12 a 03/01</h2>
+        <div class="goal">Objetivo: retomar corrida com segurança</div>
+      </div>
+      <span class="chip ok">&#10003; Aprovado</span>
+    </div>
+
+    <!-- Volume realizado da semana -->
+    <section class="card vol" aria-labelledby="vol-t">
+      <div class="vol-top">
+        <div>
+          <div id="vol-t" class="muted" style="font-size:13px">Volume realizado na semana</div>
+          <div class="vol-big num">22,4 km <small>de 11,2 km planejados</small></div>
+        </div>
+        <div class="pct num">200% do planejado</div>
+      </div>
+
+      <!-- barra: escala 0 a 22,4; marca do planejado em 50% -->
+      <div class="bar" role="img" aria-label="22,4 quilômetros realizados: 7,0 em treinos planejados e 15,4 em atividade avulsa. Planejado: 11,2 quilômetros.">
+        <div class="seg" style="left:0;width:31.25%;background:var(--ok);border-radius:9999px 0 0 9999px"></div>
+        <div class="seg" style="left:31.25%;width:68.75%;background:repeating-linear-gradient(135deg,var(--warn) 0 6px,#B45309 6px 12px);border-radius:0 9999px 9999px 0"></div>
+        <div class="plan-mark"></div>
+        <div class="plan-lbl">planejado 11,2 km</div>
+      </div>
+
+      <div class="legend">
+        <span><i style="background:var(--ok)"></i><span class="num">7,0 km</span> em treinos planejados</span>
+        <span><i style="background:repeating-linear-gradient(135deg,var(--warn) 0 3px,#B45309 3px 6px)"></i><span class="num">15,4 km</span> em atividade avulsa (31/12)</span>
+      </div>
+      <div class="note" role="note">
+        <span aria-hidden="true">&#9888;</span>
+        <span>O excesso vem da corrida avulsa de 31/12. Se for uma prova, confirme abaixo: ela passa a contar como prova e o aviso de excesso some.</span>
+      </div>
+    </section>
+
+    <!-- Dias -->
+    <section aria-labelledby="dias-t">
+      <h2 id="dias-t" style="margin-bottom:8px">Dias da semana</h2>
+      <div class="days">
+        <div class="day rest"><div class="d">Seg<span>28/12</span></div><div>Descanso</div><div></div></div>
+
+        <div class="day">
+          <div class="d">Ter<span>29/12</span></div>
+          <div class="what"><strong>Contínuo</strong>
+            <div class="kv"><span class="num"><b>4,0</b> km planejado</span><span class="num"><b>4,0</b> km realizado</span></div></div>
+          <div class="ok-mark">&#10003; Realizado</div>
+        </div>
+
+        <div class="day">
+          <div class="d">Qua<span>30/12</span></div>
+          <div class="what"><strong>Fácil</strong>
+            <div class="kv"><span class="num"><b>3,2</b> km planejado</span><span class="num"><b>3,0</b> km realizado</span></div></div>
+          <div class="ok-mark">&#10003; Realizado</div>
+        </div>
+
+        <!-- Linha da avulsa -->
+        <div class="day avulsa" id="avulsa">
+          <div class="d">Qui<span>31/12</span></div>
+          <div class="what">
+            <div class="chips">
+              <span class="chip warn">Não planejado</span>
+              <strong>Corrida</strong>
+              <span class="chip src">Garmin</span>
+            </div>
+            <div class="kv" style="margin-top:4px">
+              <span class="num"><b>15,4</b> km</span>
+              <span class="num"><b>2:04:40</b></span>
+              <span class="num">pace <b>8:04</b>/km</span>
+              <span class="num">FC <b>156</b> méd · 178 máx</span>
+              <span class="num"><b>402</b> m subida</span>
+              <span class="num">RPE <b>2</b></span>
+            </div>
+            <div class="hint">Sem treino planejado neste dia. Forerunner 970 · entra na soma de volume da semana.</div>
+          </div>
+          <div class="avulsa-q">
+            <a class="btn primary" href="02-coach-dialog-prova.html" aria-label="É uma prova? Abrir confirmação da atividade de 31/12">É uma prova?</a>
+            <a class="link" href="05-atleta-detalhe-atividade.html">Ver análise</a>
+          </div>
+        </div>
+
+        <div class="day rest"><div class="d">Sex<span>01/01</span></div><div>Descanso</div><div></div></div>
+
+        <div class="day hoje">
+          <div class="d">Sáb<span>02/01 · hoje</span></div>
+          <div class="what"><strong>Contínuo</strong>
+            <div class="kv"><span class="num"><b>4,0</b> km planejado</span></div></div>
+          <span class="chip neutral">Pendente</span>
+        </div>
+
+        <div class="day rest"><div class="d">Dom<span>03/01</span></div><div>Descanso</div><div></div></div>
+      </div>
+      <p class="hint" style="margin-top:12px">
+        <span class="tag-ph">placeholder</span> Só os totais da semana (11,2 km planejados, 7,0 km exibidos hoje) e a corrida de 31/12 são dados reais.
+        A divisão por dia dos treinos planejados é ilustrativa.
+      </p>
+    </section>
+  </main>
+</div>
+</body>
+</html>

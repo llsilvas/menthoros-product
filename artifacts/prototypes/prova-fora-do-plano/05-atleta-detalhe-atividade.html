@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>05 · Atleta · Detalhe da atividade · Protótipo Menthoros</title>
+<style>
+:root{
+  --canvas:#0A1628; --panel:#0E1B30; --card:#131F35; --raised:#1A2940;
+  --line:rgba(255,255,255,.12); --line-strong:rgba(255,255,255,.22);
+  --t1:#F8FAFC; --t2:#94A3B8; --t3:#CBD5E1;
+  --lime:#BDDE5A; --lime-bg:rgba(189,222,90,.14); --onlime:#0A1628;
+  --warn:#F59E0B; --ok:#10B981; --danger:#EF4444;
+  --z1:#38BDF8; --z2:#34D399; --z3:#FACC15; --z4:#F97316; --z5:#EF4444;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#050B16;color:var(--t1);font:14px/20px "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.proto{position:sticky;top:0;z-index:100;background:#000;color:#CBD5E1;font-size:12px;display:flex;gap:8px 12px;align-items:center;padding:6px 16px;flex-wrap:wrap}
+.proto b{color:var(--lime)} .proto a{color:#CBD5E1;text-decoration:underline}
+.proto .sp{margin-left:auto}
+.proto button{background:transparent;color:#CBD5E1;border:1px solid #475569;border-radius:4px;font:inherit;padding:2px 8px;cursor:pointer}
+.proto button[aria-pressed="true"]{border-color:var(--lime);color:var(--lime)}
+.tag-ph{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--t2);border:1px dashed var(--t2);border-radius:4px;padding:0 6px;line-height:16px;vertical-align:middle}
+.tag-prop{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#FCD34D;border:1px dashed #FCD34D;border-radius:4px;padding:0 6px;line-height:16px;vertical-align:middle}
+
+.app{max-width:430px;margin:0 auto;min-height:calc(100vh - 32px);background:var(--canvas);padding:0 0 32px}
+@media (min-width:480px){.app{margin:16px auto;border-radius:24px;border:1px solid var(--line);overflow:hidden}}
+.top{position:sticky;top:32px;z-index:20;background:rgba(10,22,40,.96);display:flex;align-items:center;gap:4px;padding:8px 8px 8px 4px;border-bottom:1px solid var(--line)}
+.back{width:48px;height:48px;display:grid;place-items:center;border-radius:9999px;color:var(--t3)}
+.back:hover{background:rgba(255,255,255,.08)}
+.top .t{font-size:16px;font-weight:600}
+.content{padding:16px;display:flex;flex-direction:column;gap:24px}
+.head h1{font-size:24px;line-height:32px;font-weight:600;margin:0}
+.head .sub{color:var(--t2);margin-top:2px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:9999px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip.warn{background:rgba(245,158,11,.14);color:#FCD34D;border:1px dashed rgba(245,158,11,.8)}
+.chip.lime{background:var(--lime-bg);color:var(--lime);border:1px solid rgba(189,222,90,.5)}
+.chip.src{background:rgba(189,222,90,.12);color:var(--lime);height:22px;border-radius:4px;padding:0 8px}
+.chip.ok{background:rgba(16,185,129,.14);color:#6EE7B7}
+h2{font-size:18px;line-height:24px;font-weight:600;margin:0 0 12px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;min-height:76px}
+.kpi small{display:block;font-size:12px;color:var(--t2)}
+.kpi .v{font-size:24px;line-height:32px;font-weight:600}
+.kpi .v em{font-style:normal;font-size:13px;color:var(--t2);font-weight:400;font-family:"Inter",system-ui,sans-serif}
+.kpi.wide{grid-column:1/-1}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--t2);text-align:left;font-weight:500;padding:0 0 8px}
+td{padding:0;height:36px;border-top:1px solid rgba(255,255,255,.06)}
+td.k{width:44px;color:var(--t2)}
+td.p{width:56px;text-align:right}
+td.b{padding:0 12px}
+.bar{height:10px;border-radius:9999px;background:#7C8BA1}
+.bar.best{background:var(--lime)}
+tr.best td.p{color:var(--lime);font-weight:600}
+.zbar{display:flex;height:16px;border-radius:9999px;overflow:hidden;gap:2px}
+.zbar i{display:block;height:100%}
+.zl{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-direction:column;gap:0}
+.zl li{display:grid;grid-template-columns:14px 1fr auto auto;gap:8px;align-items:center;min-height:40px;border-top:1px solid rgba(255,255,255,.06)}
+.zl li i{width:10px;height:10px;border-radius:2px;display:block}
+.zl .n{color:var(--t2);font-size:12px;text-align:right;width:36px;display:inline-block}
+.map{display:block;width:100%;height:auto;border-radius:8px;background:#0B1830}
+.cap{font-size:12px;color:var(--t2);margin-top:8px}
+.analise p{margin:0 0 12px;color:var(--t3);line-height:22px}
+.analise .ia{font-size:12px;color:var(--t2)}
+.alert{display:flex;gap:12px;align-items:flex-start;padding:16px;border-radius:12px;background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.5);color:#FECACA}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;border-radius:12px;font:600 15px/1 "Inter",system-ui,sans-serif;border:1px solid var(--line-strong);background:transparent;color:var(--t1);cursor:pointer}
+.btn.sm{min-height:44px;padding:0 16px;font-size:14px}
+.prova-link{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:0 16px;border-radius:12px;background:var(--lime-bg);border:1px solid rgba(189,222,90,.5);color:var(--lime);font-weight:600}
+
+/* estados */
+.sk{background:linear-gradient(90deg,#16243D 25%,#1E2F4D 50%,#16243D 75%);background-size:200% 100%;animation:sh 1.4s infinite linear;border-radius:8px}
+@keyframes sh{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+.ok-c{display:flex;flex-direction:column;gap:24px}
+.ld,.er,.em,.only-prova{display:none}
+[data-state="loading"] .ok-c{display:none}
+[data-state="loading"] .ld{display:block}
+[data-state="erro"] .ok-c{display:none}
+[data-state="erro"] .er{display:flex}
+[data-state="parcial"] .hide-parcial{display:none}
+[data-state="parcial"] .em{display:block}
+[data-prova="1"] .only-prova{display:flex}
+[data-prova="1"] .only-avulsa{display:none}
+.empty{text-align:center;color:var(--t2);padding:16px 8px}
+.empty strong{display:block;color:var(--t3);margin-bottom:4px}
+</style>
+</head>
+<body>
+<div class="proto">
+  <b>PROTÓTIPO</b><span>Tela 5 de 6 · Atleta · Detalhe da atividade</span>
+  <span>Estado:
+    <button type="button" data-s="ok" aria-pressed="true">Normal</button>
+    <button type="button" data-s="loading" aria-pressed="false">Carregando</button>
+    <button type="button" data-s="erro" aria-pressed="false">Erro</button>
+    <button type="button" data-s="parcial" aria-pressed="false">Sem trajeto e splits</button>
+  </span>
+  <span>Atividade:
+    <button type="button" data-p="0" aria-pressed="true">Avulsa</button>
+    <button type="button" data-p="1" aria-pressed="false">Prova confirmada</button>
+  </span>
+  <span class="sp"><a href="04-atleta-entrada-detalhe.html">← Anterior</a> · <a href="index.html">Índice</a> · <a href="06-atleta-minhas-provas.html">Próxima: provas →</a></span>
+</div>
+
+<div class="app" id="app" data-state="ok" data-prova="0">
+  <div class="top">
+    <a class="back" href="04-atleta-entrada-detalhe.html" aria-label="Voltar para a Home">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    </a>
+    <span class="t">Detalhe da atividade</span>
+  </div>
+
+  <main class="content">
+    <!-- Erro de página -->
+    <div class="alert er" role="alert">
+      <span aria-hidden="true">&#9888;</span>
+      <div style="flex:1">
+        <strong>Não foi possível carregar esta atividade.</strong>
+        <div style="margin:4px 0 12px">Confira sua conexão e tente de novo. Seu treino continua salvo.</div>
+        <button class="btn sm" type="button" onclick="setState('ok')">Tentar novamente</button>
+      </div>
+    </div>
+
+    <!-- Carregando -->
+    <div class="ld" aria-busy="true" aria-label="Carregando atividade">
+      <div class="sk" style="height:32px;width:60%;margin-bottom:8px"></div>
+      <div class="sk" style="height:16px;width:80%;margin-bottom:24px"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:24px">
+        <div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div>
+        <div class="sk" style="height:76px"></div><div class="sk" style="height:76px"></div>
+      </div>
+      <div class="sk" style="height:180px;margin-bottom:24px"></div>
+      <div class="sk" style="height:120px"></div>
+    </div>
+
+    <div class="ok-c">
+
+      <!-- Topo -->
+      <header class="head">
+        <h1>Corrida</h1>
+        <div class="sub num">31 de dezembro de 2026 · 15,4 km</div>
+        <div class="row" style="margin-top:8px">
+          <span class="chip src">Garmin Forerunner 970</span>
+          <span class="chip warn only-avulsa">Não planejado</span>
+          <span class="chip lime only-prova">Prova · São Silvestre 2026</span>
+        </div>
+        <a class="prova-link only-prova" href="06-atleta-minhas-provas.html" style="margin-top:12px">
+          <span>Ver em Minhas provas</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </a>
+      </header>
+
+      <!-- Resumo -->
+      <section aria-labelledby="res-t">
+        <h2 id="res-t">Resumo</h2>
+        <div class="kpis">
+          <div class="kpi"><small>Distância</small><div class="v num">15,4 <em>km</em></div></div>
+          <div class="kpi"><small>Tempo</small><div class="v num">2:04:40</div></div>
+          <div class="kpi"><small>Pace médio</small><div class="v num">8:04 <em>/km</em></div></div>
+          <div class="kpi"><small>Elevação</small><div class="v num">+402 <em>m</em></div></div>
+          <div class="kpi"><small>FC média / máx</small><div class="v num">156 <em>/ 178 bpm</em></div></div>
+          <div class="kpi"><small>Esforço percebido</small><div class="v num">2 <em>/ 10 RPE</em></div></div>
+        </div>
+      </section>
+
+      <!-- Splits -->
+      <section aria-labelledby="sp-t">
+        <h2 id="sp-t">Parciais por km <span class="tag-ph">placeholder</span></h2>
+        <div class="panel hide-parcial">
+          <table>
+            <thead><tr><th scope="col">Km</th><th scope="col">Ritmo</th><th scope="col" style="text-align:right">Pace</th></tr></thead>
+            <tbody id="splits"></tbody>
+          </table>
+          <div class="cap">Barra maior, ritmo mais rápido. Km 14 foi o mais rápido dos 15 km completos. Último trecho: 0,45 km.</div>
+        </div>
+        <div class="panel em empty"><strong>Sem parciais para esta atividade</strong>O relógio não enviou as voltas. O resumo acima continua valendo.</div>
+      </section>
+
+      <!-- Zonas -->
+      <section aria-labelledby="zn-t">
+        <h2 id="zn-t">Tempo em zonas <span class="tag-ph">placeholder</span></h2>
+        <div class="panel hide-parcial">
+          <div class="zbar" role="img" aria-label="Tempo em zonas de frequência cardíaca: Z1 6%, Z2 31%, Z3 42%, Z4 19%, Z5 2%">
+            <i style="width:6%;background:var(--z1)"></i><i style="width:31%;background:var(--z2)"></i><i style="width:42%;background:var(--z3)"></i><i style="width:19%;background:var(--z4)"></i><i style="width:2%;background:var(--z5)"></i>
+          </div>
+          <ul class="zl">
+            <li><i style="background:var(--z1)"></i><span>Z1 Recuperação</span><span class="num">0:08:00</span><span class="n num">6%</span></li>
+            <li><i style="background:var(--z2)"></i><span>Z2 Base</span><span class="num">0:38:00</span><span class="n num">31%</span></li>
+            <li><i style="background:var(--z3)"></i><span>Z3 Tempo</span><span class="num">0:52:00</span><span class="n num">42%</span></li>
+            <li><i style="background:var(--z4)"></i><span>Z4 Limiar</span><span class="num">0:24:00</span><span class="n num">19%</span></li>
+            <li><i style="background:var(--z5)"></i><span>Z5 VO₂ Máx</span><span class="num">0:02:40</span><span class="n num">2%</span></li>
+          </ul>
+          <div class="cap">Zonas por frequência cardíaca, calculadas com os registros do relógio.</div>
+        </div>
+        <div class="panel em empty"><strong>Sem tempo em zonas</strong>Esta atividade não trouxe frequência cardíaca registrada.</div>
+      </section>
+
+      <!-- Mapa -->
+      <section aria-labelledby="mp-t">
+        <h2 id="mp-t">Trajeto <span class="tag-ph">placeholder do traço</span></h2>
+        <div class="panel hide-parcial">
+          <svg class="map" viewBox="0 0 360 220" role="img" aria-label="Mapa esquemático do trajeto de 15,4 quilômetros, com largada à esquerda e chegada à direita">
+            <defs><pattern id="g" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#12233F" stroke-width="1"/></pattern></defs>
+            <rect width="360" height="220" fill="url(#g)"/>
+            <path d="M0 150 C80 140 120 190 200 170 S320 120 360 135" stroke="#17294A" stroke-width="10" fill="none"/>
+            <path d="M40 200 L120 20" stroke="#14264A" stroke-width="6" fill="none"/>
+            <path d="M40 160 C60 120 70 90 110 80 S170 60 200 90 S250 150 290 120 S320 60 320 70" stroke="#0A1628" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M40 160 C60 120 70 90 110 80 S170 60 200 90 S250 150 290 120 S320 60 320 70" stroke="#BDDE5A" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="40" cy="160" r="7" fill="#10B981" stroke="#0A1628" stroke-width="2"/>
+            <circle cx="320" cy="70" r="7" fill="#F8FAFC" stroke="#0A1628" stroke-width="2"/>
+            <g font-family="JetBrains Mono,monospace" font-size="10" fill="#CBD5E1">
+              <text x="26" y="184">Largada</text><text x="290" y="56">Chegada</text>
+              <text x="106" y="70">5 km</text><text x="196" y="116">10 km</text>
+            </g>
+          </svg>
+          <div class="cap">Traço ilustrativo. No produto vem do <span class="num">gpsTrace</span> do relógio.</div>
+        </div>
+        <div class="panel em empty"><strong>Sem trajeto</strong>Esta atividade não tem GPS, então não há mapa para mostrar.</div>
+      </section>
+
+      <!-- Análise -->
+      <section aria-labelledby="an-t" class="analise">
+        <h2 id="an-t">Análise do dia <span class="tag-ph">texto de exemplo</span></h2>
+        <div class="panel">
+          <p>Você manteve um ritmo estável por mais de duas horas e terminou mais forte do que começou: o primeiro km saiu em 8:25 e o km 14 em 7:50.</p>
+          <p>Sua frequência cardíaca média foi 156 bpm, com quase metade do tempo na zona Tempo. Você marcou esforço 2 de 10, mais leve do que os números sugerem.</p>
+          <p style="margin-bottom:0">Nos próximos dias, priorize descanso e escute o corpo, principalmente a região da pubalgia. Seu treinador vê esta atividade e pode ajustar sua semana.</p>
+        </div>
+        <div class="ia" style="margin-top:8px">Análise automática com base nos dados do relógio. Não substitui a orientação do seu treinador.</div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+(function(){
+  // splits placeholder: 15 km completos + 0,452 km; soma fecha 2:04:40
+  var paces=[505,498,492,488,486,484,481,483,480,482,479,478,481,470,481];
+  var last=469, tb=document.getElementById('splits'), html='';
+  function f(s){return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
+  function w(s){return Math.max(12,Math.round((525-s)/(525-455)*100))}
+  paces.forEach(function(p,i){
+    var best = (i===13);
+    html+='<tr'+(best?' class="best"':'')+'><td class="k num">'+(i+1)+'</td><td class="b"><div class="bar'+(best?' best':'')+'" style="width:'+w(p)+'%"></div></td><td class="p num">'+f(p)+'</td></tr>';
+  });
+  html+='<tr><td class="k num">16</td><td class="b"><div class="bar" style="width:'+w(last)+'%;opacity:.7"></div></td><td class="p num">'+f(last)+'</td></tr>';
+  tb.innerHTML=html;
+
+  var app=document.getElementById('app');
+  if(location.hash==='#prova'){
+    app.dataset.prova='1';
+    [].forEach.call(document.querySelectorAll('[data-p]'),function(x){x.setAttribute('aria-pressed',x.dataset.p==='1')});
+  }
+  window.setState=function(s){
+    app.dataset.state=s;
+    [].forEach.call(document.querySelectorAll('[data-s]'),function(b){b.setAttribute('aria-pressed',b.dataset.s===s)});
+  };
+  [].forEach.call(document.querySelectorAll('[data-s]'),function(b){b.onclick=function(){setState(b.dataset.s)}});
+  [].forEach.call(document.querySelectorAll('[data-p]'),function(b){b.onclick=function(){
+    app.dataset.prova=b.dataset.p;
+    [].forEach.call(document.querySelectorAll('[data-p]'),function(x){x.setAttribute('aria-pressed',x===b)});
+  }});
+})();
+</script>
+</body>
+</html>

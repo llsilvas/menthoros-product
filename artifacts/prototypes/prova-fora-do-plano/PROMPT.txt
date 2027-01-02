@@ -1,0 +1,32 @@
+Você vai criar protótipos de telas (HTML estático, autocontido) para o Menthoros.
+
+Leia primeiro o BRIEF.md desta pasta (prova-fora-do-plano) e siga-o integralmente.
+Use como base de design o design system e os tokens do repo em /workspace/apps/menthoros-front
+(tokens em src/shared/design-tokens e src/theme/tokens.ts, referências de tela listadas no brief)
+e os princípios de UX da skill em /opt/data/menthoros-frontend/.claude/skills/ui-ux-pro-max/SKILL.md
+(hierarquia, contraste AA, mobile-first, alvos de toque, estados de loading/erro/vazio, microcopy PT-BR).
+O app é MUI 7, dark-first, canvas #0A1628, card #131F35, lime #BDDE5A. Não use Tailwind.
+
+Regras de escopo:
+- Crie somente arquivos dentro de /workspace/menthoros-product/artifacts/prototypes/prova-fora-do-plano/.
+- NÃO edite código de app, NÃO rode git, NÃO aplique openspec, NÃO instale pacotes.
+- Protótipo é para aprovação visual do fundador: HTML + CSS inline, sem build, sem dependências externas de JS,
+  abrível direto no navegador. Pode usar SVG inline para mapa/placeholder de traço e gráficos simples.
+- Use os dados reais de 31/12 do brief (Carla/Leandro). Marque claramente o que é placeholder.
+- Não invente campos de API como se existissem; se precisar de contrato novo, marque como "proposta" no README e na tela.
+
+Entregáveis (todos em PT-BR):
+1. 01-coach-semana-avulsa.html — plano da semana do treinador com a corrida avulsa de 31/12 visível
+   (chip não planejado, 15,4 km, 2:04:40, Garmin), entrando na soma do volume realizado, com a ação "É uma prova?".
+2. 02-coach-dialog-prova.html — dialog "Essa atividade é uma prova?" com data/tipo/distância editáveis,
+   aviso de divergência >3%, texto explicando que confirmar cria a prova retroativa fechada com a atividade
+   sem reabrir a revisão da semana, ações Confirmar prova / Não é prova.
+3. 03-coach-semana-confirmada.html — estado depois de confirmado (prova realizada no plano/semana, link ver análise).
+4. 04-atleta-entrada-detalhe.html — home/lista do atleta com entrada clara para o detalhe da atividade (mobile-first).
+5. 05-atleta-detalhe-atividade.html — detalhe da atividade: resumo, splits por km, tempo em zonas, mapa (SVG),
+   análise do dia; mobile-first.
+6. 06-atleta-minhas-provas.html — prova confirmada como realizada, com tempo, distância e link para a atividade.
+7. index.html — índice com links para as 6 telas.
+8. README.md — decisões de UX, o que é dado real vs placeholder, e o que é proposta nova de contrato de API.
+
+Ao final, responda em português, curto, listando os arquivos criados e as principais decisões de design.
