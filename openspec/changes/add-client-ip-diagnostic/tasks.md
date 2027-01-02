@@ -15,6 +15,8 @@
 
 ## Validação pós-deploy
 
+**Estado:** VALIDATION_PENDING — PR llsilvas/menthoros-backend#313 mergeado em 2027-01-02 (`7e7b407`); V1 depende da variável no ambiente de testes.
+
 - [ ] V1 · testes (Claude Code, no dia do deploy): conferir que `FORWARD_HEADERS_STRATEGY` não está definida no serviço; definir o token e chamar pelos dois caminhos e pelos domínios `*.up.railway.app` que existirem, com e sem `Forwarded`/`X-Forwarded-For` forjados; registrar no `proposal.md` o resultado com os IPs redigidos; forjar só `Forwarded` sintaticamente válido
 - [ ] V2 · produção (Claude Code, no dia da promoção): o mesmo, depois da promoção a `main`
 - [ ] V3 · testes e produção (Claude Code, no fim da medição): remover a variável do token
