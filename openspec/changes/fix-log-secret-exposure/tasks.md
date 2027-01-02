@@ -179,5 +179,12 @@ itens abertos: 2026-12-18. 5.1 e 5.3 aprovadas; 5.2 não reproduzida (ver regist
     do provedor e sem o rótulo `SECURITY: Contexto de tenant`; busca pelo `code` no log: 0; `uri` sem
     query; nenhuma integração criada para o atleta
   - responsável: Claude Code, autorizado pelo fundador em 2026-12-11 · limitações: só a troca de código; a renovação (N6) não foi exercitada em ambiente
+  - **Repetição em 2027-01-02** (testes, `ccbfe82`, deploy `eb1624de`; Claude Code, autorizado pelo
+    fundador): 420 POSTs com `sinteticoGRM20270102aaaa` e 420 com `sinteticoGRM20270102bbbb` mais
+    `X-Forwarded-For: 203.0.113.7`, 30 em paralelo, contra o limite de 300/min: 840 respostas `404`, nenhum
+    `429`, nenhuma linha `Rate-limit excedido`. Busca no log (filtro do Railway) pelos dois valores: 0;
+    linhas com `webhook/***`: 383, menos que as requisições, então o log retornado é parcial. Em
+    `/api/v1/waitlist` (5/min), 12 POSTs seguidos deram `400`, nenhum `429`. Sem variável de limite
+    configurada no serviço. Causa não confirmada; produção não testada. Item segue aberto.
 - [ ] 5.4 Registrar em cada item a data, o commit implantado e o resultado da busca.
   - 5.1 e 5.3 registradas em 2026-12-11; fica aberta enquanto a 5.2 estiver.
