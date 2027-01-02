@@ -59,6 +59,10 @@ feito depois desse prazo.
   `Heap Max Capacity: 1G`; metaspace 86 MiB no boot e 121 MiB após uso; nas 5.000 linhas lidas
   (12-31 19:13 a 01-01 11:50), zero `Pause Full` e zero erro de memória.
 - [ ] V2 (A5) · `develop`, backend: geração de plano, análise pós-treino (RPE informado, análise nova `COMPLETED`) e ingestão (upload de um `.fit` novo) funcionam.
+  **2027-01-01, parcial** (testes, `ccbfe82`, pela interface): geração de plano em lote de 1 atleta OK
+  (04/01 a 10/01, 4 treinos); análise pós-treino OK (treino de 12/12 marcado como realizado, RPE 5, insight
+  exibido); nenhum erro de memória no log lido. **Falta o upload de `.fit`** (rota do atleta,
+  `/me/treinos/importar-fit`).
 - [ ] V3 (A5) · `develop`, backend, **antes de promover a `main`**: repetir a carga padrão (1.4). Passa só
   com `gerados` = 40, `erros` = 0, sem Full GC e sem `OutOfMemoryError`, `OutOfDirectMemoryError`, `direct buffer memory` ou `of direct memory` no log (busca sem diferenciar maiúsculas), heap após coleta ≤ 768 MiB (o `M` do log de GC),
   pausa máxima ≤ 1 s, duração ≤ 1,5 × a linha de base e memória residente ≤ 1.500 MB. Registrar os
@@ -69,6 +73,9 @@ feito depois desse prazo.
 - [ ] V4 (A1, A5) · `production`, backend: linhas de GC no log e os três fluxos de V2 funcionando. O início do log mostra
   `Heap Max Capacity: 1G` e o serviço não tem start command, `JAVA_TOOL_OPTIONS` nem
   `JDK_JAVA_OPTIONS` (os outros tetos vêm do mesmo `CMD`).
+  **2027-01-01, parcial:** promovida pelo PR backend #312 (13:34 UTC, `7e22012`), antes de fechar V2 e V3.
+  Às 22:31 UTC: `Heap Max Capacity: 1G`, `/actuator/health` 200, nenhum `ERROR`, Full GC nem erro de memória
+  nas 3.000 linhas lidas. Faltam os três fluxos em produção e a conferência de start command e variáveis da JVM.
 - [ ] V5 (A4) · `production`, backend: num ciclo com lote, registrar heap usado/commitado, metaspace,
   residente (Railway) e o não-heap estimado. Dentro da retenção de log. Anotar o horário das duas
   amostras e o deployment, usando as mais próximas entre si, a no máximo 5 min.
