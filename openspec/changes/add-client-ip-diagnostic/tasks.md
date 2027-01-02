@@ -2,7 +2,7 @@
 
 ## 1. Backend
 
-- [ ] 1.1 Filtro de diagnóstico no pacote `security`, com teste de integração `*IT` em servidor real: token certo registra
+- [x] 1.1 Filtro de diagnóstico no pacote `security`, com teste de integração `*IT` em servidor real: token certo registra
   os dois `remoteAddr` e todos os cabeçalhos, inclusive duas linhas de `X-Forwarded-For`; sem token, token errado e
   variável ausente ou vazia não registram; valor longo mantém o fim; o token não aparece (A1–A3)
   - Minors da DoR r2: caminho por `StructuredLoggingFilter.uriParaLog` (pode conter token); ordem antes de
@@ -10,8 +10,8 @@
     testar variável em branco, método e caminho, e quebra de linha (unitário); limitar ocorrências por cabeçalho
     preservando as últimas
   - verify: o `*IT` e o unitário passam
-- [ ] 1.2 Validação: `./mvnw clean verify`
-  - verify: build verde
+- [x] 1.2 Validação: `./mvnw clean verify`
+  - verify: build verde — 2027-01-02, 16.170 unitários e 543 de integração, 0 falhas
 
 ## Validação pós-deploy
 
