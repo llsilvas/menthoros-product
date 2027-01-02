@@ -10,7 +10,7 @@
 
 - [ ] 2.1 Client do `PUT` e `salvar` em `useAthleteWatchBrand`, com testes de sucesso e erro
 - [ ] 2.2 Seletor no card de conexão (D3), aviso do card Garmin, callback sem reaparecer (D3), testes A1, A2, A5, A6, A7, A8; texto "informado pelo atleta" em `CoachWatchLine`; ajustar o texto do guia sem marca e os testes de `ConnectionCard`/`WatchConnectionGuide`/`AthleteProfilePage`
-- [ ] 2.3 Troca de marca com Garmin conectado (D4) — **só após a resposta de Q3**
+- [ ] 2.3 Garmin conectado trava a marca (D4, DEC-2), testes: card Garmin e seletor desabilitado; libera ao desconectar; falha na leitura do status; flag desligada não muda nada
 - [ ] 2.4 Validação: `npm run lint && npm run test && npm run build`
 
 ## Validação pós-deploy

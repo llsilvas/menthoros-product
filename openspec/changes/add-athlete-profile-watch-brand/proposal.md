@@ -3,7 +3,7 @@
 **Tamanho:** M · **Trilha:** Full
 **Iniciativa:** nenhuma — pedido do fundador a partir de um caso real de atleta que não conseguia conectar o Garmin
 **Gaps:** nenhum
-**Decisões:** DEC-1 (fundador, 2027-01-02, sessão WebUI): expor a marca do relógio no Perfil (ou tornar o card Garmin visível a partir da declaração do relógio/canal), sem depender do rascunho de onboarding — "importante, faça isso" ao handoff proposto
+**Decisões:** DEC-1 (fundador, 2027-01-02, sessão WebUI): expor a marca do relógio no Perfil (ou tornar o card Garmin visível a partir da declaração do relógio/canal), sem depender do rascunho de onboarding — "importante, faça isso" ao handoff proposto; DEC-2 (fundador, 2027-01-02, Q3): com a flag ligada e o Garmin conectado, o card continua o do Garmin e a marca não pode ser trocada até desconectar
 **Evidências:** HND-garmin-card-sem-marca-20270102 (`menthoros-brain/10-Product/Engineering Handoffs/sem-iniciativa/`); EV-20270102-546, EV-20270102-547, EV-20270102-548; origem no GAP-196 (não declarado em `Gaps:` porque change sem iniciativa não pode declarar gap)
 
 Trilha Full: toca os dois repos e cria contrato de API.
@@ -51,7 +51,7 @@ Correções ao handoff:
 - **A2** — GIVEN flag do Garmin direto ligada, WHEN o atleta declara `GARMIN`, THEN o Perfil mostra o card do Garmin com "Conectar Garmin", e o atleta conclui a conexão pelo Garmin Connect.
 - **A3** — GIVEN uma marca declarada, WHEN o atleta sai e volta ao app, THEN a marca continua lá; e objetivo, nível, dias, volume e lesão do cadastro (`Atleta` e rascunho) são iguais aos de antes.
 - **A4** — GIVEN um canal ativo, WHEN o atleta declara `GARMIN`, THEN nenhuma linha de integração muda; WHEN depois conecta o Garmin, THEN o intervals.icu é desativado e o Strava pausado, como hoje.
-- **A5** — GIVEN marca diferente de `GARMIN` ou nenhuma marca, WHEN o atleta abre o Perfil, THEN vê o card do intervals.icu e pode alterar a marca. (O caso "Garmin conectado e marca trocada" está na pergunta Q3.)
+- **A5** — GIVEN marca diferente de `GARMIN` ou nenhuma marca, WHEN o atleta abre o Perfil, THEN vê o card do intervals.icu e pode alterar a marca. Exceção (DEC-2): com a flag ligada e conexão Garmin ativa, o card é o do Garmin e o seletor fica desabilitado, com "desconecte para trocar de relógio".
 - **A6** — GIVEN flag do Garmin direto desligada, WHEN o atleta abre o Perfil com qualquer marca, THEN vê o card do intervals.icu, sem card nem oferta de conexão direta Garmin. "Garmin" segue aparecendo como opção de marca e no guia via intervals.icu (ver Q5).
 - **A7** — GIVEN perfil de onboarding `COMPLETO`, WHEN o atleta abre o Perfil, THEN vê o card do próprio relógio como hoje, sem refazer o onboarding.
 - **A8** — GIVEN atleta sem perfil de onboarding e com o intervals.icu inativo, flag ligada, WHEN declara `GARMIN`, THEN o card do Garmin aparece e a conexão é possível.
@@ -72,14 +72,10 @@ conciliação desses atletas.
 ## Open Questions & Assumptions
 
 Perguntas do handoff (respondem: fundador). O design assume a recomendação; nenhuma é critério de aceite.
+Q3 foi respondida em 2027-01-02 (DEC-2).
 
 - **Q1** — Campo no Perfil ou seletor dentro do card de conexão? Recomendação: no card, com as marcas do onboarding.
 - **Q2** — A marca declarada sem onboarding vale como prior do Confidence Scorer? Recomendação: sim. Gravando no perfil de onboarding, já vale sem código novo (`OnboardingServiceImpl.java:499`); responder "não" exigiria separar o armazenamento.
-- **Q3** — Trocar a marca com Garmin conectado desconecta ou pede confirmação? Recomendação do handoff: pede
-  confirmação e não desconecta. **Há um buraco:** por A5 o card vira intervals.icu e o atleta perde o botão
-  de desconectar o Garmin que continua ativo. Recomendação revista (revisão de produto): com Garmin ativo,
-  o card continua o do Garmin, o seletor fica desabilitado com "desconecte para trocar de relógio", sem
-  diálogo; vira exceção escrita em A5. **Bloqueia a task 2.3.**
 - **Q4** — Mostrar motivo do último erro de sync ou histórico de conexões? Recomendação: fora desta change. (Hoje o card já mostra `ultimoErro` de conexão ativa.)
 - **Q5** (nova) — A6 do handoff diz que o card "não menciona Garmin" com a flag desligada, mas o guia do intervals.icu já cita Garmin hoje. Assumido: A6 trata da conexão direta.
 

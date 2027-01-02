@@ -3,7 +3,8 @@
 ### Requirement: Declaração da marca do relógio no Perfil
 O sistema SHALL permitir que o atleta declare ou altere a marca do próprio relógio no Perfil, com ou sem
 onboarding. A declaração SHALL NOT alterar dados do cadastro nem conexões de integração. Ao trocar de marca,
-o sistema SHALL apagar o modelo do relógio e o canal do rascunho incompatível com a marca nova.
+o sistema SHALL apagar o modelo do relógio e o canal do rascunho incompatível com a marca nova. Com a flag do Garmin direto ligada e conexão Garmin ativa, o Perfil SHALL mostrar o card do
+Garmin e SHALL NOT permitir trocar a marca até a desconexão.
 
 #### Scenario: Atleta sem onboarding declara Garmin
 - **WHEN** um atleta sem perfil de onboarding declara `GARMIN` e a flag do Garmin direto está ligada
@@ -26,3 +27,7 @@ o sistema SHALL apagar o modelo do relógio e o canal do rascunho incompatível 
 - **WHEN** um atleta com intervals.icu ativo declara `GARMIN` com a flag ligada
 - **THEN** o card do Garmin avisa que conectar desliga o intervals.icu e pausa o Strava, e nada muda antes de
   conectar
+
+#### Scenario: Garmin conectado
+- **WHEN** um atleta com conexão Garmin ativa abre o Perfil com a flag ligada
+- **THEN** vê o card do Garmin e o seletor desabilitado, com a orientação de desconectar para trocar de relógio

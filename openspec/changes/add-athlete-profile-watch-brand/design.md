@@ -40,11 +40,16 @@ Regras, na mesma transação:
 - Erro ao ler a marca: o card não afirma "sem marca" e o seletor não aparece. Erro ao salvar: mensagem e
   o seletor volta ao valor gravado.
 
-## D4 — Garmin ativo e marca trocada (depende de Q3)
+## D4 — Garmin conectado trava a marca (DEC-2)
 
-Proposta: com conexão Garmin ativa, o card segue `GARMIN` e o seletor fica desabilitado ("desconecte para
-trocar de relógio"). Sem diálogo de confirmação, e o treinador não vê marca diferente da origem dos dados. A
-página precisa do status do Garmin além da marca. Não implementar antes da resposta.
+Só com a flag ligada. Com conexão Garmin ativa, o card é `GARMIN`, qualquer que seja a marca gravada, e o
+seletor fica desabilitado com "desconecte para trocar de relógio". Ao desconectar, o seletor libera na mesma
+tela. Sem diálogo de confirmação.
+
+A página passa a ler o status do Garmin além da marca. Enquanto carrega, não mostra o card; se a leitura
+falhar, escolhe o card pela marca e mantém o seletor desabilitado.
+
+A trava é só de tela: o backend aceita a troca, e a marca não altera a conexão.
 
 ## Rollback
 
