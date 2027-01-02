@@ -1,6 +1,6 @@
 # Protótipo: prova fora do plano
 
-Seis telas estáticas (HTML + CSS inline, sem build, abrem direto no navegador) para aprovação visual. Comece por `index.html`.
+Sete telas estáticas (HTML + CSS inline, sem build, abrem direto no navegador) para aprovação visual. Comece por `index.html`.
 Base visual: tokens de `apps/menthoros-front` (canvas `#0A1628`, card `#131F35`, lime `#BDDE5A`, zonas `workoutZone`, Inter e JetBrains Mono com fallback de sistema). Sem Tailwind e sem JS de terceiros. O JS inline só faz os alternadores de estado e o cálculo do aviso de divergência.
 
 | Tela | Arquivo |
@@ -11,6 +11,7 @@ Base visual: tokens de `apps/menthoros-front` (canvas `#0A1628`, card `#131F35`,
 | 4 Atleta, entrada para o detalhe | `04-atleta-entrada-detalhe.html` |
 | 5 Atleta, detalhe da atividade | `05-atleta-detalhe-atividade.html` |
 | 6 Atleta, Minhas provas | `06-atleta-minhas-provas.html` |
+| 7 Coach, perfil: Treinos recentes | `07-coach-perfil-recentes.html` |
 
 A barra preta no topo de cada tela é do protótipo (navegação e alternadores de estado). Não faz parte do produto.
 
@@ -24,6 +25,8 @@ A barra preta no topo de cada tela é do protótipo (navegação e alternadores 
 - O texto "O que acontece ao confirmar" diz as três consequências: cria a prova já fechada com a atividade, não reabre a revisão, volume não muda.
 - Depois de confirmar: chips "Prova" e "Realizada", tempo, distância, pace, "Ver análise", aviso de que a revisão não foi reaberta e toast de confirmação. Some a pergunta pendente.
 - O seletor de atletas mostra um ponto âmbar em quem tem avulsa pendente (Carla e Leandro). É só indício visual, ver propostas abaixo.
+- Tela 7, "É uma prova?" em "Treinos recentes": segunda entrada da ação, para quando a semana já virou. O item avulso ganha a mesma borda tracejada e o mesmo par de ações da semana ("É uma prova?" primária, "Ver análise" secundária); item vinculado fica com "Dentro do plano" e só "Ver análise".
+- **Proposta a decidir:** a ação só aparece com 5 km ou mais, para não perguntar "É uma prova?" em corrida de 1,6 km de aquecimento (Carla em 27/12 e 3,0 km em 28/12). O limite de 5 km é o mesmo da métrica de uso e do piso da inferência de limiar. Na tela 7 o item de 27/12 aparece sem a ação, marcado como proposta.
 
 **Atleta**
 - Duas entradas para o detalhe: o card "Treino feito" (botão "Ver detalhes da atividade", 48 px) e o item da lista de recentes (linha inteira clicável, chevron, 76 px). Alternador no topo mostra "Hoje, 02/01" e "Noite de 31/12".

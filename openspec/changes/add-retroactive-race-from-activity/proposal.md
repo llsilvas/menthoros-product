@@ -10,7 +10,8 @@ protótipo aprovado no canvas "Prova fora do plano" (<https://claude.ai/artifact
 ## Status
 
 - Proposta em 2027-01-02.
-- `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR e pre-mortem pendentes.
+- Q1, Q2 e Q3 respondidas em 2027-01-02 (ver "Respostas às Open Questions").
+- `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente do pre-mortem (0.2) e da reconferência em `develop` (0.3, 0.4).
 - Código conferido em `develop`: backend `ccbfe82`, front `87b0e80`.
 - Onde o protótipo HTML em `artifacts/prototypes/` diverge desta spec, vale a spec. O HTML é anterior às
   decisões de 2027-01-02.
@@ -94,6 +95,8 @@ Os cenários completos estão em `specs/`. Cada critério abaixo é verificável
 | `T8` | **Given** lesão ativa ou liberada há até 30 dias e realizado > planejado × 1,20, **Then** o alerta aparece, antes e depois de confirmar a prova |
 | `T9` | **Given** atleta sem lesão ativa nem recente, **Then** não há alerta em nenhum volume |
 | `T10` | **Given** prova criada por esta ação, **Then** ela não entra na inferência de pace limiar nem na projeção de prova (Q1) |
+| `T11` | **Given** atividade fora do plano dos últimos 7 dias, **When** o treinador abre o perfil, **Then** ela aparece em "Treinos recentes" com "É uma prova?", o mesmo dialog da semana e o mesmo endpoint, e some a ação depois de confirmada |
+| `T12` | **Given** atleta com lesão ativa registrada no cadastro e sem nenhum evento de lesão, **Then** o alerta da T8 dispara (Carla em produção) |
 | `B1` | **When** o atleta abre a Home, **Then** vê até 3 treinos recentes e cada um abre o detalhe |
 | `B2` | **Given** atividade em dia sem treino devido, **Then** o atleta vê "Não planejado"; depois de confirmada como prova, vê "Prova" |
 | `B3` | **Given** atividade com parciais, **Then** o detalhe mostra uma linha por km e a última com o trecho que sobra |
@@ -123,6 +126,8 @@ Os cenários completos estão em `specs/`. Cada critério abaixo é verificável
 - Levar o alerta de lesão para a fila de atenção (`MotivoAtencao`). Aqui ele vive na semana do perfil.
 - Ajustar o treino seguinte sozinho. O alerta só leva à edição que já existe.
 - Mudar a conciliação, a aderência ou fazer backfill de provas antigas.
+- Calibrar o pace limiar por evidência de esforço (RPE ou tempo em Z4/Z5). Fica para card próprio, que vale para
+  qualquer prova, planejada ou não (ver Q1).
 
 ## Métrica de sucesso
 
@@ -131,26 +136,39 @@ Os cenários completos estão em `specs/`. Cada critério abaixo é verificável
 - **Uso:** número de provas confirmadas por essa ação sobre atividades fora do plano com 5 km ou mais, lido
   em absoluto. Sem meta: poucos atletas, e a maioria das avulsas não é prova.
 
-## Open Questions & Assumptions
+## Respostas às Open Questions (2027-01-02, CPO, medidas em produção na mesma data)
 
-- **Q1 — bloqueia o DoR. A prova retroativa deve alimentar a inferência de pace limiar e a projeção?**
-  Hoje toda prova realizada de 5 a 21,1 km entra (`ProvaRepository.findProvasRealizadasRecentes`,
-  `ThresholdInferenceService.encontrarProvaValidaMaisRecente`, `RaceProjectionServiceImpl.buildPastRaces`).
-  A corrida da Carla foi leve (RPE 2) e em retorno de lesão: usada como resultado máximo, tornaria o limiar
-  dela mais lento do que é. **Recomendação, já escrita como T10:** não alimentar. Custo: quem correu forte
-  numa prova esquecida perde essa referência até existir um controle por prova.
-- **Q2 — bloqueia o DoR. Onde confirmar depois que a semana vira?** O perfil mostra só o plano com
-  `semanaFim >= hoje`. Uma prova de domingo só poderia ser confirmada no próprio domingo. **Recomendação:**
-  oferecer "É uma prova?" também em "Treinos recentes" do perfil, que cobre 7 dias. Não está no protótipo nem
-  nos critérios.
-- **Q3. Carla e Leandro.** A semana deles fecha em 03/01, antes do deploy. **Recomendação:** registrar as duas
-  provas pelo endpoint novo na validação pós-deploy.
+- **Q1 — não calibra.** T10 fica como está. O motivo é o proxy, não a retroação: a regra vigente usa "é prova"
+  como sinônimo de esforço máximo e aceita qualquer prova de 5 a 21,097 km dos últimos 90 dias, sem filtro de
+  intensidade, com confiança `ALTA` e precedência sobre melhor esforço e sobre o quintil
+  (`ThresholdInferenceService.encontrarProvaValidaMaisRecente`). Só dispara quando o limiar oficial venceu
+  (>90 dias) e a prova está na janela de 90 dias. Com os dados de 31/12: Carla (15,452 km em 2:04:40, 8:04/km)
+  inferiria 7:59/km contra 5:40/km oficiais; Leandro (15,418 km em 2:04:41) inferiria 8:00/km contra 5:32/km.
+  Para o Leandro essa janela é real (03/02 a 31/03/2027, último teste em 05/11); para a Carla, 28 a 31/03.
+  O valor inferido vai para o prompt de geração de plano como constraint, então o erro não fica só na tela.
+  Ressalva ao argumento do "RPE 2": a Carla passou 30% do tempo em Z4 e 3% em Z5 pelo FIT, e o Leandro 63% em
+  Z1. O proxy falha nos dois sentidos. **Seguimento:** card próprio para condicionar a calibração a evidência
+  de esforço, valendo para qualquer prova. Esta change não o resolve.
+- **Q2 — sim, "É uma prova?" também em "Treinos recentes" do perfil (fatia A).** É o caso que motivou a
+  feature: a semana 28/12 a 03/01 fecha em 03/01 e, de 04/01 em diante, o plano vigente não mostra mais o dia
+  31/12. `realizadosRecentes` já cobre hoje-6 a hoje (`CoachAthleteProfileServiceImpl.buscarRealizadosRecentes`),
+  o que dá até 07/01 para esta dupla. Mesmo dialog (D1), mesmo endpoint, mesma elegibilidade. Ver D10 e T11.
+  O prazo real da feature passa a ser 7 dias: passado isso, só backfill.
+- **Q3 — backfill pelo endpoint novo na validação pós-deploy (V.1).** Não usar `POST /atletas/{id}/provas`: em
+  semana aberta ele injeta treino `PROVA` em 31/12 e reabre a revisão aprovada, e ainda não vincula ao
+  realizado. As duas semanas vão fechar em 03/01 com o volume real somado (Carla 22,5 de 11,2 km, Leandro
+  23,8 de 10,5 km) e sem prova no registro, porque a prova só existe depois do backfill.
 
 Premissas:
 
 - **P1.** A data da prova é a da atividade, com tolerância de 1 dia para virada de meia-noite e fuso.
-- **P2.** A Carla tem lesão ativa ou liberada há até 30 dias em produção. O brief registra "pubalgia" no
-  objetivo; o campo não foi conferido. Sem isso, o alerta não aparece para ela.
+- **P2 — verificada em 2027-01-02.** `tb_atleta`: Carla com `tem_lesao = true` ("tratando pubalgia") e
+  `data_ultima_lesao` nula, sem nenhum evento em `tb_injury_event`; Leandro com `tem_lesao = false`,
+  `data_ultima_lesao` 28/12 e um `CLEARED` do treinador em 28/12. `InjuryPolicyResolver` lê esses dois campos
+  do snapshot montado a partir de `tb_atleta` (`PlanoTreinoPromptBuilder`, `PlannerShadowService`), sem passar
+  por `tb_injury_event`: devolve `INJURY_ACTIVE` para a Carla e `INJURY_RECENT` para o Leandro. Os dois disparam
+  o alerta (201% e 227% do planejado). O sinal `LESAO_REPORTADA` da fila de atenção é outro caminho e não
+  dispara para a Carla; esta spec não depende dele.
 - **P3.** Dentro de uma parcial, o ritmo é tratado como constante ao repartir entre dois km.
 
 ## Dependências

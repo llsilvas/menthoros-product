@@ -76,6 +76,10 @@ injuryLoadAlert:     { reason: INJURY_ACTIVE | INJURY_RECENT, excessPct | ausent
 
 - **Fora do plano** = realizado do atleta e tenant, com data entre `semanaInicio` e `semanaFim`, sem
   planejado vinculado e sem `CANCELADO`.
+- **Ambíguo entra por essa definição.** Leandro tem um realizado `AMBIGUO` de 27/12 (3,0 km), fora da semana
+  28/12 a 03/01 mas dentro da janela de 7 dias de Treinos recentes. Decidir explicitamente se `AMBIGUO` conta
+  como fora do plano aqui (entra na soma, na parcela avulsa e na pergunta "É uma prova?") ou se só
+  `NAO_PLANEJADO`. A opção restritiva reduz ruído; a ampla não esconde corrida do treinador.
 - **Modalidade:** só entra na soma o que o volume semanal já conta como corrida. O critério vigente é
   conferido na task 0.3.
 - `plannedKm` soma os treinos exibidos, sem `DESCANSO`.
@@ -83,6 +87,11 @@ injuryLoadAlert:     { reason: INJURY_ACTIVE | INJURY_RECENT, excessPct | ausent
   pode errar o total.
 - Uma consulta a mais por perfil, mais uma para as provas vinculadas. Nenhuma por atividade.
 - Falha parcial segue o padrão `buscarNullable` do perfil: sem o volume, a semana continua como hoje.
+
+Em `realizadosRecentes` (janela de 7 dias, já existente), `RealizadoRecenteDto` ganha dois campos aditivos:
+`foraDoPlano: boolean` e `race { provaId, nomeProva } | ausente`. Sem consulta nova: `buscarRealizadosRecentes`
+já traz o `id` e a data, e a elegibilidade é a mesma de D4 (`treino_planejado_id` nulo e status diferente de
+`CANCELADO`). É o que permite a ação da D10.
 
 ## D5. Alerta de lesão
 
@@ -94,6 +103,11 @@ Calculado no backend, com o `InjuryPolicyResolver` e a mesma janela do planner. 
 - `plannedKm = 0` com realizado maior que zero dispara sem `excessPct`.
 - O estado "prova" não entra na conta (D-T4).
 - A tela não mostra a descrição da lesão no alerta; ela já está no cabeçalho do perfil.
+
+Verificado em produção em 2027-01-02: o resolver lê `AthleteSnapshot` montado de `tb_atleta`
+(`PlanoTreinoPromptBuilder`, `PlannerShadowService`), não de `tb_injury_event`. Por isso lesão cadastrada sem
+evento é `INJURY_ACTIVE` (Carla) e liberada há até 30 dias é `INJURY_RECENT` (Leandro, `CLEARED` em 28/12). O
+sinal `LESAO_REPORTADA` da fila de atenção é outro caminho; não usar aqui nem como critério de teste.
 
 Texto: "Volume acima do plano com lesão em retorno" ou "… com lesão ativa". A ação leva à edição do próximo
 treino pendente e some quando não há treino editável.
@@ -152,3 +166,24 @@ distância e o pace calculado dos dois. "Ver atividade" só aparece com `treinoR
 
 A distância da prova (15,0 oficial) pode diferir da atividade (15,5 do relógio). Cada tela mostra a sua, e o
 pace de cada uma acompanha a própria distância.
+
+## D10. "É uma prova?" em Treinos recentes (Q2)
+
+`RecentTrainingsPanel` (`Treinos recentes`, 6 colunas do perfil, cobertura hoje-6 a hoje) passa a ser a segunda
+entrada da ação, para o que escapou da semana vigente.
+
+- Condição de exibição: item com `foraDoPlano = true` e `race` ausente. Vinculado a planejado, `CANCELADO` ou já
+  confirmado não mostra a ação; confirmado mostra o nome da prova e "Prova".
+- O botão abre o mesmo dialog da D1 e chama o mesmo endpoint. Nada de rota nova, nada de permissão nova.
+- Matriz de ação: "É uma prova?" é primária (lime) e "Ver análise" é link secundário, como na semana. O item não
+  é clicável no corpo, só nos dois alvos (o card de recentes do coach hoje é texto).
+- Depois de confirmar, o painel recarrega o perfil. O item 30/12 que já era vinculado continua sem ação.
+- O `List` do painel é uma lista de linhas: cada item passa a ser um `ListItem` com uma linha de ações no fim,
+  alvo de 44 px, e nada muda no espaço vazio "Nenhum treino nos últimos 7 dias".
+- Prazo: a janela é de 7 dias. Atividade mais velha não tem entrada nesta change; só backfill (Q3).
+- **Ponto a decidir:** oferecer a ação só a partir de 5 km. A medição mostra avulsos pequenos nas duas contas
+  (Carla 1,6 km em 27/12 e 3,0 km em 28/12; Leandro 3,0 km em 27/12 e 3,0 km em 28/12), e perguntar "É uma
+  prova?" em corrida de aquecimento vira ruído. O piso de 5 km é o mesmo da métrica de sucesso e da janela da
+  inferência de limiar. O protótipo mostra a ação suprimida abaixo de 5 km, marcada como proposta.
+
+Fora daqui: o atleta não vê "É uma prova?" em nenhuma superfície, e a confirmação não notifica o atleta.

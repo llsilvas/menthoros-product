@@ -83,7 +83,8 @@ origem MUST ser recusada com 422.
 ### Requirement: Prova retroativa não calibra desempenho
 
 A prova criada a partir de atividade MUST NOT entrar na inferência de pace limiar nem na projeção de prova,
-mesmo que a atividade seja apagada depois. (Pendente da Q1.)
+mesmo que a atividade seja apagada depois. (Decidido na Q1, 2027-01-02: a calibração por prova depende de
+evidência de esforço, que fica para card próprio e vale para qualquer prova.)
 
 #### Scenario: T10 — limiar e projeção
 - **GIVEN** um atleta cuja única prova realizada foi criada a partir de atividade

@@ -47,6 +47,11 @@ ser exposto ao atleta nem alterar o plano.
 - **GIVEN** lesão liberada há 15 dias e semana com 22,452 de 11,2 km
 - **THEN** o alerta aparece com acesso à edição do próximo treino pendente
 
+#### Scenario: T12 — lesão ativa sem evento registrado
+- **GIVEN** atleta com lesão ativa no cadastro (`tb_atleta.tem_lesao = true`) e nenhum evento em `tb_injury_event`
+- **AND** semana com realizado acima do limite
+- **THEN** o alerta aparece com o motivo `INJURY_ACTIVE`, sem depender de evento de lesão
+
 #### Scenario: Alerta permanece depois da prova
 - **GIVEN** o alerta está visível
 - **WHEN** o treinador confirma a corrida como prova
@@ -68,3 +73,25 @@ ser exposto ao atleta nem alterar o plano.
 #### Scenario: Sem treino editável
 - **GIVEN** o alerta está visível e não há treino pendente editável na semana
 - **THEN** o alerta aparece sem a ação de editar
+
+### Requirement: Confirmar prova em Treinos recentes
+
+O perfil do treinador SHALL oferecer a ação "É uma prova?" também em "Treinos recentes", com o mesmo dialog,
+o mesmo endpoint e a mesma elegibilidade da semana, para atividades fora do plano dos últimos 7 dias.
+
+#### Scenario: T11 — entrada em Treinos recentes
+- **GIVEN** uma atividade fora do plano de 31/12 e o perfil aberto em 02/01
+- **WHEN** o treinador olha "Treinos recentes"
+- **THEN** o item mostra data, distância, duração, fonte e RPE, e traz "É uma prova?" e "Ver análise"
+
+#### Scenario: Item vinculado não pergunta
+- **GIVEN** um treino recente com treino planejado vinculado
+- **THEN** o item não mostra "É uma prova?" nem "Prova"
+
+#### Scenario: Item já confirmado não pergunta
+- **GIVEN** a atividade já confirmada como prova
+- **THEN** o item mostra o nome da prova e "Prova", e não mostra "É uma prova?"
+
+#### Scenario: Fora da janela de 7 dias
+- **GIVEN** uma atividade fora do plano com 8 dias
+- **THEN** ela não aparece em "Treinos recentes" e não há outra entrada para confirmá-la
