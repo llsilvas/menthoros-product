@@ -16,7 +16,9 @@ com a consulta de convite (15 GETs, limite 10).
 
 O mesmo filtro é a única barreira por IP de `/api/public/coach-signups` e do aceite de convite de atleta,
 que criam conta. O cadastro de treinador tem ainda limite por e-mail e teto diário no serviço
-(`application.yml:217-225`). Produção não foi testada.
+(`application.yml:217-225`). Produção também falha: em 2027-01-02 17:03 UTC (`main` `7e22012`),
+13 POSTs com corpo vazio em `https://api.menthoros.com/api/v1/waitlist`, todos `400`, nenhum `429`. O
+auto-cadastro de treinador está desligado em produção (`COACH_SIGNUP_ENABLED=false`).
 
 ## Premissas conferidas (backend `ccbfe82`)
 
@@ -60,7 +62,7 @@ trazem treinador e atleta para dentro.
 ## Open Questions & Assumptions
 
 - **Q1** — Qual `remoteAddr` chega ao filtro em testes e em produção? Responde: medição da task 1.1.
-- **Q2** — Produção também falha? Responde: task 1.2. Exige autorização do fundador para disparar requisições.
+- **Q2** — respondida em 2027-01-02: produção também falha.
 - **Q3** — O tráfego pode chegar ao Railway sem passar pelo Cloudflare? Muda quais cabeçalhos são confiáveis. Responde: task 1.1.
 - Hipótese não confirmada: o endereço varia a cada requisição por causa do proxy.
 

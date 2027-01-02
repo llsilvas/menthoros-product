@@ -3,7 +3,7 @@
 ## 1. Diagnóstico
 
 - [ ] 1.1 Medir no ambiente de testes o que chega ao filtro (D1); registrar no `proposal.md` a causa e responder Q1 e Q3
-- [ ] 1.2 Repetir a rajada em produção contra `/api/v1/waitlist` com corpo inválido (não cria registro) — **só com autorização do fundador**
+- [x] 1.2 Repetir a rajada em produção contra `/api/v1/waitlist` com corpo inválido — feito em 2027-01-02, autorizado pelo fundador: 13 POSTs, nenhum `429`
 - [ ] 1.3 Contar no log de produção o pico por minuto do webhook do Garmin, contra o limite de 300
 
 ## 2. Backend
