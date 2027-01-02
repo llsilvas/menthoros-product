@@ -133,7 +133,7 @@ Todo valor de segredo, token ou corpo usado em teste é sintético. Nada roda co
 
 ## Validação pós-deploy
 
-**Estado:** VALIDATION_PENDING
+**Estado:** GAP_CLOSURE_PROPOSED
 
 Engenharia concluída em 2026-12-11: PR backend #285 mergeado em `develop` (merge `d4ae47d3`), implantado
 no ambiente de testes. Execução da validação autorizada pelo fundador em 2026-12-11 (`D02`); prazo dos
@@ -149,42 +149,55 @@ itens abertos: 2026-12-18. 5.1 e 5.3 aprovadas; 5.2 não reproduzida (ver regist
     serviço traz `uri=/api/public/founding-invites/***` e `uri=/api/public/athlete-invites/***`; busca
     pelos dois tokens no log: 0 ocorrências
   - responsável: Claude Code, autorizado pelo fundador em 2026-12-11 · limitações: só o nível de log do ambiente (`cloud`); log de borda do Railway não lido
-- [ ] 5.2 (`A1`) · testes · backend — POSTs a `/api/v1/garmin/webhook/<valor sintético>` acima do
-      limite; a linha `Rate-limit excedido` traz `/api/v1/garmin/webhook/***` e a busca pelo valor
-      devolve zero.
-  - critério: A1 · ambiente: testes (`develop`, `api-develop.menthoros.com`) · componente: backend
-  - SHA ou versão: `d4ae47d3` (deploy `SUCCESS` observado no Railway, ambiente `develop`) · data: 2026-12-11
-  - resultado: **reprovado — não reproduzido** · evidência: 570 POSTs com valor sintético
-    (`sinteticoGRM1796981631cccc`), 420 deles em 6 s com 30 conexões paralelas, contra um limite
-    default de 300/min: todos `404`, nenhum `429`, nenhuma linha `Rate-limit excedido` no log. O que
-    foi observado: as linhas da requisição trazem `uri=/api/v1/garmin/webhook/***` e a busca pelo
-    valor no log dá 0. O mesmo aconteceu na consulta de convite (15 GETs em sequência, limite 10,
-    nenhum `429`): **o rate-limit não disparou no ambiente de testes** para um cliente externo, com 1
-    réplica e sem variável de limite configurada. Causa não investigada — hipótese: o IP que chega ao
-    filtro varia por requisição atrás do proxy do Railway. Achado novo, fora do escopo desta change.
-  - responsável: Claude Code, autorizado pelo fundador em 2026-12-11 · limitações: a linha de log do rate-limit só foi provada em teste automatizado
-  - adiada — motivo: depende de o rate-limit disparar no ambiente · responsável: fundador (decidir
-    se vira change própria ou se o item sai) · prazo: 2026-12-18
-  - critério: A1 · evidência esperada: linha `Rate-limit excedido` com `/api/v1/garmin/webhook/***` ·
-    referência: este registro
-- [x] 5.3 (`A3`, `A4`) · testes · backend — callback do Strava com `code` sintético inválido para um
-      atleta de teste; o log traz status e operação, sem corpo de resposta e sem o rótulo de tenant.
-      Pré-requisito: um atleta existente no ambiente de testes e o app Strava de testes configurado —
-      a chamada vai ao Strava real, que recusa o `code`.
-  - critério: A3, A4 · ambiente: testes (`develop`, `api-develop.menthoros.com`) · componente: backend
-  - SHA ou versão: `d4ae47d3` (deploy `SUCCESS` observado no Railway, ambiente `develop`) · data: 2026-12-11
-  - resultado: aprovado · evidência: GET ao callback com `code` sintético e `state` de um atleta de
-    teste sem integração; resposta `403`; log: `Falha no endpoint de token do Strava: status=400
-    operacao=authorization_code` e `Estado inválido não mapeado (IllegalStateException): …`, sem corpo
-    do provedor e sem o rótulo `SECURITY: Contexto de tenant`; busca pelo `code` no log: 0; `uri` sem
-    query; nenhuma integração criada para o atleta
-  - responsável: Claude Code, autorizado pelo fundador em 2026-12-11 · limitações: só a troca de código; a renovação (N6) não foi exercitada em ambiente
-  - **Repetição em 2027-01-02** (testes, `ccbfe82`, deploy `eb1624de`; Claude Code, autorizado pelo
-    fundador): 420 POSTs com `sinteticoGRM20270102aaaa` e 420 com `sinteticoGRM20270102bbbb` mais
-    `X-Forwarded-For: 203.0.113.7`, 30 em paralelo, contra o limite de 300/min: 840 respostas `404`, nenhum
-    `429`, nenhuma linha `Rate-limit excedido`. Busca no log (filtro do Railway) pelos dois valores: 0;
-    linhas com `webhook/***`: 383, menos que as requisições, então o log retornado é parcial. Em
-    `/api/v1/waitlist` (5/min), 12 POSTs seguidos deram `400`, nenhum `429`. Sem variável de limite
-    configurada no serviço. Causa não confirmada; produção não testada. Item segue aberto.
-- [ ] 5.4 Registrar em cada item a data, o commit implantado e o resultado da busca.
-  - 5.1 e 5.3 registradas em 2026-12-11; fica aberta enquanto a 5.2 estiver.
+**Item 5.2 removido da validação** por decisão do fundador em 2027-01-02: o vazamento de segredo é o
+escopo desta change e não apareceu; a linha `Rate-limit excedido` mascarada fica provada por
+`PublicEndpointRateLimitFilterTest#logDoLimiteExcedidoNaoTrazOSegredo` (verde em `ccbfe82`,
+2027-01-02); o rate-limit que não dispara no ambiente vai para change própria
+(`fix-public-rate-limit-ineffective`). Histórico do item:
+
+> 5.2 (`A1`) · testes · backend — POSTs a `/api/v1/garmin/webhook/<valor sintético>` acima do
+>       limite; a linha `Rate-limit excedido` traz `/api/v1/garmin/webhook/***` e a busca pelo valor
+>       devolve zero.
+>   - critério: A1 · ambiente: testes (`develop`, `api-develop.menthoros.com`) · componente: backend
+>   - SHA ou versão: `d4ae47d3` (deploy `SUCCESS` observado no Railway, ambiente `develop`) · data: 2026-12-11
+>   - resultado: **reprovado — não reproduzido** · evidência: 570 POSTs com valor sintético
+>     (`sinteticoGRM1796981631cccc`), 420 deles em 6 s com 30 conexões paralelas, contra um limite
+>     default de 300/min: todos `404`, nenhum `429`, nenhuma linha `Rate-limit excedido` no log. O que
+>     foi observado: as linhas da requisição trazem `uri=/api/v1/garmin/webhook/***` e a busca pelo
+>     valor no log dá 0. O mesmo aconteceu na consulta de convite (15 GETs em sequência, limite 10,
+>     nenhum `429`): **o rate-limit não disparou no ambiente de testes** para um cliente externo, com 1
+>     réplica e sem variável de limite configurada. Causa não investigada — hipótese: o IP que chega ao
+>     filtro varia por requisição atrás do proxy do Railway. Achado novo, fora do escopo desta change.
+>   - responsável: Claude Code, autorizado pelo fundador em 2026-12-11 · limitações: a linha de log do rate-limit só foi provada em teste automatizado
+>   - adiada — motivo: depende de o rate-limit disparar no ambiente · responsável: fundador (decidir
+>     se vira change própria ou se o item sai) · prazo: 2026-12-18
+>   - critério: A1 · evidência esperada: linha `Rate-limit excedido` com `/api/v1/garmin/webhook/***` ·
+>     referência: este registro
+> - [x] 5.3 (`A3`, `A4`) · testes · backend — callback do Strava com `code` sintético inválido para um
+>       atleta de teste; o log traz status e operação, sem corpo de resposta e sem o rótulo de tenant.
+>       Pré-requisito: um atleta existente no ambiente de testes e o app Strava de testes configurado —
+>       a chamada vai ao Strava real, que recusa o `code`.
+>   - critério: A3, A4 · ambiente: testes (`develop`, `api-develop.menthoros.com`) · componente: backend
+>   - SHA ou versão: `d4ae47d3` (deploy `SUCCESS` observado no Railway, ambiente `develop`) · data: 2026-12-11
+>   - resultado: aprovado · evidência: GET ao callback com `code` sintético e `state` de um atleta de
+>     teste sem integração; resposta `403`; log: `Falha no endpoint de token do Strava: status=400
+>     operacao=authorization_code` e `Estado inválido não mapeado (IllegalStateException): …`, sem corpo
+>     do provedor e sem o rótulo `SECURITY: Contexto de tenant`; busca pelo `code` no log: 0; `uri` sem
+>     query; nenhuma integração criada para o atleta
+>   - responsável: Claude Code, autorizado pelo fundador em 2026-12-11 · limitações: só a troca de código; a renovação (N6) não foi exercitada em ambiente
+>   - **Repetição em 2027-01-02** (testes, `ccbfe82`, deploy `eb1624de`; Claude Code, autorizado pelo
+>     fundador): 420 POSTs com `sinteticoGRM20270102aaaa` e 420 com `sinteticoGRM20270102bbbb` mais
+>     `X-Forwarded-For: 203.0.113.7`, 30 em paralelo, contra o limite de 300/min: 840 respostas `404`, nenhum
+>     `429`, nenhuma linha `Rate-limit excedido`. Busca no log (filtro do Railway) pelos dois valores: 0;
+>     linhas com `webhook/***`: 383, menos que as requisições, então o log retornado é parcial. Em
+>     `/api/v1/waitlist` (5/min), 12 POSTs seguidos deram `400`, nenhum `429`. Sem variável de limite
+>     configurada no serviço. Causa não confirmada; produção não testada. Item segue aberto.
+
+- [x] 5.4 Registrar em cada item a data, o commit implantado e o resultado da busca.
+  - 5.1 e 5.3 registradas em 2026-12-11; 5.2 registrada e removida em 2027-01-02.
+
+## ROI ledger
+- prometido: segredo de caminho e corpo de provedor externo fora do log da aplicação
+- metrica: zero ocorrências dos valores sintéticos no log (GAP-183 e GAP-184)
+- ler_em: 2027-02-01
+- entregue:

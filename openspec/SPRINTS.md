@@ -2845,3 +2845,8 @@ Sprint 14" sem tachado, apesar de concluída 2026-07-14) — corrigido removendo
 Com 1 dev, o caminho completo até a fronteira do MVP (Bloco 0 + 1 + 2) é da ordem de **~20 sprints / ~40 semanas**, sem contar o Bloco de Segurança. Trade-off explícito da escolha IA-first: a base fica robusta, mas o treinador só vê a jornada madura no fim.
 
 **Fast-track sugerido** (se quiser antecipar o "momento de valor" sem abrir mão da base): Bloco 0 → `build-skills-core-foundation` → `debito-tecnico-camada-ia` → `add-coach-shell-dashboards` → `add-coach-attention-queue` + `add-recommendation-explainability`. Entrega um treinador operando sobre uma base de IA já sólida, e o RAG/personalização entram no "MVP+1".
+
+### `fix-log-secret-exposure` — **arquivada** (2027-01-02) — segredo de caminho e corpo de provedor fora do log
+
+GAP-183/184, PR backend #285. Validação 5.2 removida por decisão do fundador; o rate-limit público que
+não dispara segue em change própria. Fechamento dos gaps proposto, aguarda o G5.
