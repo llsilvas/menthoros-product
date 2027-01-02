@@ -5,7 +5,9 @@
 ### Requirement: Atividade fora do plano aparece na semana
 
 A semana vigente do perfil do atleta SHALL mostrar, no dia em que ocorreram, as atividades sem treino
-planejado vinculado, com a ação "É uma prova?" e o acesso ao realizado.
+planejado vinculado, com o acesso ao realizado. A ação "É uma prova?" SHALL aparecer só em atividade
+conciliada, de 5 km ou mais, que ainda não é prova. Com conciliação pendente, o item SHALL oferecer
+"Não era o treino do plano".
 
 #### Scenario: T1 — atividade em dia sem treino
 - **GIVEN** uma corrida de 31/12 sem planejado vinculado, na semana de 28/12 a 03/01
@@ -15,6 +17,30 @@ planejado vinculado, com a ação "É uma prova?" e o acesso ao realizado.
 #### Scenario: Atividade confirmada como prova
 - **GIVEN** a corrida foi confirmada como prova
 - **THEN** ela aparece com o nome da prova, "Prova" e "Realizada", com "Editar prova" e sem "É uma prova?"
+
+#### Scenario: T13 — abaixo de 5 km
+- **GIVEN** uma atividade fora do plano de 1,6 km
+- **WHEN** o treinador abre a semana ou Treinos recentes
+- **THEN** ela aparece como "Não planejado", conta no volume da semana dela e não mostra "É uma prova?"
+
+#### Scenario: Limite do piso
+- **GIVEN** duas atividades fora do plano, de 4,96 km e de 5,00 km
+- **THEN** só a de 5,00 km mostra "É uma prova?"
+
+#### Scenario: T14 — conciliação pendente
+- **GIVEN** uma atividade `AMBIGUO` ou `PENDENTE` de 8 km na semana
+- **WHEN** o treinador abre o perfil
+- **THEN** ela conta no volume realizado como fora do plano, mostra "Conciliação pendente" e não mostra "É uma prova?"
+
+#### Scenario: Falha ao resolver a conciliação
+- **GIVEN** uma atividade com conciliação pendente
+- **WHEN** a chamada de "Não era o treino do plano" falha
+- **THEN** o item continua pendente e a tela informa o erro
+
+#### Scenario: T15 — treinador resolve a conciliação pendente
+- **GIVEN** uma atividade `AMBIGUO` de 8 km
+- **WHEN** o treinador toca "Não era o treino do plano"
+- **THEN** ela passa a "Não planejado" e mostra "É uma prova?", e o volume realizado não muda
 
 #### Scenario: N4 — cancelada na origem
 - **WHEN** a atividade está `CANCELADO`
@@ -82,7 +108,7 @@ o mesmo endpoint e a mesma elegibilidade da semana, para atividades fora do plan
 #### Scenario: T11 — entrada em Treinos recentes
 - **GIVEN** uma atividade fora do plano de 31/12 e o perfil aberto em 02/01
 - **WHEN** o treinador olha "Treinos recentes"
-- **THEN** o item mostra data, distância, duração, fonte e RPE, e traz "É uma prova?" e "Ver análise"
+- **THEN** o item mostra data, distância, duração, fonte e RPE, e traz "É uma prova?" e "Ver realizado"
 
 #### Scenario: Item vinculado não pergunta
 - **GIVEN** um treino recente com treino planejado vinculado

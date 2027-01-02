@@ -25,9 +25,12 @@ O servidor define o resto: `foiRealizada = true`, `statusProva = CONCLUIDA`, `pr
 | Situação | Resposta |
 |---|---|
 | Atividade inexistente, de outro atleta ou tenant | 404 |
-| Vinculada a planejado, ou `CANCELADO` | 422 |
+| Vinculada a planejado, `CANCELADO`, `AMBIGUO` ou `PENDENTE` | 422 |
 | Atividade já é prova, ou há prova não cancelada na data | 409 |
 | Data a mais de 1 dia da atividade, nome vazio, `CUSTOMIZADA` sem km | 400 |
+
+O piso de 5 km (D-T7) é da pergunta na tela, não do endpoint: ele evita ruído, não define o que é prova. Uma
+prova mais curta ainda pode ser registrada pela API.
 
 A divergência de 3% é aviso do front, calculada sobre a distância informada:
 `|relógio − informada| ÷ informada`. O backend não recusa.
@@ -70,16 +73,16 @@ recuperação vale do mesmo jeito.
 weekVolume:          { plannedKm, executedPlannedKm, executedUnplannedKm }
 unplannedActivities: [ { treinoRealizadoId, dataTreino, distanciaKm, duracaoSeg, paceMedia, fcMedia, fcMax,
                          elevacaoGanhoMetros, percepcaoEsforco, fonteDados, deviceName,
+                         reconciliationPending, raceEligible,
                          race: { provaId, nomeProva } | ausente } ]
 injuryLoadAlert:     { reason: INJURY_ACTIVE | INJURY_RECENT, excessPct | ausente } | ausente
 ```
 
 - **Fora do plano** = realizado do atleta e tenant, com data entre `semanaInicio` e `semanaFim`, sem
   planejado vinculado e sem `CANCELADO`.
-- **Ambíguo entra por essa definição.** Leandro tem um realizado `AMBIGUO` de 27/12 (3,0 km), fora da semana
-  28/12 a 03/01 mas dentro da janela de 7 dias de Treinos recentes. Decidir explicitamente se `AMBIGUO` conta
-  como fora do plano aqui (entra na soma, na parcela avulsa e na pergunta "É uma prova?") ou se só
-  `NAO_PLANEJADO`. A opção restritiva reduz ruído; a ampla não esconde corrida do treinador.
+- **`AMBIGUO` e `PENDENTE` contam como fora do plano** (D-T8): entram na soma e na parcela avulsa, para o volume
+  não esconder corrida do treinador. Aparecem com "Conciliação pendente" no lugar de "Não planejado", porque
+  ainda podem ser o treino do plano, e sem "É uma prova?".
 - **Modalidade:** só entra na soma o que o volume semanal já conta como corrida. O critério vigente é
   conferido na task 0.3.
 - `plannedKm` soma os treinos exibidos, sem `DESCANSO`.
@@ -88,10 +91,15 @@ injuryLoadAlert:     { reason: INJURY_ACTIVE | INJURY_RECENT, excessPct | ausent
 - Uma consulta a mais por perfil, mais uma para as provas vinculadas. Nenhuma por atividade.
 - Falha parcial segue o padrão `buscarNullable` do perfil: sem o volume, a semana continua como hoje.
 
-Em `realizadosRecentes` (janela de 7 dias, já existente), `RealizadoRecenteDto` ganha dois campos aditivos:
-`foraDoPlano: boolean` e `race { provaId, nomeProva } | ausente`. Sem consulta nova: `buscarRealizadosRecentes`
-já traz o `id` e a data, e a elegibilidade é a mesma de D4 (`treino_planejado_id` nulo e status diferente de
-`CANCELADO`). É o que permite a ação da D10.
+**`raceEligible`** é calculado uma vez, no backend, e vale para a semana e para Treinos recentes. É verdadeiro
+quando a atividade está sem planejado, não está `CANCELADO`, `AMBIGUO` nem `PENDENTE`, ainda não é prova e tem
+`distanciaKm >= 5` (`coach.retroactive-race.min-distance-km: 5`, D-T7). A comparação usa o valor gravado, não o
+arredondado: 4,96 km aparece como 5,0 e não pergunta. Status nulo conta como não planejado.
+
+Em `realizadosRecentes` (janela de 7 dias, já existente), `RealizadoRecenteDto` ganha quatro campos aditivos:
+`foraDoPlano`, `reconciliationPending`, `raceEligible` e `race { provaId, nomeProva } | ausente`. Sem consulta nova: `buscarRealizadosRecentes`
+já traz o `id`, a data, a distância e o status; só `race` depende das provas que o perfil já carrega. É o que
+permite a ação da D10.
 
 ## D5. Alerta de lesão
 
@@ -172,18 +180,29 @@ pace de cada uma acompanha a própria distância.
 `RecentTrainingsPanel` (`Treinos recentes`, 6 colunas do perfil, cobertura hoje-6 a hoje) passa a ser a segunda
 entrada da ação, para o que escapou da semana vigente.
 
-- Condição de exibição: item com `foraDoPlano = true` e `race` ausente. Vinculado a planejado, `CANCELADO` ou já
-  confirmado não mostra a ação; confirmado mostra o nome da prova e "Prova".
+- Condição de exibição: `raceEligible = true` (D4), a mesma da semana. Confirmado mostra o nome da prova e
+  "Prova"; com conciliação pendente mostra esse estado.
 - O botão abre o mesmo dialog da D1 e chama o mesmo endpoint. Nada de rota nova, nada de permissão nova.
-- Matriz de ação: "É uma prova?" é primária (lime) e "Ver análise" é link secundário, como na semana. O item não
-  é clicável no corpo, só nos dois alvos (o card de recentes do coach hoje é texto).
+- Matriz de ação: "É uma prova?" é botão de contorno e "Ver realizado" é ação de texto, como na semana. Não é
+  primária porque não confirmar é o padrão (D-T3). O item não é clicável no corpo, só nos dois alvos (o card de recentes do coach hoje é texto).
 - Depois de confirmar, o painel recarrega o perfil. O item 30/12 que já era vinculado continua sem ação.
 - O `List` do painel é uma lista de linhas: cada item passa a ser um `ListItem` com uma linha de ações no fim,
   alvo de 44 px, e nada muda no espaço vazio "Nenhum treino nos últimos 7 dias".
 - Prazo: a janela é de 7 dias. Atividade mais velha não tem entrada nesta change; só backfill (Q3).
-- **Ponto a decidir:** oferecer a ação só a partir de 5 km. A medição mostra avulsos pequenos nas duas contas
-  (Carla 1,6 km em 27/12 e 3,0 km em 28/12; Leandro 3,0 km em 27/12 e 3,0 km em 28/12), e perguntar "É uma
-  prova?" em corrida de aquecimento vira ruído. O piso de 5 km é o mesmo da métrica de sucesso e da janela da
-  inferência de limiar. O protótipo mostra a ação suprimida abaixo de 5 km, marcada como proposta.
+- **Piso de 5 km (D-T7).** A medição mostra avulsos pequenos nas duas contas (1,6 km e 3,0 km), e perguntar "É
+  uma prova?" em corrida de aquecimento vira ruído. É o mesmo piso da métrica de sucesso.
+
+## D11. Resolver a conciliação pendente no item (D-T9)
+
+Item com `reconciliationPending` mostra "Não era o treino do plano", na semana e em Treinos recentes. Chama
+`POST /api/v1/reconciliation/{treinoRealizadoId}/mark-not-planned`, que já aceita `TECNICO`, grava
+`NAO_PLANEJADO` com o autor e registra auditoria. Sem mudança no backend. Depois, o perfil recarrega e
+`raceEligible` decide se a pergunta aparece.
+
+- O endpoint desvincula sem perguntar. Se outra sessão tiver vinculado a atividade nesse meio tempo, o vínculo
+  se perde. Por isso a ação só existe no estado pendente, e o perfil é recarregado antes de qualquer nova ação.
+- Triagem humana muda a aderência: o treino do dia deixa de ficar em dúvida e conta como não cumprido
+  (`AdherenceCalculator.temTriagemHumanaDeNaoCorrespondencia`). É o efeito correto da resposta (R5).
+- Falha mantém o item pendente e mostra o erro.
 
 Fora daqui: o atleta não vê "É uma prova?" em nenhuma superfície, e a confirmação não notifica o atleta.

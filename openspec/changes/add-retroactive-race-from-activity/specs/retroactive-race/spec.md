@@ -65,8 +65,8 @@ atleta já tem prova não cancelada na data.
 
 ### Requirement: Atividade elegível e acesso
 
-Só `TECNICO` e `ADMIN` do tenant SHALL confirmar a prova. Atividade vinculada a planejado ou cancelada na
-origem MUST ser recusada com 422.
+Só `TECNICO` e `ADMIN` do tenant SHALL confirmar a prova. Atividade vinculada a planejado, com conciliação
+pendente ou cancelada na origem MUST ser recusada com 422.
 
 #### Scenario: N1 — atleta
 - **WHEN** um `ATLETA` chama o endpoint
@@ -78,6 +78,10 @@ origem MUST ser recusada com 422.
 
 #### Scenario: N3 e N4 — atividade não elegível
 - **WHEN** a atividade tem treino planejado vinculado ou está `CANCELADO`
+- **THEN** a resposta é 422 e nada é criado
+
+#### Scenario: N10 — conciliação pendente
+- **WHEN** a atividade está `AMBIGUO` ou `PENDENTE`
 - **THEN** a resposta é 422 e nada é criado
 
 ### Requirement: Prova retroativa não calibra desempenho

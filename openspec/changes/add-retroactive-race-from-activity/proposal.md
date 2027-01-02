@@ -10,8 +10,9 @@ protótipo aprovado no canvas "Prova fora do plano" (<https://claude.ai/artifact
 ## Status
 
 - Proposta em 2027-01-02.
-- Q1, Q2 e Q3 respondidas em 2027-01-02 (ver "Respostas às Open Questions").
-- `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente do pre-mortem (0.2) e da reconferência em `develop` (0.3, 0.4).
+- Q1, Q2 e Q3 respondidas em 2027-01-02 (ver "Respostas às Open Questions"); Q4 decidida no mesmo dia (D-T9).
+- `IMPLEMENTATION_AUTHORIZATION = NOT_GRANTED`. DoR pendente do pre-mortem (0.2), da
+  reconferência em `develop` (0.3, 0.4) e das distâncias da Carla (0.6).
 - Código conferido em `develop`: backend `ccbfe82`, front `87b0e80`.
 - Onde o protótipo HTML em `artifacts/prototypes/` diverge desta spec, vale a spec. O HTML é anterior às
   decisões de 2027-01-02.
@@ -66,6 +67,13 @@ As fatias são entregáveis em PRs separados. A fatia B depende da A só no selo
   (`planner-engine.injury.recent-window-days`, padrão 30 dias).
 - **D-T6.** O limite é 20% acima do volume planejado, configurável. É ponto de partida para calibrar.
 
+- **D-T7.** "É uma prova?" só aparece em atividade de 5 km ou mais, na semana e em Treinos recentes.
+- **D-T8.** Atividade com conciliação pendente (`AMBIGUO` ou `PENDENTE`) conta no volume realizado, mas só pode
+  virar prova depois de conciliada.
+- **D-T9 (Q4).** O treinador resolve a conciliação pendente no próprio item, com "Não era o treino do plano".
+  A única tela de conciliação é `/reconciliacao`, restrita a `ADMIN` (`App.tsx`), e sem essa saída uma prova
+  real em `AMBIGUO` nunca poderia ser confirmada. O endpoint já existe e aceita `TECNICO`.
+
 ## Capabilities
 
 ### New
@@ -95,8 +103,11 @@ Os cenários completos estão em `specs/`. Cada critério abaixo é verificável
 | `T8` | **Given** lesão ativa ou liberada há até 30 dias e realizado > planejado × 1,20, **Then** o alerta aparece, antes e depois de confirmar a prova |
 | `T9` | **Given** atleta sem lesão ativa nem recente, **Then** não há alerta em nenhum volume |
 | `T10` | **Given** prova criada por esta ação, **Then** ela não entra na inferência de pace limiar nem na projeção de prova (Q1) |
-| `T11` | **Given** atividade fora do plano dos últimos 7 dias, **When** o treinador abre o perfil, **Then** ela aparece em "Treinos recentes" com "É uma prova?", o mesmo dialog da semana e o mesmo endpoint, e some a ação depois de confirmada |
+| `T11` | **Given** atividade elegível fora do plano dos últimos 7 dias, **When** o treinador abre o perfil, **Then** ela aparece em "Treinos recentes" com "É uma prova?", o mesmo dialog da semana e o mesmo endpoint, e some a ação depois de confirmada |
 | `T12` | **Given** atleta com lesão ativa registrada no cadastro e sem nenhum evento de lesão, **Then** o alerta da T8 dispara (Carla em produção) |
+| `T13` | **Given** atividade fora do plano com menos de 5 km, **Then** ela aparece e conta no volume, sem "É uma prova?", na semana e em Treinos recentes |
+| `T14` | **Given** atividade `AMBIGUO` ou `PENDENTE`, **Then** ela conta no volume, mostra "Conciliação pendente" e não oferece "É uma prova?" |
+| `T15` | **Given** atividade com conciliação pendente, **When** o treinador toca "Não era o treino do plano", **Then** ela passa a "Não planejado" e, com 5 km ou mais, oferece "É uma prova?" |
 | `B1` | **When** o atleta abre a Home, **Then** vê até 3 treinos recentes e cada um abre o detalhe |
 | `B2` | **Given** atividade em dia sem treino devido, **Then** o atleta vê "Não planejado"; depois de confirmada como prova, vê "Prova" |
 | `B3` | **Given** atividade com parciais, **Then** o detalhe mostra uma linha por km e a última com o trecho que sobra |
@@ -109,6 +120,7 @@ Os cenários completos estão em `specs/`. Cada critério abaixo é verificável
 - **N1.** Atleta tenta confirmar prova pelo endpoint do treinador: 403.
 - **N2.** Atividade de outro tenant ou de outro atleta da URL: 404, sem revelar existência.
 - **N3.** Atividade vinculada a treino planejado: 422. O caminho é a prova no plano, que já existe.
+- **N10.** Atividade `AMBIGUO` ou `PENDENTE` enviada ao endpoint: 422, mesmo que a tela não ofereça a ação.
 - **N4.** Atividade cancelada na origem (`CANCELADO`): não entra na semana, na soma nem na lista do detalhe,
   e não pode virar prova (422).
 - **N5.** Dois cliques ou duas abas: uma prova só. A unicidade é do banco, não só da tela.
@@ -125,7 +137,8 @@ Os cenários completos estão em `specs/`. Cada critério abaixo é verificável
 - Notificar o atleta quando o treinador confirma.
 - Levar o alerta de lesão para a fila de atenção (`MotivoAtencao`). Aqui ele vive na semana do perfil.
 - Ajustar o treino seguinte sozinho. O alerta só leva à edição que já existe.
-- Mudar a conciliação, a aderência ou fazer backfill de provas antigas.
+- Vincular a atividade a um treino pelo perfil. Aqui só existe a saída "não era o treino do plano".
+- Mudar a regra de conciliação, a aderência ou fazer backfill de provas antigas.
 - Calibrar o pace limiar por evidência de esforço (RPE ou tempo em Z4/Z5). Fica para card próprio, que vale para
   qualquer prova, planejada ou não (ver Q1).
 
@@ -185,6 +198,9 @@ Premissas:
 - **R2.** Alerta de lesão virar ruído. Mitigação: limite configurável e leitura em 30 dias.
 - **R3.** "Não planejado" soar como bronca. Mitigação: selo neutro, sem âmbar e sem orientação.
 - **R4.** Dado de saúde vazar. Mitigação: o alerta só sai no perfil do treinador; log sem descrição da lesão.
+
+- **R5.** "Não era o treino do plano" em atividade que era o treino: o dia passa a contar como não cumprido na
+  aderência. Mitigação: a ação só aparece com conciliação pendente, e a auditoria guarda o estado anterior.
 
 ## Rollback
 

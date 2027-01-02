@@ -17,11 +17,14 @@ Fixtures sintéticas: nada de nome ou dado de saúde de atleta real.
 - [ ] 0.3 Reconferir em `develop` as referências do design, o próximo número de migration, a regra de modalidade do volume semanal e a ordem com `redesign-coach-athlete-profile`.
 - [ ] 0.4 Confirmar que `fix-athlete-activity-link-visibility` foi arquivada, ou registrar como as duas convivem.
 
+- [x] 0.5 Q4 decidida em 2027-01-02: ação "Não era o treino do plano" (D-T9, D11).
+- [ ] 0.6 Conferir em produção as distâncias exatas da semana da Carla: a tela 7 traz 3,1 e 4,1 km vinculados (7,2), e o resto da change usa 7,0. Corrigir `proposal.md`, V.1 e o protótipo.
+
 ## 1. Backend — prova a partir da atividade (D1, D2, D3)
 
 - [ ] 1.1 Migration com o vínculo, a marca de origem e o índice único; campos em `Prova`.
       verify: `./mvnw verify` sobe o contexto com Flyway em Testcontainers
-- [ ] 1.2 RED: criação (T3), 404, 422, 409 e 400 (T7, N2, N3, N4), atleta 403 (N1).
+- [ ] 1.2 RED: criação (T3), 404, 422, 409 e 400 (T7, N2, N3, N4, N10), atleta 403 (N1).
 - [ ] 1.3 RED: IT comparando plano, treinos, volume, `reviewStatus` e sincronização antes e depois (T4).
 - [ ] 1.4 Service e endpoint; violação do índice único vira 409.
       verify: 1.2 e 1.3 verdes; IT com duas confirmações simultâneas deixa uma prova (N5)
@@ -40,16 +43,19 @@ Fixtures sintéticas: nada de nome ou dado de saúde de atleta real.
 - [ ] 2.4 `injuryLoadAlert` com o `InjuryPolicyResolver` e o limite configurável.
       verify: o log não traz descrição da lesão
 - [ ] 2.5 Validação do bloco: `./mvnw clean verify`
-- [ ] 2.6 `foraDoPlano` e `race` em `RealizadoRecenteDto`, sem consulta nova; `CANCELADO` fora (T11).
+- [ ] 2.6 `foraDoPlano`, `reconciliationPending`, `raceEligible` e `race` em `RealizadoRecenteDto`, sem consulta nova; `CANCELADO` fora (T11).
+- [ ] 2.7 `raceEligible` numa função única para a semana e Treinos recentes: 4,96 e 5,00 km, cada `ReconciliationStatus` e nulo, já prova (T13, T14).
 
 ## 3. Front — semana do treinador
 
 - [ ] 3.1 Tipos dos campos novos; ausência deles mantém a semana como hoje.
 - [ ] 3.2 Volume com barra em duas parcelas, marca do planejado e texto equivalente para leitor de tela (T2, N9).
-- [ ] 3.3 Card da atividade fora do plano no dia dela, com "Ver realizado" e "É uma prova?" (T1).
+- [ ] 3.3 Card da atividade fora do plano no dia dela, com "Ver realizado", "É uma prova?" só com `raceEligible` e o estado "Conciliação pendente" (T1, T13, T14).
 - [ ] 3.4 `ExecucaoTreinoDialog` abre sem treino planejado para comparar.
 - [ ] 3.5 Alerta de lesão com a ação de editar o próximo treino pendente (T8, T12).
-- [ ] 3.6 Ação "É uma prova?" em `RecentTrainingsPanel`, mesma condição da semana, alvo de 44 px (T11).
+- [ ] 3.6 Ação "É uma prova?" em `RecentTrainingsPanel`, pelo mesmo `raceEligible` da semana, alvo de 44 px (T11, T13, T14).
+
+- [ ] 3.7 "Não era o treino do plano" no item pendente, nas duas superfícies: sucesso recarrega o perfil, falha mantém o item (T15).
 
 ## 4. Front — dialog da prova
 
